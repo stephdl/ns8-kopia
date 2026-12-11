@@ -57,6 +57,7 @@
         "disk": "Repository disk",
         "disk_used": "{percent}% used",
         "disk_detail": "{used} of {total}",
+        "disk_mount": "On {mount}",
         "disk_almost_full_title": "The repository disk is almost full",
         "disk_almost_full_description": "{percent}% of the disk is used. When the disk is full, the machines cannot back up any more. Free some space, add disk space or lower the retention in the settings.",
         "certificate": "Server certificate",

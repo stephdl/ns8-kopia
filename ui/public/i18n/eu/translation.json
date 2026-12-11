@@ -57,6 +57,7 @@
         "disk": "Biltegiaren diskoa",
         "disk_used": "% {percent} erabilita",
         "disk_detail": "{total}(e)tik {used}",
+        "disk_mount": "{mount} diskoan",
         "disk_almost_full_title": "Biltegiaren diskoa ia beteta dago",
         "disk_almost_full_description": "Diskoaren % {percent} erabilita dago. Diskoa betetzen denean, makinek ezin dute babeskopiarik egin. Egin tokia, gehitu disko-espazioa edo murriztu atxikipena ezarpenetan.",
         "certificate": "Zerbitzariaren ziurtagiria",

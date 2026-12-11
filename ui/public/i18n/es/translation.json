@@ -57,6 +57,7 @@
         "disk": "Disco del repositorio",
         "disk_used": "{percent} % usado",
         "disk_detail": "{used} de {total}",
+        "disk_mount": "En {mount}",
         "disk_almost_full_title": "El disco del repositorio está casi lleno",
         "disk_almost_full_description": "El {percent} % del disco está en uso. Cuando el disco se llena, los equipos no pueden hacer más copias. Libere espacio, añada espacio en disco o reduzca la retención en los ajustes.",
         "certificate": "Certificado del servidor",

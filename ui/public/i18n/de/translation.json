@@ -57,6 +57,7 @@
         "disk": "Repository-Festplatte",
         "disk_used": "{percent} % belegt",
         "disk_detail": "{used} von {total}",
+        "disk_mount": "Auf {mount}",
         "disk_almost_full_title": "Die Repository-Festplatte ist fast voll",
         "disk_almost_full_description": "{percent} % der Festplatte sind belegt. Ist die Festplatte voll, können die Rechner nicht mehr sichern. Schaffen Sie Platz, fügen Sie Speicher hinzu oder senken Sie die Aufbewahrung in den Einstellungen.",
         "certificate": "Serverzertifikat",

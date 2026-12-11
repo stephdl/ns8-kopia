@@ -211,6 +211,9 @@
                     })
                   }}
                 </span>
+                <div v-if="health.disk && health.disk.mount" class="mg-top-sm">
+                  {{ $t("status.disk_mount", { mount: health.disk.mount }) }}
+                </div>
               </div>
             </template>
           </NsInfoCard>

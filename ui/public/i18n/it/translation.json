@@ -57,6 +57,7 @@
         "disk": "Disco del repository",
         "disk_used": "{percent}% usato",
         "disk_detail": "{used} su {total}",
+        "disk_mount": "Su {mount}",
         "disk_almost_full_title": "Il disco del repository è quasi pieno",
         "disk_almost_full_description": "Il {percent}% del disco è usato. Quando il disco è pieno, le macchine non possono più fare backup. Libera spazio, aggiungi spazio su disco o riduci la conservazione nelle impostazioni.",
         "certificate": "Certificato del server",
