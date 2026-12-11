@@ -3,6 +3,22 @@ Library    SSHLibrary
 Resource    kopia.resource
 
 *** Test Cases ***
+Check if the owner of a machine can be changed
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-owner --data '{"name": "ci@runner", "owner_email": "not-an-email"}'
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}  0
+    Should Contain    ${output}    owner_email
+    ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-owner --data '{"name": "ci@runner", "owner_email": "anna@example.org"}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/list-clients | python3 -c 'import json,sys; print([c["owner_email"] for c in json.load(sys.stdin)["clients"] if c["name"] == "ci@runner"])'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    Should Be Equal As Strings    ${output}    ['anna@example.org']
+    ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-owner --data '{"name": "ci@runner", "owner_email": ""}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+
 Check if a password reset disconnects the machine
     ${rc} =    Execute Command    api-cli run module/${module_id}/reset-client-password --data '{"name": "ci@runner"}' >/dev/null
     ...    return_rc=True  return_stdout=False

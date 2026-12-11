@@ -26,7 +26,8 @@ the certificate expires within 30 days, and when the last integrity check failed
 finish.
 
 **Clients** lists the machines with their last backup and their state. From there you add a
-machine, reset its password, see its connection details, or remove it. Click a machine to open
+machine, reset its password, see its connection details, or remove it. **Edit owner** in the
+menu of the machine page changes the email that gets the first mail when it stops backing up. Click a machine to open
 its page, where you pick its folders and what each of them leaves out.
 
 **Settings** holds the host, Let's Encrypt for the admin web UI, the client port, the admin

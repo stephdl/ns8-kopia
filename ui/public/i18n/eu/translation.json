@@ -28,7 +28,8 @@
         "disable-client-folder": "Desgaitu karpeta bat",
         "add-client-folder": "Gehitu karpeta bat",
         "remove-client-folder": "Kendu karpeta bat",
-        "set-client-excludes": "Eguneratu salbuespenak"
+        "set-client-excludes": "Eguneratu salbuespenak",
+        "set-client-owner": "Ezarri makina baten jabea"
     },
     "error": {
         "error": "Errorea",
@@ -231,7 +232,14 @@
         "policies_link": "Politikak",
         "builtin_note": "Karpeta bakoitzak {count} eredu integratu eta makina guztientzat {policies} atalean ezarritako ereduak ere saltatzen ditu.",
         "exclusions_none": "Bat ere ez",
-        "exclusions_menu": "Salbuespenak"
+        "exclusions_menu": "Salbuespenak",
+        "edit_owner": "Editatu jabea",
+        "owner_title": "{name} makinaren jabea",
+        "owner_label": "Jabearen posta elektronikoa",
+        "owner_helper": "Makina honek babeskopiak egiteari uztean lehen mezua jasotzen du. Utzi hutsik kentzeko.",
+        "owner_save": "Gorde",
+        "owner_invalid": "Idatzi posta helbide baliozko bat edo utzi hutsik",
+        "owner_saving": "{name} makinaren jabea gordetzen"
     },
     "settings": {
         "title": "Ezarpenak",

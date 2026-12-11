@@ -28,7 +28,8 @@
         "disable-client-folder": "Desactivar una carpeta",
         "add-client-folder": "Añadir una carpeta",
         "remove-client-folder": "Quitar una carpeta",
-        "set-client-excludes": "Actualizar las exclusiones"
+        "set-client-excludes": "Actualizar las exclusiones",
+        "set-client-owner": "Definir el propietario de un equipo"
     },
     "error": {
         "error": "Error",
@@ -231,7 +232,14 @@
         "policies_link": "Políticas",
         "builtin_note": "Cada carpeta omite además {count} patrones integrados y los patrones definidos para todos los equipos en {policies}.",
         "exclusions_none": "Ninguna",
-        "exclusions_menu": "Exclusiones"
+        "exclusions_menu": "Exclusiones",
+        "edit_owner": "Editar propietario",
+        "owner_title": "Propietario de {name}",
+        "owner_label": "Correo del propietario",
+        "owner_helper": "Recibe el primer correo cuando este equipo deja de copiar. Déjelo vacío para quitarlo.",
+        "owner_save": "Guardar",
+        "owner_invalid": "Escriba una dirección de correo válida o déjelo vacío",
+        "owner_saving": "Guardando el propietario de {name}"
     },
     "settings": {
         "title": "Ajustes",

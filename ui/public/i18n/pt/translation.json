@@ -28,7 +28,8 @@
         "disable-client-folder": "Desativar uma pasta",
         "add-client-folder": "Adicionar uma pasta",
         "remove-client-folder": "Remover uma pasta",
-        "set-client-excludes": "Atualizar as exclusões"
+        "set-client-excludes": "Atualizar as exclusões",
+        "set-client-owner": "Definir o proprietário de uma máquina"
     },
     "error": {
         "error": "Erro",
@@ -231,7 +232,14 @@
         "policies_link": "Políticas",
         "builtin_note": "Cada pasta ignora ainda {count} padrões integrados e os padrões definidos para todas as máquinas em {policies}.",
         "exclusions_none": "Nenhuma",
-        "exclusions_menu": "Exclusões"
+        "exclusions_menu": "Exclusões",
+        "edit_owner": "Editar proprietário",
+        "owner_title": "Proprietário de {name}",
+        "owner_label": "E-mail do proprietário",
+        "owner_helper": "Recebe o primeiro e-mail quando esta máquina deixa de fazer cópias. Deixe vazio para o remover.",
+        "owner_save": "Guardar",
+        "owner_invalid": "Escreva um endereço de e-mail válido ou deixe vazio",
+        "owner_saving": "A guardar o proprietário de {name}"
     },
     "settings": {
         "title": "Definições",

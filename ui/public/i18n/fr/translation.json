@@ -28,7 +28,8 @@
         "disable-client-folder": "Désactiver un dossier",
         "add-client-folder": "Ajouter un dossier",
         "remove-client-folder": "Retirer un dossier",
-        "set-client-excludes": "Mettre à jour les exclusions"
+        "set-client-excludes": "Mettre à jour les exclusions",
+        "set-client-owner": "Définir le propriétaire d'une machine"
     },
     "error": {
         "error": "Erreur",
@@ -231,7 +232,14 @@
         "policies_link": "Politiques",
         "builtin_note": "Chaque dossier ignore aussi {count} motifs intégrés et les motifs définis pour toutes les machines dans {policies}.",
         "exclusions_none": "Aucune",
-        "exclusions_menu": "Exclusions"
+        "exclusions_menu": "Exclusions",
+        "edit_owner": "Modifier le propriétaire",
+        "owner_title": "Propriétaire de {name}",
+        "owner_label": "E-mail du propriétaire",
+        "owner_helper": "Reçoit le premier e-mail quand cette machine cesse de sauvegarder. Laissez vide pour le retirer.",
+        "owner_save": "Enregistrer",
+        "owner_invalid": "Saisissez une adresse e-mail valide ou laissez vide",
+        "owner_saving": "Enregistrement du propriétaire de {name}"
     },
     "settings": {
         "title": "Paramètres",

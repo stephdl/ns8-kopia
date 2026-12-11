@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import sys
+import agent
+import kopia_module as km
+
+request = json.load(sys.stdin)
+name = request["name"]
+
+with km.clients_lock():
+    clients = km.load_clients()
+    client = next((c for c in clients if c["name"] == name), None)
+    agent.assert_exp(client is not None, "client not found")
+    client["owner_email"] = request["owner_email"].strip()
+    km.save_clients(clients)
+
+print(f"Owner of {name} set to {client['owner_email'] or 'nobody'}", file=sys.stderr)
+json.dump({}, fp=sys.stdout)

@@ -35,6 +35,7 @@
           @done="(machine, output) => $refs.enrollment.show(machine, output)"
         />
         <ClientRemoveModal ref="remove" @removed="goToClients" />
+        <ClientOwnerModal ref="owner" @saved="listClient" />
       </cv-column>
     </cv-row>
     <cv-row v-if="error.listClients || notFound">
@@ -63,6 +64,11 @@
             tip-position="left"
             class="toolbar-menu"
           >
+            <cv-overflow-menu-item
+              @click="$refs.owner.show(name, client && client.owner_email)"
+            >
+              <NsMenuItem :icon="Edit20" :label="$t('machine.edit_owner')" />
+            </cv-overflow-menu-item>
             <cv-overflow-menu-item @click="$refs.reset.show({ name })">
               <NsMenuItem
                 :icon="Reset20"
@@ -463,6 +469,7 @@ import ClientFormat from "@/mixins/clientFormat";
 import ClientEnrollmentModal from "@/components/ClientEnrollmentModal";
 import ClientResetModal from "@/components/ClientResetModal";
 import ClientRemoveModal from "@/components/ClientRemoveModal";
+import ClientOwnerModal from "@/components/ClientOwnerModal";
 import FolderExcludesModal from "@/components/FolderExcludesModal";
 import Play20 from "@carbon/icons-vue/es/play/20";
 import Pause20 from "@carbon/icons-vue/es/pause/20";
@@ -481,6 +488,7 @@ export default {
     ClientEnrollmentModal,
     ClientResetModal,
     ClientRemoveModal,
+    ClientOwnerModal,
     FolderExcludesModal,
   },
   mixins: [

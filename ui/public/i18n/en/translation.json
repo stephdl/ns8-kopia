@@ -28,7 +28,8 @@
         "disable-client-folder": "Disable a folder",
         "add-client-folder": "Add a folder",
         "remove-client-folder": "Remove a folder",
-        "set-client-excludes": "Update the exclusions"
+        "set-client-excludes": "Update the exclusions",
+        "set-client-owner": "Set the owner of a machine"
     },
     "error": {
         "error": "Error",
@@ -231,7 +232,14 @@
         "policies_link": "Policies",
         "builtin_note": "Every folder also skips {count} built-in patterns and the patterns set for every machine in {policies}.",
         "exclusions_none": "None",
-        "exclusions_menu": "Exclusions"
+        "exclusions_menu": "Exclusions",
+        "edit_owner": "Edit owner",
+        "owner_title": "Owner of {name}",
+        "owner_label": "Owner email",
+        "owner_helper": "Gets the first mail when this machine stops backing up. Leave it empty to remove it.",
+        "owner_save": "Save",
+        "owner_invalid": "Type a valid email address or leave it empty",
+        "owner_saving": "Saving the owner of {name}"
     },
     "settings": {
         "title": "Settings",

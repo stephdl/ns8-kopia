@@ -28,7 +28,8 @@
         "disable-client-folder": "Ordner deaktivieren",
         "add-client-folder": "Ordner hinzufügen",
         "remove-client-folder": "Ordner entfernen",
-        "set-client-excludes": "Ausschlüsse aktualisieren"
+        "set-client-excludes": "Ausschlüsse aktualisieren",
+        "set-client-owner": "Besitzer eines Rechners festlegen"
     },
     "error": {
         "error": "Fehler",
@@ -231,7 +232,14 @@
         "policies_link": "Richtlinien",
         "builtin_note": "Jeder Ordner überspringt außerdem {count} integrierte Muster und die für alle Rechner festgelegten Muster unter {policies}.",
         "exclusions_none": "Keine",
-        "exclusions_menu": "Ausschlüsse"
+        "exclusions_menu": "Ausschlüsse",
+        "edit_owner": "Besitzer bearbeiten",
+        "owner_title": "Besitzer von {name}",
+        "owner_label": "E-Mail des Besitzers",
+        "owner_helper": "Erhält die erste Mail, wenn dieser Rechner nicht mehr sichert. Leer lassen, um ihn zu entfernen.",
+        "owner_save": "Speichern",
+        "owner_invalid": "Geben Sie eine gültige E-Mail-Adresse ein oder lassen Sie das Feld leer",
+        "owner_saving": "Besitzer von {name} wird gespeichert"
     },
     "settings": {
         "title": "Einstellungen",

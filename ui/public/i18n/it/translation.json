@@ -28,7 +28,8 @@
         "disable-client-folder": "Disabilita una cartella",
         "add-client-folder": "Aggiungi una cartella",
         "remove-client-folder": "Rimuovi una cartella",
-        "set-client-excludes": "Aggiorna le esclusioni"
+        "set-client-excludes": "Aggiorna le esclusioni",
+        "set-client-owner": "Imposta il proprietario di una macchina"
     },
     "error": {
         "error": "Errore",
@@ -231,7 +232,14 @@
         "policies_link": "Policy",
         "builtin_note": "Ogni cartella salta anche {count} pattern integrati e i pattern impostati per tutte le macchine in {policies}.",
         "exclusions_none": "Nessuna",
-        "exclusions_menu": "Esclusioni"
+        "exclusions_menu": "Esclusioni",
+        "edit_owner": "Modifica proprietario",
+        "owner_title": "Proprietario di {name}",
+        "owner_label": "Email del proprietario",
+        "owner_helper": "Riceve la prima mail quando questa macchina smette di fare il backup. Lascia vuoto per rimuoverlo.",
+        "owner_save": "Salva",
+        "owner_invalid": "Digita un indirizzo email valido o lascia vuoto",
+        "owner_saving": "Salvataggio del proprietario di {name}"
     },
     "settings": {
         "title": "Impostazioni",
