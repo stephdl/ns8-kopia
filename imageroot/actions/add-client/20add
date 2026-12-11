@@ -35,6 +35,8 @@ with km.clients_lock():
 
     client = {"name": name, "username": username, "hostname": hostname,
               "owner_email": data.get("owner_email", ""),
+              # Set from the start, so the update never takes rules left by an old machine of this name
+              "folder_excludes": {},
               "created": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     # Account first: if Kopia fails, nothing is stored and the admin can retry
     password = km.set_client_password(name)

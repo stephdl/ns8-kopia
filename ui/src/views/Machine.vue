@@ -1,0 +1,910 @@
+<!--
+  Copyright (C) 2026 Nethesis S.r.l.
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<template>
+  <cv-grid fullWidth>
+    <cv-row>
+      <cv-column>
+        <cv-breadcrumb :no-trailing-slash="true" class="breadcrumb">
+          <cv-breadcrumb-item>
+            <cv-link href="#" @click.prevent="goToClients">{{
+              $t("clients.title")
+            }}</cv-link>
+          </cv-breadcrumb-item>
+          <cv-breadcrumb-item>
+            <span class="mono">{{ name }}</span>
+          </cv-breadcrumb-item>
+        </cv-breadcrumb>
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column class="page-title">
+        <h2>{{ client ? client.name : name }}</h2>
+        <p class="page-description">{{ $t("machine.description") }}</p>
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <ClientEnrollmentModal
+          ref="enrollment"
+          @reset="(machine) => $refs.reset.show({ name: machine })"
+        />
+        <ClientResetModal
+          ref="reset"
+          @done="(machine, output) => $refs.enrollment.show(machine, output)"
+        />
+        <ClientRemoveModal ref="remove" @removed="goToClients" />
+        <ClientOwnerModal ref="owner" @saved="listClient" />
+      </cv-column>
+    </cv-row>
+    <cv-row v-if="error.listClients || notFound">
+      <cv-column>
+        <NsInlineNotification
+          kind="error"
+          :title="$t('action.list-clients')"
+          :description="error.listClients || $t('machine.not_found')"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <div class="toolbar">
+          <NsButton
+            kind="tertiary"
+            :icon="Information20"
+            :disabled="!name"
+            @click="$refs.enrollment.show({ name })"
+            >{{ $t("clients.show_enrollment") }}</NsButton
+          >
+          <cv-overflow-menu
+            flip-menu
+            :label="$t('machine.machine_actions')"
+            tip-position="left"
+            class="toolbar-menu"
+          >
+            <cv-overflow-menu-item
+              @click="$refs.owner.show(name, client && client.owner_email)"
+            >
+              <NsMenuItem :icon="Edit20" :label="$t('machine.edit_owner')" />
+            </cv-overflow-menu-item>
+            <cv-overflow-menu-item @click="$refs.reset.show({ name })">
+              <NsMenuItem
+                :icon="Reset20"
+                :label="$t('clients.reset_password')"
+              />
+            </cv-overflow-menu-item>
+            <NsMenuDivider />
+            <cv-overflow-menu-item danger @click="$refs.remove.show({ name })">
+              <NsMenuItem
+                :icon="TrashCan20"
+                :label="$t('machine.remove_machine')"
+              />
+            </cv-overflow-menu-item>
+          </cv-overflow-menu>
+        </div>
+      </cv-column>
+    </cv-row>
+    <cv-row class="tiles">
+      <cv-column :sm="4" :md="4" :lg="4">
+        <cv-tile light class="summary-tile">
+          <div class="summary-label">{{ $t("clients.col_state") }}</div>
+          <cv-skeleton-text v-if="loading.listClients" />
+          <NsTag
+            v-else-if="client"
+            :label="$t('clients.state_' + client.state)"
+            :kind="stateKind(client.state)"
+            :icon="stateIcon(client.state)"
+            :class="{ 'tag-late': client.state === 'late' }"
+          />
+          <span v-else>-</span>
+        </cv-tile>
+      </cv-column>
+      <cv-column :sm="4" :md="4" :lg="4">
+        <cv-tile light class="summary-tile">
+          <div class="summary-label">{{ $t("clients.col_last_backup") }}</div>
+          <cv-skeleton-text v-if="loading.listClients" />
+          <template v-else-if="client && client.last_backup">
+            <div class="summary-value">
+              {{ formatRelative(client.last_backup) }}
+            </div>
+            <div class="absolute-date">
+              {{ formatDateTime(client.last_backup) }}
+            </div>
+          </template>
+          <span v-else>-</span>
+        </cv-tile>
+      </cv-column>
+      <cv-column :sm="4" :md="4" :lg="4">
+        <cv-tile light class="summary-tile">
+          <div class="summary-label">{{ $t("clients.col_total_size") }}</div>
+          <cv-skeleton-text v-if="loading.listClients" />
+          <div v-else class="summary-value">
+            {{ client ? client.total_size : null | byteFormat }}
+          </div>
+        </cv-tile>
+      </cv-column>
+      <cv-column :sm="4" :md="4" :lg="4">
+        <cv-tile light class="summary-tile">
+          <div class="summary-label">{{ $t("clients.col_owner_email") }}</div>
+          <cv-skeleton-text v-if="loading.listClients" />
+          <div v-else class="summary-value break-word">
+            {{ (client && client.owner_email) || "-" }}
+          </div>
+        </cv-tile>
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <cv-tile light>
+          <h4 class="tile-title">{{ $t("machine.folders_title") }}</h4>
+          <NsInlineNotification
+            v-if="error.folderAction"
+            kind="error"
+            :title="$t('action.' + error.folderAction.action)"
+            :description="error.folderAction.message"
+            :showCloseButton="false"
+          />
+          <NsDataTable
+            :allRows="folderRows"
+            :columns="i18nFolderColumns"
+            :rawColumns="folderColumns"
+            :sortable="true"
+            :overflow-menu="true"
+            :isLoading="loading.listFolders && !folders.length"
+            :skeletonRows="3"
+            :isErrorShown="!!error.listFolders"
+            :errorTitle="$t('action.list-client-folders')"
+            :errorDescription="error.listFolders"
+            v-bind="tableLabels"
+            @updatePage="foldersPage = $event"
+          >
+            <template slot="empty-state">
+              <NsEmptyState :title="$t('machine.no_folders')">
+                <template #description>
+                  <div>{{ $t("machine.no_folders_description") }}</div>
+                </template>
+              </NsEmptyState>
+            </template>
+            <template slot="data">
+              <cv-data-table-row
+                v-for="row in foldersPage"
+                :key="row.path"
+                :value="row.path"
+              >
+                <cv-data-table-cell class="break-word mono">{{
+                  row.path
+                }}</cv-data-table-cell>
+                <cv-data-table-cell>
+                  <template v-if="row.last_backup">
+                    <div>{{ formatRelative(row.last_backup) }}</div>
+                    <div class="absolute-date">
+                      {{ formatDateTime(row.last_backup) }}
+                    </div>
+                  </template>
+                  <template v-else>{{ $t("clients.folder_never") }}</template>
+                </cv-data-table-cell>
+                <cv-data-table-cell>{{
+                  row.size | byteFormat
+                }}</cv-data-table-cell>
+                <cv-data-table-cell>
+                  <cv-inline-loading
+                    v-if="busyFolder === row.path"
+                    state="loading"
+                    :loading-text="
+                      row.disabled
+                        ? $t('clients.folder_enable')
+                        : $t('clients.folder_disable')
+                    "
+                  />
+                  <template v-else>
+                    <NsTag
+                      v-if="row.disabled"
+                      kind="gray"
+                      :label="$t('clients.folder_disabled')"
+                    />
+                    <NsTag
+                      v-else-if="row.error_count == 0"
+                      kind="green"
+                      :label="$t('clients.state_ok')"
+                      :icon="CheckmarkFilled16"
+                    />
+                    <button
+                      v-if="row.error_count > 0"
+                      type="button"
+                      class="errors-button"
+                      :title="$t('clients.folder_show_errors')"
+                      @click="folderErrors = row"
+                    >
+                      <!-- Gray: a disabled folder does not count for the machine state nor the mails -->
+                      <NsTag
+                        :kind="row.disabled ? 'gray' : 'red'"
+                        :label="
+                          $tc('clients.errors_count', row.error_count, {
+                            count: row.error_count,
+                          })
+                        "
+                      />
+                    </button>
+                  </template>
+                </cv-data-table-cell>
+                <cv-data-table-cell>
+                  <NsButton
+                    kind="ghost"
+                    size="small"
+                    @click="excludesPath = row.path"
+                    >{{
+                      row.exclusions
+                        ? $tc("machine.exclusions_count", row.exclusions, {
+                            count: row.exclusions,
+                          })
+                        : $t("machine.exclusions_none")
+                    }}</NsButton
+                  >
+                </cv-data-table-cell>
+                <cv-data-table-cell class="table-overflow-menu-cell">
+                  <cv-overflow-menu
+                    flip-menu
+                    class="table-overflow-menu"
+                    :label="$t('clients.folder_actions')"
+                    tip-position="left"
+                  >
+                    <cv-overflow-menu-item @click="openFolderPolicy(row.path)">
+                      <NsMenuItem
+                        :icon="Launch20"
+                        :label="$t('clients.folder_open')"
+                      />
+                    </cv-overflow-menu-item>
+                    <cv-overflow-menu-item @click="excludesPath = row.path">
+                      <NsMenuItem
+                        :icon="Filter20"
+                        :label="$t('machine.exclusions_menu')"
+                      />
+                    </cv-overflow-menu-item>
+                    <cv-overflow-menu-item
+                      v-if="row.disabled"
+                      :disabled="!!busyFolder"
+                      @click="setFolderEnabled(row, true)"
+                    >
+                      <NsMenuItem
+                        :icon="Play20"
+                        :label="$t('clients.folder_enable')"
+                      />
+                    </cv-overflow-menu-item>
+                    <cv-overflow-menu-item
+                      v-else
+                      :disabled="!!busyFolder"
+                      @click="setFolderEnabled(row, false)"
+                    >
+                      <NsMenuItem
+                        :icon="Pause20"
+                        :label="$t('clients.folder_disable')"
+                      />
+                    </cv-overflow-menu-item>
+                    <cv-overflow-menu-item
+                      v-if="row.error_count > 0"
+                      @click="folderErrors = row"
+                    >
+                      <NsMenuItem
+                        :icon="WarningAlt20"
+                        :label="$t('clients.folder_show_errors')"
+                      />
+                    </cv-overflow-menu-item>
+                    <NsMenuDivider />
+                    <cv-overflow-menu-item
+                      danger
+                      :disabled="!!busyFolder"
+                      @click="askRemoveFolder(row)"
+                    >
+                      <NsMenuItem
+                        :icon="TrashCan20"
+                        :label="$t('clients.folder_remove')"
+                      />
+                    </cv-overflow-menu-item>
+                  </cv-overflow-menu>
+                </cv-data-table-cell>
+              </cv-data-table-row>
+            </template>
+          </NsDataTable>
+          <cv-form @submit.prevent="addFolder" class="add-folder">
+            <cv-text-input
+              v-model.trim="newFolder"
+              :label="$t('clients.add_folder')"
+              :placeholder="$t('clients.folder_placeholder')"
+              :helper-text="$t('clients.folder_helper')"
+              :invalid-message="error.newFolder ? $t(error.newFolder) : ''"
+              :disabled="loading.addFolder"
+              ref="newFolder"
+              class="add-folder-input mono-input"
+            />
+            <NsButton
+              kind="tertiary"
+              size="field"
+              :icon="Add20"
+              type="submit"
+              :loading="loading.addFolder"
+              :disabled="loading.addFolder || !newFolder"
+              class="add-folder-button"
+              >{{ $t("machine.add_folder") }}</NsButton
+            >
+          </cv-form>
+          <i18n path="machine.builtin_note" tag="p" class="builtin-note">
+            <template #count>{{ defaultExcludes.length }}</template>
+            <template #policies>
+              <cv-link href="#" @click.prevent="goToPolicies">{{
+                $t("machine.policies_link")
+              }}</cv-link>
+            </template>
+          </i18n>
+        </cv-tile>
+      </cv-column>
+    </cv-row>
+    <FolderExcludesModal
+      :machine="name"
+      :folder="excludesFolder"
+      @close="excludesPath = ''"
+      @changed="listFolders"
+    />
+    <!-- folder errors -->
+    <NsModal
+      size="large"
+      :visible="!!folderErrors"
+      @modal-hidden="folderErrors = null"
+    >
+      <template slot="title">{{
+        $t("clients.folder_errors_title", {
+          path: folderErrors ? folderErrors.path : "",
+        })
+      }}</template>
+      <template slot="content">
+        <div v-if="folderErrors">
+          <p class="mg-bottom-sm">
+            {{ $t("clients.folder_errors_description") }}
+          </p>
+          <p
+            v-if="
+              folderErrors.errors.length <
+              folderErrors.error_count + folderErrors.ignored_count
+            "
+            class="mg-bottom-sm"
+          >
+            {{
+              $t("clients.folder_errors_partial", {
+                shown: folderErrors.errors.length,
+                count: folderErrors.error_count + folderErrors.ignored_count,
+              })
+            }}
+          </p>
+          <!-- Kopia mixes the errors a policy ignores into the same list, with nothing to tell them apart -->
+          <p v-if="folderErrors.ignored_count > 0" class="mg-bottom-sm">
+            {{
+              $tc("clients.folder_errors_ignored", folderErrors.ignored_count, {
+                count: folderErrors.ignored_count,
+              })
+            }}
+          </p>
+          <NsDataTable
+            :allRows="folderErrors.errors"
+            :columns="[
+              $t('clients.col_error_path'),
+              $t('clients.col_error_reason'),
+            ]"
+            :rawColumns="['path', 'error']"
+            :sortable="true"
+            isSearchable
+            :searchPlaceholder="$t('clients.search_errors')"
+            :searchClearLabel="core.$t('common.clear_search')"
+            :noSearchResultsLabel="core.$t('common.no_search_results')"
+            :noSearchResultsDescription="
+              core.$t('common.no_search_results_description')
+            "
+            :isLoading="false"
+            v-bind="tableLabels"
+            @updatePage="errorsPage = $event"
+          >
+            <template slot="data">
+              <cv-data-table-row
+                v-for="(row, rowIndex) in errorsPage"
+                :key="`${rowIndex}`"
+                :value="`${rowIndex}`"
+              >
+                <cv-data-table-cell class="break-word mono">{{
+                  row.path || "/"
+                }}</cv-data-table-cell>
+                <cv-data-table-cell class="break-word">{{
+                  row.error
+                }}</cv-data-table-cell>
+              </cv-data-table-row>
+            </template>
+          </NsDataTable>
+        </div>
+      </template>
+      <template slot="secondary-button">{{ core.$t("common.close") }}</template>
+    </NsModal>
+    <!-- remove folder -->
+    <NsModal
+      size="default"
+      kind="danger"
+      :visible="!!folderToRemove"
+      :primary-button-disabled="loading.removeFolder"
+      :isLoading="loading.removeFolder"
+      @modal-hidden="cancelRemoveFolder"
+      @primary-click="removeFolder"
+    >
+      <template slot="title">{{
+        $t("clients.folder_remove_title", { path: folderToRemove })
+      }}</template>
+      <template slot="content">
+        <p class="mg-bottom">{{ $t("clients.folder_remove_description") }}</p>
+        <NsInlineNotification
+          v-if="error.removeFolder"
+          kind="error"
+          :title="$t('action.remove-client-folder')"
+          :description="error.removeFolder"
+          :showCloseButton="false"
+        />
+      </template>
+      <template slot="secondary-button">{{
+        core.$t("common.cancel")
+      }}</template>
+      <template slot="primary-button">{{
+        $t("clients.folder_remove")
+      }}</template>
+    </NsModal>
+  </cv-grid>
+</template>
+
+<script>
+import { mapState } from "vuex";
+import {
+  QueryParamService,
+  UtilService,
+  TaskService,
+  IconService,
+  PageTitleService,
+} from "@nethserver/ns8-ui-lib";
+import ModuleTask from "@/mixins/moduleTask";
+import ClientFormat from "@/mixins/clientFormat";
+import ClientEnrollmentModal from "@/components/ClientEnrollmentModal";
+import ClientResetModal from "@/components/ClientResetModal";
+import ClientRemoveModal from "@/components/ClientRemoveModal";
+import ClientOwnerModal from "@/components/ClientOwnerModal";
+import FolderExcludesModal from "@/components/FolderExcludesModal";
+import Play20 from "@carbon/icons-vue/es/play/20";
+import Pause20 from "@carbon/icons-vue/es/pause/20";
+import WarningAlt20 from "@carbon/icons-vue/es/warning--alt/20";
+import CheckmarkFilled16 from "@carbon/icons-vue/es/checkmark--filled/16";
+import ErrorFilled16 from "@carbon/icons-vue/es/error--filled/16";
+import WarningFilled16 from "@carbon/icons-vue/es/warning--filled/16";
+import Help16 from "@carbon/icons-vue/es/help/16";
+
+// Kopia compares paths as text: a Windows path keeps its backslashes and drive letter
+const FOLDER_PATTERNS = [/^\/./, /^[A-Za-z]:\\/, /^\\\\[^\\]+\\[^\\]+/];
+
+export default {
+  name: "Machine",
+  components: {
+    ClientEnrollmentModal,
+    ClientResetModal,
+    ClientRemoveModal,
+    ClientOwnerModal,
+    FolderExcludesModal,
+  },
+  mixins: [
+    TaskService,
+    IconService,
+    UtilService,
+    QueryParamService,
+    PageTitleService,
+    ClientFormat,
+    ModuleTask,
+  ],
+  pageTitle() {
+    return this.name + " - " + this.appName;
+  },
+  data() {
+    return {
+      foldersRequest: 0,
+      // Not in the icon service of ns8-ui-lib
+      Play20,
+      Pause20,
+      WarningAlt20,
+      CheckmarkFilled16,
+      q: {
+        page: "machine",
+        machine: "",
+      },
+      urlCheckInterval: null,
+      name: "",
+      client: null,
+      notFound: false,
+      host: "",
+      folders: [],
+      excludesPath: "",
+      defaultExcludes: [],
+      foldersPage: [],
+      errorsPage: [],
+      folderColumns: ["path", "last_backup", "size", "state", "exclusions"],
+      folderErrors: null,
+      folderToRemove: "",
+      busyFolder: "",
+      newFolder: "",
+      loading: {
+        listClients: false,
+        listFolders: false,
+        addFolder: false,
+        removeFolder: false,
+      },
+      error: {
+        listClients: "",
+        listFolders: "",
+        folderAction: null,
+        removeFolder: "",
+        newFolder: "",
+      },
+    };
+  },
+  computed: {
+    ...mapState(["instanceName", "core", "appName"]),
+    tableLabels() {
+      return {
+        itemsPerPageLabel: this.core.$t("pagination.items_per_page"),
+        rangeOfTotalItemsLabel: this.core.$t("pagination.range_of_total_items"),
+        ofTotalPagesLabel: this.core.$t("pagination.of_total_pages"),
+        backwardText: this.core.$t("pagination.previous_page"),
+        forwardText: this.core.$t("pagination.next_page"),
+        pageNumberLabel: this.core.$t("pagination.page_number"),
+      };
+    },
+    i18nFolderColumns() {
+      return this.folderColumns.map((c) => this.$t("machine.col_" + c));
+    },
+    folderRows() {
+      return this.folders.map((folder) => ({
+        ...folder,
+        state: folder.disabled
+          ? "disabled"
+          : folder.error_count > 0
+          ? "errors"
+          : "ok",
+        exclusions: folder.excludes.length,
+      }));
+    },
+    excludesFolder() {
+      return this.folders.find((f) => f.path === this.excludesPath) || null;
+    },
+  },
+  watch: {
+    "q.machine"(machine) {
+      if (machine && machine !== this.name) {
+        this.loadMachine(machine);
+      }
+    },
+  },
+  created() {
+    this.name = this.getQueryParamsForApp().machine || "";
+    this.q.machine = this.name;
+    this.getConfiguration();
+    this.listClient();
+    this.listFolders();
+  },
+  beforeRouteEnter(to, from, next) {
+    next((vm) => {
+      vm.watchQueryData(vm);
+      vm.urlCheckInterval = vm.initUrlBindingForApp(vm, vm.q.page);
+    });
+  },
+  beforeRouteLeave(to, from, next) {
+    clearInterval(this.urlCheckInterval);
+    next();
+  },
+  methods: {
+    // The page stays mounted when the URL points to another machine: start from scratch
+    loadMachine(name) {
+      this.name = name;
+      this.client = null;
+      this.folders = [];
+      this.excludesPath = "";
+      this.folderErrors = null;
+      this.folderToRemove = "";
+      this.busyFolder = "";
+      this.newFolder = "";
+      this.error.newFolder = "";
+      this.error.folderAction = null;
+      this.listClient();
+      this.listFolders();
+    },
+    stateIcon(state) {
+      if (state === "ok") return CheckmarkFilled16;
+      if (state === "late_admin") return ErrorFilled16;
+      if (state === "late") return WarningFilled16;
+      return Help16;
+    },
+    goToClients() {
+      this.goToAppPage(this.instanceName, "clients");
+    },
+    goToPolicies() {
+      this.goToAppPage(this.instanceName, "policies");
+    },
+    // Put the cursor at the end of the field so the admin types the end of the path
+    getConfiguration() {
+      const done = () => {};
+      this.runModuleTask({
+        action: "get-configuration",
+        completed: (config) => {
+          this.host = config.host;
+          this.defaultExcludes = config.default_excludes || [];
+        },
+        aborted: done,
+        failed: done,
+      });
+    },
+    listClient() {
+      this.loading.listClients = true;
+      this.error.listClients = "";
+      this.notFound = false;
+      const fail = (message) => {
+        this.error.listClients = message;
+        this.loading.listClients = false;
+      };
+      this.runModuleTask({
+        action: "list-clients",
+        completed: (output) => {
+          this.client = output.clients.find((c) => c.name === this.name);
+          this.notFound = !this.client;
+          this.loading.listClients = false;
+        },
+        aborted: fail,
+        failed: fail,
+      });
+    },
+    listFolders() {
+      // Two quick clicks start two lists: only the newest may fill the table
+      const request = ++this.foldersRequest;
+      this.loading.listFolders = true;
+      this.error.listFolders = "";
+      const fail = (message) => {
+        if (request !== this.foldersRequest) {
+          return;
+        }
+        this.error.listFolders = message;
+        this.loading.listFolders = false;
+      };
+      this.runModuleTask({
+        action: "list-client-folders",
+        data: { name: this.name },
+        completed: (output) => {
+          if (request !== this.foldersRequest) {
+            return;
+          }
+          this.folders = output.folders.map((f) => ({
+            ...f,
+            excludes: f.excludes || [],
+          }));
+          this.loading.listFolders = false;
+        },
+        aborted: fail,
+        failed: fail,
+      });
+    },
+    // Disable keeps the snapshots and is undone with Enable: no confirmation needed
+    setFolderEnabled(folder, enabled) {
+      const action = enabled ? "enable-client-folder" : "disable-client-folder";
+      this.busyFolder = folder.path;
+      this.error.folderAction = null;
+      const done = (message) => {
+        this.busyFolder = "";
+        if (message) {
+          this.error.folderAction = { action, message };
+        } else {
+          // Show the new state at once, the list below only confirms it
+          this.folders = this.folders.map((f) =>
+            f.path === folder.path ? { ...f, disabled: !enabled } : f
+          );
+        }
+        this.listFolders();
+      };
+      this.runModuleTask({
+        action,
+        data: { name: this.name, path: folder.path },
+        title: this.$t(
+          enabled ? "clients.enabling_folder" : "clients.disabling_folder",
+          { path: folder.path }
+        ),
+        completed: () => done(""),
+        validationFailed: () => done(this.$t("clients.folder_not_found")),
+        aborted: done,
+        failed: done,
+      });
+    },
+    askRemoveFolder(folder) {
+      this.error.removeFolder = "";
+      this.folderToRemove = folder.path;
+    },
+    cancelRemoveFolder() {
+      this.folderToRemove = "";
+      this.error.removeFolder = "";
+    },
+    removeFolder() {
+      this.loading.removeFolder = true;
+      this.error.removeFolder = "";
+      const fail = (message) => {
+        this.loading.removeFolder = false;
+        this.error.removeFolder = message;
+      };
+      this.runModuleTask({
+        action: "remove-client-folder",
+        data: { name: this.name, path: this.folderToRemove },
+        title: this.$t("clients.removing_folder", {
+          path: this.folderToRemove,
+        }),
+        completed: () => {
+          this.loading.removeFolder = false;
+          this.folderToRemove = "";
+          this.listFolders();
+        },
+        validationFailed: () => fail(this.$t("clients.folder_not_found")),
+        aborted: fail,
+        failed: fail,
+      });
+    },
+    // The Policies form of the Kopia web UI rejects user@host:/path (kopia/kopia#5815),
+    // its editor accepts the target in the URL. folder-policy.html sends the new tab there.
+    openFolderPolicy(path) {
+      const [userName, host] = this.name.split("@");
+      const page = new URL("folder-policy.html", window.location.href);
+      page.hash = "";
+      page.search = new URLSearchParams({ userName, host, path });
+      try {
+        localStorage.setItem(`kopia-host:${page.pathname}`, this.host);
+      } catch (e) {
+        // Without storage the page asks to open the link from here
+      }
+      window.open(page, "_blank", "noopener");
+    },
+    addFolder() {
+      this.error.newFolder = "";
+      if (!FOLDER_PATTERNS.some((p) => p.test(this.newFolder))) {
+        this.error.newFolder = "clients.folder_invalid";
+        this.focusElement("newFolder");
+        return;
+      }
+      const path = this.newFolder;
+      this.loading.addFolder = true;
+      this.error.folderAction = null;
+      const fail = (message) => {
+        this.loading.addFolder = false;
+        this.error.folderAction = { action: "add-client-folder", message };
+      };
+      this.runModuleTask({
+        action: "add-client-folder",
+        data: { name: this.name, path },
+        title: this.$t("clients.adding_folder", { path }),
+        completed: () => {
+          this.loading.addFolder = false;
+          this.newFolder = "";
+          this.listFolders();
+        },
+        validationFailed: (errors) => {
+          this.loading.addFolder = false;
+          // Only folder_exists has a string: schema errors mean the path is not valid
+          this.error.newFolder =
+            errors[0].error === "folder_exists"
+              ? "clients.folder_exists"
+              : "clients.folder_invalid";
+          this.focusElement("newFolder");
+        },
+        aborted: fail,
+        failed: fail,
+      });
+    },
+  },
+};
+</script>
+
+<style scoped lang="scss">
+@import "../styles/carbon-utils";
+
+.mg-bottom {
+  margin-bottom: $spacing-05;
+}
+
+.mg-bottom-sm {
+  margin-bottom: $spacing-03;
+}
+
+.breadcrumb {
+  margin-bottom: $spacing-03;
+}
+
+.page-description {
+  margin-top: $spacing-03;
+  color: $text-02;
+}
+
+.mono {
+  font-family: monospace;
+}
+
+.mono-input ::v-deep input {
+  font-family: monospace;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: $spacing-03;
+  margin-bottom: $spacing-05;
+}
+
+.tiles {
+  margin-bottom: $spacing-05;
+}
+
+.summary-tile {
+  height: 100%;
+  min-height: 6rem;
+}
+
+.summary-label {
+  margin-bottom: $spacing-03;
+  font-size: 0.75rem;
+  color: $text-02;
+}
+
+.summary-value {
+  font-size: 1.25rem;
+}
+
+.tile-title {
+  margin-bottom: $spacing-05;
+}
+
+.break-word {
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.absolute-date {
+  font-size: 0.75rem;
+  color: $text-02;
+}
+
+.tag-late {
+  background-color: #f1c21b;
+  color: #161616;
+}
+
+.errors-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.add-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: $spacing-03 $spacing-05;
+  margin-top: $spacing-05;
+  margin-bottom: $spacing-05;
+}
+
+.add-folder-input {
+  flex: 1 1 18rem;
+}
+
+// Line the button up with the input, below the label
+.add-folder-button {
+  margin-top: 1.5rem;
+}
+
+.builtin-note {
+  color: $text-02;
+  font-size: 0.875rem;
+}
+</style>

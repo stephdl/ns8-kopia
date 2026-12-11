@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# The whole list of the folder is replaced at once, so two admins saving at the same time cannot
+# leave half of each
+
+import json
+import sys
+import agent
+import kopia_module as km
+
+request = json.load(sys.stdin)
+name = request["name"]
+path = request["path"]
+errors = []
+rules = []
+
+
+def fail(value, error):
+    errors.append({"field": "excludes", "parameter": "excludes", "value": value, "error": error})
+
+
+with km.clients_lock():
+    clients = km.load_clients()
+    client = next((c for c in clients if c["name"] == name), None)
+    agent.assert_exp(client is not None, "client not found")
+    folder = next((f for f in km.machine_folders(name) if km.folder_key(f) == km.folder_key(path)), None)
+    if folder is None:
+        fail(path, "folder_not_found")
+    stored = {r["rule"]: r for r in (client.get("folder_excludes") or {}).get(folder, [])}
+    for item in request["excludes"]:
+        if item["type"] == "raw":
+            # A stored rule goes back as it is, even one set by hand that the UI would not write
+            if item["value"] not in stored:
+                fail(item["value"], "rule_unknown")
+                continue
+            entry = stored[item["value"]]
+        else:
+            try:
+                rule = km.exclude_rule(item["type"], item["value"])
+            except km.ExcludeError as ex:
+                fail(item["value"], str(ex))
+                continue
+            entry = {"type": item["type"], "rule": rule}
+        if any(r["rule"] == entry["rule"] for r in rules):
+            fail(item["value"], "exclude_exists")
+        else:
+            rules.append(entry)
+
+    if errors:
+        agent.set_status("validation-failed")
+        json.dump(errors, fp=sys.stdout)
+        sys.exit(2)
+
+    client.pop("excludes", None)
+    excludes = client.setdefault("folder_excludes", {})
+    if rules:
+        excludes[folder] = rules
+    else:
+        excludes.pop(folder, None)
+    km.save_clients(clients)
+    changed = km.sync_client_policies([client])
+
+print(f"{name}:{folder} leaves out {len(rules)} paths and patterns, {changed} policies changed", file=sys.stderr)
+km.server_refresh()
+json.dump({}, fp=sys.stdout)

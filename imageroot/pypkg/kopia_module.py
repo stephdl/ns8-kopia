@@ -561,6 +561,165 @@ def machine_policies(name):
             if client_name(pol["target"]["userName"], pol["target"]["host"]) == name]
 
 
+def machine_folders(name, policies=None, snapshots=None):
+    """Return the folder paths of a machine: the ones with a policy and the ones with a snapshot."""
+    policies = machine_policies(name) if policies is None else policies
+    snapshots = machine_snapshots(name) if snapshots is None else snapshots
+    return {pol["target"]["path"] for pol in policies if pol["target"]["path"]} | {s["source"]["path"] for s in snapshots}
+
+
+class ExcludeError(ValueError):
+    """The error key tells the UI why an exclusion is refused."""
+
+
+GLOB_CHARS = "[]*?\\"
+
+
+def escape_part(part):
+    """Escape one path part so Kopia matches it as typed, gitignore style."""
+    part = "".join("\\" + c if c in GLOB_CHARS else c for c in part)
+    if part[0] in "#!":
+        part = "\\" + part
+    # A trailing space is dropped by gitignore unless escaped
+    if part.endswith(" "):
+        part = part[:-1] + "\\ "
+    return part
+
+
+def exclude_rule(kind, value):
+    """Return the Kopia ignore rule of an exclusion of one folder. A path gets a leading / because
+    Kopia reads it from the root of the backed up folder, so it skips that one path only."""
+    if kind == "pattern":
+        value = value.strip()
+        if not value:
+            raise ExcludeError("path_empty")
+        if "/" in value or "\\" in value:
+            raise ExcludeError("pattern_has_separator")
+        if value[0] in "#!":
+            raise ExcludeError("pattern_starts_special")
+        return value
+    # Kopia matches ignore rules with forward slashes, on Windows too
+    parts = [p for p in value.replace("\\", "/").split("/") if p]
+    if not parts:
+        raise ExcludeError("path_empty")
+    if any(p == ".." for p in parts):
+        raise ExcludeError("path_goes_up")
+    if any(p == "." for p in parts):
+        raise ExcludeError("path_dot")
+    return "/" + "/".join(escape_part(p) for p in parts)
+
+
+def exclude_kind(rule):
+    """Kind of a rule found in a policy: one the UI would write the same way, or raw, kept as is."""
+    if "/" not in rule and rule[:1] not in "#!":
+        return "pattern"
+    if rule.startswith("/") and not rule.endswith("/") and not any(c in rule for c in "[]*?\\"):
+        return "path"
+    return "raw"
+
+
+def client_ignore_targets(client, settings=None):
+    """Return {policy target: ignore list} the module wants for a machine. Kopia does not merge ignore
+    lists: the closest policy that has one replaces the others. So a folder with rules of its own gets
+    the whole list, and the others get none and inherit the global one."""
+    base = effective_excludes(settings or read_settings())
+    name = client["name"]
+    targets = {name: []}
+    for folder, rules in (client.get("folder_excludes") or {}).items():
+        if rules:
+            targets[f"{name}:{folder}"] = base + [r["rule"] for r in rules]
+    return targets
+
+
+def adopt_client_excludes(clients, settings=None):
+    """Bring the exclusions of every machine to one list per folder. It takes the rules set by hand on
+    the policies of a machine never seen by this code, and it spreads the machine-wide patterns of an
+    earlier format over each folder of the machine. Return the machines changed."""
+    base = set(effective_excludes(settings or read_settings()))
+    todo = [c for c in clients if "folder_excludes" not in c or "excludes" in c
+            or any("label" in r for rules in (c.get("folder_excludes") or {}).values() for r in rules)]
+    if not todo:
+        return []
+    policies = by_machine(kopia_json(["policy", "list"]), "target")
+    snapshots = by_machine(kopia_json(["snapshot", "list", "--all"]), "source")
+    for client in todo:
+        name = client["name"]
+        pols = policies.get(name, [])
+        if "folder_excludes" not in client:
+            machine = []
+            per_folder = {}
+            for pol in pols:
+                own = [p for p in (pol.get("files") or {}).get("ignore") or [] if p not in base]
+                if pol["target"]["path"]:
+                    per_folder[pol["target"]["path"]] = own
+                else:
+                    machine = own
+        else:
+            machine = list(client.get("excludes") or [])
+            per_folder = {f: [r["rule"] for r in rules] for f, rules in client["folder_excludes"].items()}
+        if machine:
+            for folder in machine_folders(name, pols, snapshots.get(name, [])):
+                per_folder.setdefault(folder, [])
+        folders = {}
+        for folder, rules in per_folder.items():
+            merged = list(dict.fromkeys(rules + machine))
+            if merged:
+                folders[folder] = [{"type": exclude_kind(r), "rule": r} for r in merged]
+        client["folder_excludes"] = folders
+        client.pop("excludes", None)
+    return [c["name"] for c in todo]
+
+
+def drop_gone_folders(client, policies, snapshots):
+    """Forget the rules of folders that have neither a policy nor a snapshot any more, so a sync never
+    creates the policy of a folder removed elsewhere. Return the folders dropped."""
+    excludes = client.get("folder_excludes") or {}
+    known = {folder_key(f) for f in machine_folders(client["name"], policies, snapshots)}
+    gone = [f for f in excludes if folder_key(f) not in known]
+    for folder in gone:
+        del excludes[folder]
+    return gone
+
+
+def sync_client_policies(clients=None, settings=None):
+    """Write the ignore lists of every machine into its policies, and clear the ones left over.
+    It may drop the rules of gone folders from clients: the caller holds clients_lock and saves them."""
+    clients = load_clients() if clients is None else clients
+    settings = settings or read_settings()
+    all_policies = kopia_json(["policy", "list"]) or []
+    current = {}
+    for pol in all_policies:
+        t = pol["target"]
+        if t["userName"] or t["host"]:
+            name = client_name(t["userName"], t["host"])
+            target = f"{name}:{t['path']}" if t["path"] else name
+            current[target] = (pol.get("files") or {}).get("ignore") or []
+    policies = by_machine(all_policies, "target")
+    snapshots = by_machine(kopia_json(["snapshot", "list", "--all"]), "source")
+    changed = 0
+    for client in clients:
+        for folder in drop_gone_folders(client, policies.get(client["name"], []), snapshots.get(client["name"], [])):
+            print(f"Forgot the exclusions of {client['name']}:{folder}, the folder is gone", file=sys.stderr)
+        wanted = client_ignore_targets(client, settings)
+        prefix = client["name"]
+        for target, have in current.items():
+            if (target == prefix or target.startswith(prefix + ":")) and target not in wanted and have:
+                wanted[target] = []
+        for target, want in wanted.items():
+            have = current.get(target, [])
+            if not want:
+                if have:
+                    kopia(["policy", "set", target, "--clear-ignore"])
+                    changed += 1
+                continue
+            args = [f"--remove-ignore={p}" for p in have if p not in want]
+            args += [f"--add-ignore={p}" for p in dict.fromkeys(want) if p not in have]
+            if args:
+                kopia(["policy", "set", target] + args)
+                changed += 1
+    return changed
+
+
 # About 200 bytes each: 1000 errors keep the task output near 200 KB
 MAX_LISTED_ERRORS = 1000
 
@@ -652,7 +811,8 @@ def clients_status(settings=None):
         failing = [(snap, snapshot_errors(snap)[0]) for snap in enabled]
         failing = [(snap, count) for snap, count in failing if count]
         error_ends = [parse_time(snap["endTime"]) for snap, _ in failing]
-        result.append(dict(client, last_backup=end.isoformat() if end else None,
+        folders = set(newest) | {pol["target"]["path"] for pol in policies.get(client["name"], []) if pol["target"]["path"]}
+        result.append(dict(client, folder_count=len(folders), last_backup=end.isoformat() if end else None,
                            age_hours=round(age, 1) if age is not None else None, state=state,
                            total_size=sum(sizes) if sizes else None,
                            error_count=sum(count for _, count in failing),

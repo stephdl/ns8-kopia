@@ -6,6 +6,7 @@ import Vue from "vue";
 import VueRouter from "vue-router";
 import Status from "../views/Status.vue";
 import Clients from "../views/Clients.vue";
+import Machine from "../views/Machine.vue";
 import Policies from "../views/Policies.vue";
 import Alerts from "../views/Alerts.vue";
 import Settings from "../views/Settings.vue";
@@ -23,6 +24,11 @@ const routes = [
     path: "/clients",
     name: "Clients",
     component: Clients,
+  },
+  {
+    path: "/machine",
+    name: "Machine",
+    component: Machine,
   },
   {
     path: "/policies",

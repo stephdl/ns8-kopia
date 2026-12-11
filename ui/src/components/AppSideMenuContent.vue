@@ -23,7 +23,7 @@
       </cv-side-nav-link>
       <cv-side-nav-link
         @click="goToAppPage(instanceName, 'clients')"
-        :class="{ 'current-page': isLinkActive('clients') }"
+        :class="{ 'current-page': isLinkActive(['clients', 'machine']) }"
       >
         <template v-slot:nav-icon><Devices20 /></template>
         <span>{{ $t("clients.title") }}</span>
@@ -99,7 +99,8 @@ export default {
   },
   methods: {
     isLinkActive(page) {
-      return this.getPage() === page;
+      // The machine page belongs to the Clients entry
+      return [].concat(page).includes(this.getPage());
     },
     onAppNavigation() {
       // highlight current page in side menu

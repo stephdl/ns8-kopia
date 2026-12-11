@@ -1,0 +1,23 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "set-client-owner input",
+    "$id": "http://schema.nethserver.org/kopia/set-client-owner-input.json",
+    "description": "Change the owner email of a machine. An empty string removes it.",
+    "examples": [
+        {"name": "anna@pc-accounting-01", "owner_email": "anna@example.org"}
+    ],
+    "type": "object",
+    "required": ["name", "owner_email"],
+    "properties": {
+        "name": {
+            "type": "string",
+            "pattern": "^[^@]+@[^@]+$",
+            "description": "Machine identity, username@hostname."
+        },
+        "owner_email": {
+            "type": "string",
+            "anyOf": [{"const": ""}, {"format": "email"}],
+            "description": "Owner of the machine, who gets the first stale backup mail."
+        }
+    }
+}

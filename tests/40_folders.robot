@@ -59,3 +59,46 @@ Check if a folder can be disabled, enabled and removed
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
     Should Be Equal As Strings    ${output}    0
+
+Check if a folder leaves out its own paths and patterns
+    # Kopia keeps only the closest ignore list, so the folder must still skip the built-in and global patterns
+    ${rc} =    Execute Command    for f in skip/f sub/skip/f keep/f .cache/f a.machx b.glob "Photos [2020]/f" "Photos 2/f"; do mkdir -p "/root/kopia-ci-mx/$(dirname "$f")" && echo x > "/root/kopia-ci-mx/$f"; done
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${rc} =    Execute Command    api-cli run module/${module_id}/add-client-folder --data '{"name": "ci@runner", "path": "/mx"}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-excludes --data '{"name": "ci@runner", "path": "/mx", "excludes": [{"type": "path", "value": "../etc"}, {"type": "pattern", "value": "a/b"}, {"type": "path", "value": "./x"}, {"type": "pattern", "value": "#x"}, {"type": "raw", "value": "/never-stored"}]}'
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}  0
+    Should Contain    ${output}    path_goes_up
+    Should Contain    ${output}    pattern_has_separator
+    Should Contain    ${output}    path_dot
+    Should Contain    ${output}    pattern_starts_special
+    Should Contain    ${output}    rule_unknown
+    ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-excludes --data '{"name": "ci@runner", "path": "/mx", "excludes": [{"type": "path", "value": "skip"}, {"type": "pattern", "value": "*.machx"}, {"type": "path", "value": "Photos [2020]"}]}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/list-client-folders --data '{"name": "ci@runner"}' | python3 -c 'import json,sys; print([(e["type"], e["rule"]) for f in json.load(sys.stdin)["folders"] if f["path"] == "/mx" for e in f["excludes"]])'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    Should Be Equal As Strings    ${output}    [('path', '/skip'), ('pattern', '*.machx'), ('path', '/Photos \\\\[2020\\\\]')]
+    # A pattern saved for every machine afterwards reaches the folder that has its own list
+    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-module --data "$(api-cli run module/${module_id}/get-configuration | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps({"host": d["host"], "excludes": d["excludes"] + ["*.glob"]}))')"
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${obj}  ${rc} =    Execute Command    ${CLIENT} -v /root/kopia-ci-mx:/mx:ro,Z --entrypoint sh ${KOPIA_IMAGE} -c 'kopia snapshot create /mx >/dev/null && kopia snapshot list /mx --json' | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1]["rootEntry"]["obj"])'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    ${output}  ${rc} =    Execute Command    ${CLIENT} --entrypoint kopia ${KOPIA_IMAGE} ls -r ${obj} | python3 -c 'import sys; print(sorted(l.strip().split("/", 1)[1] for l in sys.stdin if not l.strip().endswith("/")))'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    # The brackets are matched as typed: the other folder named like a glob of them stays
+    Should Be Equal As Strings    ${output}    ['Photos 2/f', 'keep/f', 'sub/skip/f']
+    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-module --data "$(api-cli run module/${module_id}/get-configuration | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps({"host": d["host"], "excludes": [p for p in d["excludes"] if p != "*.glob"]}))')"
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${rc} =    Execute Command    api-cli run module/${module_id}/remove-client-folder --data '{"name": "ci@runner", "path": "/mx"}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    Execute Command    rm -rf /root/kopia-ci-mx
