@@ -497,6 +497,7 @@ export default {
   },
   data() {
     return {
+      foldersRequest: 0,
       // Not in the icon service of ns8-ui-lib
       Play20,
       Pause20,
@@ -651,9 +652,14 @@ export default {
       });
     },
     listFolders() {
+      // Two quick clicks start two lists: only the newest may fill the table
+      const request = ++this.foldersRequest;
       this.loading.listFolders = true;
       this.error.listFolders = "";
       const fail = (message) => {
+        if (request !== this.foldersRequest) {
+          return;
+        }
         this.error.listFolders = message;
         this.loading.listFolders = false;
       };
@@ -661,6 +667,9 @@ export default {
         action: "list-client-folders",
         data: { name: this.name },
         completed: (output) => {
+          if (request !== this.foldersRequest) {
+            return;
+          }
           this.folders = output.folders.map((f) => ({
             ...f,
             excludes: f.excludes || [],
@@ -680,6 +689,11 @@ export default {
         this.busyFolder = "";
         if (message) {
           this.error.folderAction = { action, message };
+        } else {
+          // Show the new state at once, the list below only confirms it
+          this.folders = this.folders.map((f) =>
+            f.path === folder.path ? { ...f, disabled: !enabled } : f
+          );
         }
         this.listFolders();
       };
