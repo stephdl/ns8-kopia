@@ -17,7 +17,9 @@ see nothing.
   installs KopiaUI when it is missing.
 - **Linux and macOS**: open a terminal, paste the command and press Enter. If your shell is
   fish, type `sh` first, then paste. On Debian, Ubuntu and Fedora it installs KopiaUI
-  when it is missing: sudo asks for your password.
+  when it is missing: sudo asks for your password. On macOS it installs KopiaUI with
+  Homebrew when Homebrew is there. Otherwise install KopiaUI first, from
+  <https://kopia.io/docs/installation/#macos-gui-installer>.
 
 The command holds a password. Never send it to anyone. Anyone who has it can read your
 backups. The password stays in the history of your terminal. If someone
@@ -67,7 +69,8 @@ tool except Time Machine needs this permission.
 
 1. Open System Settings, Privacy & Security, Full Disk Access, and enable **KopiaUI**.
 2. Restart KopiaUI.
-3. Add KopiaUI to System Settings, General, Login Items, so it starts at each login.
+
+The enrollment command already makes KopiaUI start at each login.
 
 ### Linux server
 

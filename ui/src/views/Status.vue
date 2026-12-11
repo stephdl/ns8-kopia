@@ -202,7 +202,7 @@
           >
             <!-- NsInfoCard checks the slot once, so the wrapper must exist from the first render -->
             <template slot="content">
-              <div>
+              <div class="card-rows">
                 <span v-if="health.disk">
                   {{
                     $t("status.disk_detail", {

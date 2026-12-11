@@ -61,13 +61,13 @@
               :label="$t(tab.label)"
               :selected="index === 0"
             >
-              <!-- Folded to a few lines: the copy button still takes the whole command -->
+              <!-- The command is a few lines now, so it shows whole with no fold button -->
               <NsCodeSnippet
                 :copyTooltip="$t('clients.copy')"
                 :copyFeedback="$t('clients.copied')"
                 :feedbackAriaLabel="$t('clients.copied')"
-                :moreText="$t('clients.show_script')"
-                :lessText="$t('clients.hide_script')"
+                :expanded="true"
+                :hideExpandButton="true"
                 :wrapText="true"
                 >{{ enrollment[tab.script] }}</NsCodeSnippet
               >

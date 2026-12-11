@@ -14,8 +14,8 @@
 #
 # Run it as the user who owns the files, not as root. Only the install of Kopia uses sudo.
 # The password comes from the environment, so it does not show in the process list.
-# Desktop mode installs KopiaUI on Debian, Ubuntu and Fedora, connects it and starts it with the
-# session. Server mode (--server) installs the kopia command and backs up the home directory with
+# Desktop mode installs KopiaUI on Debian, Ubuntu and Fedora, and on macOS with Homebrew when it is
+# there. Then it connects KopiaUI and starts it with the session. Server mode (--server) installs the kopia command and backs up the home directory with
 # a systemd user timer.
 
 # Everything is in main, called on the last line: a download cut short runs nothing
@@ -39,6 +39,8 @@ main() {
     case "$interval" in *[!0-9]*) die "--interval must be a number of hours" ;; esac
 
     if [ "$server" -eq 1 ]; then
+        # The server mode schedules its snapshots with a systemd timer
+        [ "$(uname)" != Darwin ] || die "--server needs systemd: on macOS, enroll the desktop with KopiaUI"
         find_kopia || install_kopia kopia
         find_kopia || die "kopia is not installed, see https://kopia.io/docs/installation/"
         connect
@@ -46,7 +48,7 @@ main() {
     else
         # A kopia command in the PATH is not enough: only KopiaUI takes the snapshots of a desktop
         ui_path >/dev/null || install_kopia kopia-ui
-        find_kopia || die "kopia is not installed: install KopiaUI, see https://kopia.io/docs/installation/"
+        find_kopia || die "KopiaUI is not installed: install it, or Homebrew on macOS, see https://kopia.io/docs/installation/"
         stop_ui
         # A failed connect must not leave the machine without the KopiaUI it had
         trap '[ $? -eq 0 ] || restart_ui' EXIT
@@ -90,6 +92,18 @@ install_kopia() {
             'enabled=1' 'gpgcheck=1' 'gpgkey=https://kopia.io/signing-key' \
             | $sudo tee /etc/yum.repos.d/kopia.repo >/dev/null
         $sudo dnf install -y "$package" </dev/null
+    elif [ "$(uname)" = Darwin ]; then
+        # Homebrew refuses to run as root, and it is not in the PATH of every shell
+        brew="$(command -v brew || true)"
+        for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+            [ -n "$brew" ] || { [ -x "$b" ] && brew="$b"; }
+        done
+        [ -n "$brew" ] || return 0
+        if [ "$package" = kopia-ui ]; then
+            "$brew" install --cask kopiaui </dev/null
+        else
+            "$brew" install kopia </dev/null
+        fi
     fi
 }
 
