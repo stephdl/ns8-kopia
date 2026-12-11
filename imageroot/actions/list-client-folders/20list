@@ -42,5 +42,4 @@ for pol in km.machine_policies(name):
         entry["policy"] = True
         entry["disabled"] = km.folder_disabled(pol)
 
-json.dump({"folders": sorted(folders.values(), key=lambda f: f["path"].lower()),
-           "excludes": client.get("excludes") or []}, fp=sys.stdout)
+json.dump({"folders": sorted(folders.values(), key=lambda f: f["path"].lower())}, fp=sys.stdout)

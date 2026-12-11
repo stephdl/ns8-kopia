@@ -2,39 +2,40 @@
     "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "set-client-excludes input",
     "$id": "http://schema.nethserver.org/kopia/set-client-excludes-input.json",
-    "description": "Replace what a machine leaves out of its backups. A full path is left out of the folder that holds it, a pattern of every folder of the machine. The patterns of every machine still apply on top.",
+    "description": "Replace what one folder of a machine leaves out of its backups. A path is left out of that folder only, a name or pattern at any depth in it. The patterns of every machine still apply on top.",
     "examples": [
         {
             "name": "anna@pc-accounting-01",
-            "excludes": ["*.iso"],
-            "folder_excludes": {"/home/anna": ["/home/anna/Videos"]}
+            "path": "/home/anna",
+            "excludes": [
+                {"type": "path", "value": "Videos"},
+                {"type": "pattern", "value": "*.iso"}
+            ]
         }
     ],
     "type": "object",
-    "required": [
-        "name",
-        "excludes",
-        "folder_excludes"
-    ],
+    "required": ["name", "path", "excludes"],
     "properties": {
         "name": {
             "type": "string",
             "pattern": "^[^@]+@[^@]+$",
             "description": "Machine identity, username@hostname."
         },
+        "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "Folder path as the machine reports it."
+        },
         "excludes": {
             "type": "array",
             "maxItems": 500,
-            "description": "Patterns in gitignore syntax, left out of every folder of the machine.",
-            "items": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\n\\r]+$"}
-        },
-        "folder_excludes": {
-            "type": "object",
-            "description": "Full paths to leave out, by the folder that holds them.",
-            "additionalProperties": {
-                "type": "array",
-                "maxItems": 500,
-                "items": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\n\\r]+$"}
+            "items": {
+                "type": "object",
+                "required": ["type", "value"],
+                "properties": {
+                    "type": {"type": "string", "enum": ["path", "pattern"], "description": "path: one path below the folder. pattern: a name or gitignore pattern matched at any depth."},
+                    "value": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\n\\r]+$", "description": "For a path, the part after the folder, with / or \\ separators."}
+                }
             }
         }
     }

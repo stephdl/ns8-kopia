@@ -67,10 +67,10 @@ Check if the machine still backs up after the update
     Should Be Equal As Strings    ${output}    ['/home/u/docs']
 
 Check if a rule set by hand is kept as an exclusion of the folder
-    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/list-client-folders --data '{"name": "upd@runner"}' | python3 -c 'import json,sys; print([(e["label"], e["rule"]) for f in json.load(sys.stdin)["folders"] for e in f["excludes"]])'
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/list-client-folders --data '{"name": "upd@runner"}' | python3 -c 'import json,sys; print([(e["type"], e["rule"]) for f in json.load(sys.stdin)["folders"] for e in f["excludes"]])'
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
-    Should Be Equal As Strings    ${output}    [('/home/u/docs/manual', '/manual')]
+    Should Be Equal As Strings    ${output}    [('path', '/manual')]
     # The folder gets the built-in patterns back next to its own rule
     ${output}  ${rc} =    Execute Command    runagent -m ${module_id} python3 -c 'import kopia_module as km; i=[p for p in km.machine_policies("upd@runner") if p["target"]["path"] == "/home/u/docs"][0]["files"]["ignore"]; print("/manual" in i, ".cache" in i)'
     ...    return_rc=True

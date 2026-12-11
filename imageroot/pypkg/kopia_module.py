@@ -528,92 +528,91 @@ def machine_policies(name):
             if client_name(pol["target"]["userName"], pol["target"]["host"]) == name]
 
 
-def machine_folders(name):
+def machine_folders(name, policies=None, snapshots=None):
     """Return the folder paths of a machine: the ones with a policy and the ones with a snapshot."""
-    paths = {pol["target"]["path"] for pol in machine_policies(name) if pol["target"]["path"]}
-    return paths | {snap["source"]["path"] for snap in machine_snapshots(name)}
+    policies = machine_policies(name) if policies is None else policies
+    snapshots = machine_snapshots(name) if snapshots is None else snapshots
+    return {pol["target"]["path"] for pol in policies if pol["target"]["path"]} | {s["source"]["path"] for s in snapshots}
 
 
 class ExcludeError(ValueError):
-    """The error key tells the UI why a path or pattern cannot be left out."""
+    """The error key tells the UI why an exclusion is refused."""
 
 
-def is_absolute(path):
-    return path.startswith("/") or bool(re.match(r"^[A-Za-z]:\\", path)) or path.startswith("\\\\")
-
-
-def resolve_exclude(label, folders):
-    """Return (folder, rule) for what the admin typed. A pattern gets no folder and applies to every
-    folder. A path gets the folder that holds it and a rule anchored at the root of that folder,
-    since Kopia reads a leading / from the root of the backed up folder, not of the disk."""
-    label = label.strip()
-    if not is_absolute(label):
-        return None, label
-    windows = not label.startswith("/")
-    sep = "\\" if windows else "/"
-    path = label.rstrip(sep) or sep
-    key = folder_key(path)
-    if any(folder_key(f) == key for f in folders):
-        raise ExcludeError("path_is_folder")
-    owners = []
-    for folder in folders:
-        prefix = folder_key(folder)
-        prefix = prefix if prefix.endswith(sep) else prefix + sep
-        if key.startswith(prefix):
-            owners.append(folder)
-    if not owners:
-        raise ExcludeError("path_outside_folders")
-    folder = max(owners, key=len)
-    rest = path[len(folder.rstrip(sep)):].lstrip(sep)
+def exclude_rule(kind, value):
+    """Return the Kopia ignore rule of an exclusion of one folder. A path gets a leading / because
+    Kopia reads it from the root of the backed up folder, so it skips that one path only."""
+    value = value.strip()
+    if kind == "pattern":
+        if "/" in value or "\\" in value:
+            raise ExcludeError("pattern_has_separator")
+        if not value:
+            raise ExcludeError("path_empty")
+        return value
     # Kopia matches ignore rules with forward slashes, on Windows too
-    return folder, "/" + rest.replace("\\", "/")
+    parts = [p for p in value.replace("\\", "/").split("/") if p]
+    if not parts:
+        raise ExcludeError("path_empty")
+    if any(p in (".", "..") for p in parts):
+        raise ExcludeError("path_goes_up")
+    return "/" + "/".join(parts)
+
+
+def exclude_kind(rule):
+    # A rule with an inner / is anchored like a path in gitignore, so it shows as one
+    return "path" if "/" in rule.rstrip("/") else "pattern"
 
 
 def client_ignore_targets(client, settings=None):
     """Return {policy target: ignore list} the module wants for a machine. Kopia does not merge ignore
-    lists: the closest policy that has one replaces the others. So a level with rules of its own gets
-    the whole list, and an empty list leaves it inheriting from the level above."""
+    lists: the closest policy that has one replaces the others. So a folder with rules of its own gets
+    the whole list, and the others get none and inherit the global one."""
     base = effective_excludes(settings or read_settings())
-    own = list(client.get("excludes") or [])
     name = client["name"]
-    targets = {name: base + own if own else []}
+    targets = {name: []}
     for folder, rules in (client.get("folder_excludes") or {}).items():
         if rules:
-            targets[f"{name}:{folder}"] = base + own + [r["rule"] for r in rules]
+            targets[f"{name}:{folder}"] = base + [r["rule"] for r in rules]
     return targets
 
 
 def adopt_client_excludes(clients, settings=None):
-    """Take into clients.json the ignore rules set by hand on the policies of a machine that has no
-    exclusions of the module yet, so the next sync keeps them. Return the machines changed."""
+    """Bring the exclusions of every machine to one list per folder. It takes the rules set by hand on
+    the policies of a machine never seen by this code, and it spreads the machine-wide patterns of an
+    earlier format over each folder of the machine. Return the machines changed."""
     base = set(effective_excludes(settings or read_settings()))
-    todo = {c["name"]: c for c in clients if "excludes" not in c}
+    todo = [c for c in clients if "folder_excludes" not in c or "excludes" in c
+            or any("label" in r for rules in (c.get("folder_excludes") or {}).values() for r in rules)]
     if not todo:
         return []
-    for pol in kopia_json(["policy", "list"]) or []:
-        t = pol["target"]
-        client = todo.get(client_name(t["userName"], t["host"])) if t["userName"] or t["host"] else None
-        if client is None:
-            continue
-        own = [p for p in (pol.get("files") or {}).get("ignore") or [] if p not in base]
-        if not t["path"]:
-            client["excludes"] = own
-            continue
-        sep = "/" if t["path"].startswith("/") else "\\"
-        rules = []
-        for rule in own:
-            # A rule anchored at the folder root reads back as a full path, others stay patterns
-            label = t["path"].rstrip(sep) + sep + rule.lstrip("/").replace("/", sep) if rule.startswith("/") else rule
-            rules.append({"label": label, "rule": rule})
-        client.setdefault("pending_folder_excludes", {})[t["path"]] = rules
-    for client in todo.values():
-        client.setdefault("excludes", [])
-        pending = client.pop("pending_folder_excludes", {})
-        machine = set(client["excludes"])
-        client["folder_excludes"] = {folder: [r for r in rules if r["rule"] not in machine]
-                                     for folder, rules in pending.items()}
-        client["folder_excludes"] = {f: r for f, r in client["folder_excludes"].items() if r}
-    return list(todo)
+    policies = by_machine(kopia_json(["policy", "list"]), "target")
+    snapshots = by_machine(kopia_json(["snapshot", "list", "--all"]), "source")
+    for client in todo:
+        name = client["name"]
+        pols = policies.get(name, [])
+        if "folder_excludes" not in client:
+            machine = []
+            per_folder = {}
+            for pol in pols:
+                own = [p for p in (pol.get("files") or {}).get("ignore") or [] if p not in base]
+                if pol["target"]["path"]:
+                    per_folder[pol["target"]["path"]] = own
+                else:
+                    machine = own
+        else:
+            machine = list(client.get("excludes") or [])
+            per_folder = {f: [r["rule"] for r in rules] for f, rules in client["folder_excludes"].items()}
+        if machine:
+            for folder in machine_folders(name, pols, snapshots.get(name, [])):
+                per_folder.setdefault(folder, [])
+        folders = {}
+        for folder, rules in per_folder.items():
+            merged = list(dict.fromkeys(rules + machine))
+            if merged:
+                folders[folder] = [{"type": exclude_kind(r), "rule": r} for r in merged]
+        client["folder_excludes"] = folders
+        client.pop("excludes", None)
+    return [c["name"] for c in todo]
 
 
 def sync_client_policies(clients=None, settings=None):

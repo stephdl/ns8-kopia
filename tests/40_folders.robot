@@ -60,7 +60,7 @@ Check if a folder can be disabled, enabled and removed
     Should Be Equal As Integers    ${rc}  0
     Should Be Equal As Strings    ${output}    0
 
-Check if a machine leaves out its own paths and patterns
+Check if a folder leaves out its own paths and patterns
     # Kopia keeps only the closest ignore list, so the folder must still skip the built-in and global patterns
     ${rc} =    Execute Command    for f in skip/f sub/skip/f keep/f .cache/f a.machx b.glob; do mkdir -p /root/kopia-ci-mx/$(dirname $f) && echo x > /root/kopia-ci-mx/$f; done
     ...    return_rc=True  return_stdout=False
@@ -68,17 +68,18 @@ Check if a machine leaves out its own paths and patterns
     ${rc} =    Execute Command    api-cli run module/${module_id}/add-client-folder --data '{"name": "ci@runner", "path": "/mx"}'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
-    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-excludes --data '{"name": "ci@runner", "excludes": [], "folder_excludes": {"/mx": ["/opt/elsewhere"]}}'
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-excludes --data '{"name": "ci@runner", "path": "/mx", "excludes": [{"type": "path", "value": "../etc"}, {"type": "pattern", "value": "a/b"}]}'
     ...    return_rc=True
     Should Not Be Equal As Integers    ${rc}  0
-    Should Contain    ${output}    path_outside_folders
-    ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-excludes --data '{"name": "ci@runner", "excludes": ["*.machx"], "folder_excludes": {"/mx": ["/mx/skip"]}}'
+    Should Contain    ${output}    path_goes_up
+    Should Contain    ${output}    pattern_has_separator
+    ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-excludes --data '{"name": "ci@runner", "path": "/mx", "excludes": [{"type": "path", "value": "skip"}, {"type": "pattern", "value": "*.machx"}]}'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
-    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/list-client-folders --data '{"name": "ci@runner"}' | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["excludes"], [e["rule"] for f in d["folders"] if f["path"] == "/mx" for e in f["excludes"]])'
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/list-client-folders --data '{"name": "ci@runner"}' | python3 -c 'import json,sys; print([(e["type"], e["rule"]) for f in json.load(sys.stdin)["folders"] if f["path"] == "/mx" for e in f["excludes"]])'
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
-    Should Be Equal As Strings    ${output}    ['*.machx'] ['/skip']
+    Should Be Equal As Strings    ${output}    [('path', '/skip'), ('pattern', '*.machx')]
     # A pattern saved for every machine afterwards reaches the folder that has its own list
     ${rc} =    Execute Command    api-cli run module/${module_id}/configure-module --data "$(api-cli run module/${module_id}/get-configuration | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps({"host": d["host"], "excludes": d["excludes"] + ["*.glob"]}))')"
     ...    return_rc=True  return_stdout=False
@@ -91,9 +92,6 @@ Check if a machine leaves out its own paths and patterns
     Should Be Equal As Integers    ${rc}  0
     Should Be Equal As Strings    ${output}    ['keep/f', 'sub/skip/f']
     ${rc} =    Execute Command    api-cli run module/${module_id}/configure-module --data "$(api-cli run module/${module_id}/get-configuration | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps({"host": d["host"], "excludes": [p for p in d["excludes"] if p != "*.glob"]}))')"
-    ...    return_rc=True  return_stdout=False
-    Should Be Equal As Integers    ${rc}  0
-    ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-excludes --data '{"name": "ci@runner", "excludes": [], "folder_excludes": {}}'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
     ${rc} =    Execute Command    api-cli run module/${module_id}/remove-client-folder --data '{"name": "ci@runner", "path": "/mx"}'
