@@ -26,7 +26,8 @@ the certificate expires within 30 days, and when the last integrity check failed
 finish.
 
 **Clients** lists the machines with their last backup and their state. From there you add a
-machine, reset its password, see its connection details, manage its folders, or remove it.
+machine, reset its password, see its connection details, or remove it. Click a machine to open
+its page, where you pick its folders and what it leaves out.
 
 **Settings** holds the host, Let's Encrypt for the admin web UI, the client port, the admin
 password, and whether the cluster backup copies the repository.
@@ -198,9 +199,10 @@ a dedicated account instead.
 A desktop cannot pick its own folders: **New Snapshot** in KopiaUI fails with access denied,
 because it writes a policy and a machine only reads its policies. You add them.
 
-On the **Clients** page, **Manage** in the **Folders** column lists the folders a machine backs up
-and the date of their last snapshot. To add one, type its absolute path as the machine sees
-it, such as `/home/anna/Documents` or `C:\Users\anna\Documents`, and click **Add**. The
+On the **Clients** page, click the machine, or the folder count in the **Folders** column. Its
+page lists the folders it backs up and the date of their last snapshot. To add one, type its
+absolute path as the machine sees it, such as `/home/anna/Documents` or
+`C:\Users\anna\Documents`, and click **Add folder**. The
 folder gets a policy of its own that inherits the global one. Windows paths keep their
 backslashes. To change a setting for that folder only, click **Edit in Kopia** and log in
 as `admin`.
@@ -250,25 +252,33 @@ a folder. Rules use the gitignore syntax, one rule per line:
 - `/Downloads/` skips only the `Downloads` folder at the top of the backed up folder;
 - `**/.local/share/containers` skips this path at any depth.
 
-There are two ways to exclude something.
+There are three ways to exclude something.
 
 1. **Every machine**: the **Policies** page of the module. The **Built-in patterns** box lists
    the rules the module always applies, among them `repository.config.kopia-password`, the
    file where a Linux client stores its password. It is read-only, and module updates keep it
    current. A built-in rule cannot be turned off. Add your own rules in the **Excluded
    patterns** field, which starts empty. For example `**/*.iso` skips disk images.
-2. **On the machine**: a `.kopiaignore` file in the backed up folder, or in any folder below
+2. **One machine**: the **Exclusions of this machine** box on the page of the machine. Type a
+   full path, such as `/home/anna/Videos` or `C:\Users\anna\Videos`, to leave out that file
+   or folder. It must be inside a folder the machine backs up. Type a pattern without a
+   leading path, such as `*.iso` or `node_modules`, to leave it out of every folder of this
+   machine. **Also left out** shows the rules of the first way, which still apply.
+3. **On the machine**: a `.kopiaignore` file in the backed up folder, or in any folder below
    it. It applies to its folder and everything inside, on top of the rules of the Policies
    page. For a machine that backs up `C:\Users\anna\Documents`, the file goes in that folder,
    not in the home folder above it. This is the only way the user of a machine can exclude
    something, since the machine cannot change its policies. The [user guide](user-guide.md#leave-out-files)
    explains it to them.
 
-The Kopia policy editor of a folder, opened with **Edit in Kopia**, also has an
-**Ignore Files** list under **Files**. Avoid it. As soon as a folder has its own list, Kopia
-uses that list alone and drops every rule of the Policies page for this folder, defaults
-included. If you still use it, copy into it every rule of the Policies page first, then add
-yours. This is how Kopia merges policies, the more specific one wins.
+Kopia does not add up the rules of the global, machine and folder policies: the most specific
+policy that has a list uses it alone. So the module writes the whole list into each machine
+and folder that has rules of its own: built-in rules, rules of every machine, then its own. It
+writes them again each time you save the Policies page.
+
+Do not edit the **Ignore Files** list of the Kopia policy editor, opened with **Edit in Kopia**:
+the module rewrites it at the next save. A rule added there by an older release is taken into
+the page of the machine at the first update.
 
 On Windows, the default rules also skip files that Windows and running apps keep locked
 during a session. Kopia cannot read them without a shadow copy, which needs admin rights, so

@@ -83,7 +83,8 @@ systemctl --user list-timers kopia-snapshot.timer
 
 ## Leave out files
 
-To leave out files or folders, put a `.kopiaignore` file in a backed up folder, or in any
+Your administrator can leave out a folder for you, such as `C:\Users\anna\Videos`: just ask.
+You can also do it yourself. Put a `.kopiaignore` file in a backed up folder, or in any
 folder below it. It holds one rule per line, in the gitignore syntax:
 
 ```
@@ -128,7 +129,7 @@ kopia snapshot restore <snapshot id> /path/to/restore
 
 ## New computer
 
-When your computer is replaced or reinstalled, ask your administrator for a new script.
+When your computer is replaced or reinstalled, ask your administrator for a new command.
 
 The new script restarts KopiaUI if it is running, so it picks up the new password. On
 Windows, Debian, Ubuntu and Fedora it also installs KopiaUI when it is missing. Run it, and
