@@ -369,9 +369,17 @@ def own_route():
 
 
 def volume_path(name="kopia-repository"):
-    out = subprocess.run(["podman", "volume", "inspect", name, "--format", "{{.Mountpoint}}"],
+    out = subprocess.run(["podman", "volume", "inspect", name, "--format", "{{json .}}"],
                          capture_output=True, text=True)
-    return out.stdout.strip() if out.returncode == 0 else None
+    if out.returncode != 0:
+        return None
+    info = json.loads(out.stdout)
+    info = info[0] if isinstance(info, list) else info
+    options = info.get("Options") or {}
+    # A volume on an additional disk is a bind mount: its mountpoint stays on the root disk
+    if options.get("type") == "bind" and options.get("device"):
+        return options["device"]
+    return info.get("Mountpoint")
 
 
 def disk_usage(name="kopia-repository"):
@@ -382,8 +390,18 @@ def disk_usage(name="kopia-repository"):
     total = st.f_blocks * st.f_frsize
     free = st.f_bavail * st.f_frsize
     used = total - st.f_bfree * st.f_frsize
+    # The admin needs to know which disk fills up when the repository is not on the root one
+    mount = mount_point(path)
     return {"total": total, "used": used, "free": free,
-            "percent": round(used * 100 / total, 1) if total else 0}
+            "percent": round(used * 100 / total, 1) if total else 0,
+            "mount": mount if mount != "/" else None}
+
+
+def mount_point(path):
+    path = os.path.realpath(path)
+    while not os.path.ismount(path):
+        path = os.path.dirname(path)
+    return path
 
 
 
