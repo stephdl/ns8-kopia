@@ -1,0 +1,41 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "set-client-excludes input",
+    "$id": "http://schema.nethserver.org/kopia/set-client-excludes-input.json",
+    "description": "Replace what a machine leaves out of its backups. A full path is left out of the folder that holds it, a pattern of every folder of the machine. The patterns of every machine still apply on top.",
+    "examples": [
+        {
+            "name": "anna@pc-accounting-01",
+            "excludes": ["*.iso"],
+            "folder_excludes": {"/home/anna": ["/home/anna/Videos"]}
+        }
+    ],
+    "type": "object",
+    "required": [
+        "name",
+        "excludes",
+        "folder_excludes"
+    ],
+    "properties": {
+        "name": {
+            "type": "string",
+            "pattern": "^[^@]+@[^@]+$",
+            "description": "Machine identity, username@hostname."
+        },
+        "excludes": {
+            "type": "array",
+            "maxItems": 500,
+            "description": "Patterns in gitignore syntax, left out of every folder of the machine.",
+            "items": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\n\\r]+$"}
+        },
+        "folder_excludes": {
+            "type": "object",
+            "description": "Full paths to leave out, by the folder that holds them.",
+            "additionalProperties": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\n\\r]+$"}
+            }
+        }
+    }
+}

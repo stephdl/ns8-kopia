@@ -14,14 +14,17 @@ import agent
 import kopia_module as km
 
 name = json.load(sys.stdin)["name"]
-agent.assert_exp(any(c["name"] == name for c in km.load_clients()), "client not found")
+client = next((c for c in km.load_clients() if c["name"] == name), None)
+agent.assert_exp(client is not None, "client not found")
+folder_excludes = client.get("folder_excludes") or {}
 
 folders = {}
 
 
 def folder(path):
     return folders.setdefault(path, {"path": path, "policy": False, "disabled": False, "last_backup": None, "size": None,
-                                     "error_count": 0, "ignored_count": 0, "errors": []})
+                                     "error_count": 0, "ignored_count": 0, "errors": [],
+                                     "excludes": folder_excludes.get(path, [])})
 
 
 snapshots = km.machine_snapshots(name)
@@ -39,4 +42,5 @@ for pol in km.machine_policies(name):
         entry["policy"] = True
         entry["disabled"] = km.folder_disabled(pol)
 
-json.dump({"folders": sorted(folders.values(), key=lambda f: f["path"].lower())}, fp=sys.stdout)
+json.dump({"folders": sorted(folders.values(), key=lambda f: f["path"].lower()),
+           "excludes": client.get("excludes") or []}, fp=sys.stdout)

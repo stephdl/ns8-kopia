@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# The whole lists are replaced at once, so two admins saving at the same time cannot leave half of each
+
+import json
+import sys
+import agent
+import kopia_module as km
+
+request = json.load(sys.stdin)
+name = request["name"]
+errors = []
+patterns = []
+by_folder = {}
+
+
+def fail(field, value, error):
+    errors.append({"field": field, "parameter": field, "value": value, "error": error})
+
+
+with km.clients_lock():
+    clients = km.load_clients()
+    client = next((c for c in clients if c["name"] == name), None)
+    agent.assert_exp(client is not None, "client not found")
+    folders = km.machine_folders(name)
+
+    labels = [("excludes", label) for label in request["excludes"]]
+    for folder, items in request["folder_excludes"].items():
+        labels += [("folder_excludes", label) for label in items]
+    for field, label in labels:
+        label = label.strip()
+        try:
+            folder, rule = km.resolve_exclude(label, folders)
+        except km.ExcludeError as ex:
+            fail(field, label, str(ex))
+            continue
+        if folder is None:
+            if rule in patterns:
+                fail(field, label, "exclude_exists")
+            else:
+                patterns.append(rule)
+            continue
+        rules = by_folder.setdefault(folder, [])
+        if any(r["rule"] == rule for r in rules):
+            fail(field, label, "exclude_exists")
+        else:
+            rules.append({"label": label, "rule": rule})
+
+    if errors:
+        agent.set_status("validation-failed")
+        json.dump(errors, fp=sys.stdout)
+        sys.exit(2)
+
+    client["excludes"] = patterns
+    client["folder_excludes"] = by_folder
+    km.save_clients(clients)
+    changed = km.sync_client_policies([client])
+
+print(f"{name} leaves out {len(patterns)} patterns and {sum(map(len, by_folder.values()))} paths, "
+      f"{changed} policies changed", file=sys.stderr)
+km.server_refresh()
+json.dump({}, fp=sys.stdout)

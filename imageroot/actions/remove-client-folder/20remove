@@ -31,5 +31,10 @@ if snapshots:
     km.kopia(["snapshot", "delete", "--delete"] + [s["id"] for s in snapshots], timeout=3600)
 if has_policy:
     km.kopia(["policy", "delete", target])
+with km.clients_lock():
+    clients = km.load_clients()
+    for client in clients:
+        if client["name"] == name and (client.get("folder_excludes") or {}).pop(path, None) is not None:
+            km.save_clients(clients)
 print(f"Removed the folder {target} and its {len(snapshots)} snapshots", file=sys.stderr)
 km.server_refresh()

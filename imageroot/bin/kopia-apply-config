@@ -74,5 +74,15 @@ if os.path.exists(km.POLICIES_PENDING):
         # One try only: a failed import must not break every later save and update
         print(agent.SD_WARNING + f"saved policies not restored, add the folders again: {ex}", file=sys.stderr)
     os.remove(km.POLICIES_PENDING)
+with km.clients_lock():
+    clients = km.load_clients()
+    adopted = km.adopt_client_excludes(clients)
+    if adopted:
+        km.save_clients(clients)
+        print(f"Exclusions of {len(adopted)} machines taken from their policies", file=sys.stderr)
+# Kopia does not merge ignore lists, so every machine with its own gets the new global ones too
+changed = km.sync_client_policies(clients)
+if changed:
+    print(f"Exclusions written to {changed} machine and folder policies", file=sys.stderr)
 # Always refresh: the server applies the retention it has cached, not the policy just written.
 km.server_refresh()
