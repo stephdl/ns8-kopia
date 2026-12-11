@@ -368,33 +368,48 @@ def own_route():
     return response["output"] or {}
 
 
-def volume_path(name="kopia-repository"):
+def volume_info(name="kopia-repository"):
+    """Return (path, bound) of a volume: bound is True when it is bound to a folder elsewhere."""
     out = subprocess.run(["podman", "volume", "inspect", name, "--format", "{{json .}}"],
                          capture_output=True, text=True)
     if out.returncode != 0:
-        return None
-    info = json.loads(out.stdout)
-    info = info[0] if isinstance(info, list) else info
+        return None, False
+    try:
+        info = json.loads(out.stdout)
+        info = info[0] if isinstance(info, list) else info
+    except (ValueError, IndexError):
+        print(f"cannot read podman volume inspect {name}", file=sys.stderr)
+        return None, False
     options = info.get("Options") or {}
     # A volume on an additional disk is a bind mount: its mountpoint stays on the root disk
-    if options.get("type") == "bind" and options.get("device"):
-        return options["device"]
-    return info.get("Mountpoint")
+    bound = options.get("type") == "bind" or "bind" in (options.get("o") or "").split(",")
+    if bound and options.get("device"):
+        return options["device"], True
+    return info.get("Mountpoint"), False
+
+
+def volume_path(name="kopia-repository"):
+    return volume_info(name)[0]
 
 
 def disk_usage(name="kopia-repository"):
-    path = volume_path(name)
+    path, bound = volume_info(name)
     if not path:
         return None
-    st = os.statvfs(path)
+    try:
+        st = os.statvfs(path)
+        # Only a bound volume names its disk: a default one may sit on a /home partition
+        mount = mount_point(path) if bound else None
+    except OSError as ex:
+        # A missing additional disk must not hide the other cards of the Status page
+        print(f"cannot read the disk of {path}: {ex}", file=sys.stderr)
+        return None
     total = st.f_blocks * st.f_frsize
     free = st.f_bavail * st.f_frsize
     used = total - st.f_bfree * st.f_frsize
-    # The admin needs to know which disk fills up when the repository is not on the root one
-    mount = mount_point(path)
     return {"total": total, "used": used, "free": free,
             "percent": round(used * 100 / total, 1) if total else 0,
-            "mount": mount if mount != "/" else None}
+            "mount": mount}
 
 
 def mount_point(path):
