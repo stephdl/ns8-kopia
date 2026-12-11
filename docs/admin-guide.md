@@ -281,6 +281,9 @@ writes them again each time you save the Policies page.
 Do not edit the **Ignore Files** list of the Kopia policy editor, opened with **Edit in Kopia**:
 the module rewrites it at the next save. A rule added there by an older release is taken into
 the folder at the first update, and a rule set on the whole machine goes to each of its folders.
+Such a rule shows with a **Rule** tag and is kept exactly as it was: it can only be removed. The
+module cannot tell an old rule of every machine left in a folder policy from one set on that
+folder, so it keeps it as a rule of the folder. Remove it there if you no longer want it.
 
 On Windows, the default rules also skip files that Windows and running apps keep locked
 during a session. Kopia cannot read them without a shadow copy, which needs admin rights, so
