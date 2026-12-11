@@ -120,12 +120,16 @@ version as the server when you can (0.23.1 today).
 | System | Install | What the module script needs |
 | --- | --- | --- |
 | Windows | KopiaUI ([guide](https://kopia.io/docs/installation/#windows-gui-installation)) or `winget install -e --id Kopia.KopiaUI` | nothing: the script installs KopiaUI with winget when it is missing |
-| Linux desktop | KopiaUI from the [APT or RPM repositories](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | KopiaUI, which schedules the snapshots. With the `kopia` command only, use the Linux server script |
-| Linux server | `kopia` from the [APT or RPM repositories](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | the `kopia` command in the PATH, a systemd user session, and lingering (`loginctl enable-linger <user>` as root if the script cannot enable it) |
+| Linux desktop | KopiaUI from the [APT or RPM repositories](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | nothing on Debian, Ubuntu and Fedora: the script adds the Kopia repository and installs KopiaUI with sudo. Elsewhere, KopiaUI. With the `kopia` command only, use the Linux server script |
+| Linux server | `kopia` from the [APT or RPM repositories](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | a systemd user session, and lingering (`loginctl enable-linger <user>` as root if the script cannot enable it). On Debian, Ubuntu and Fedora the script installs `kopia` with sudo, elsewhere it needs `kopia` in the PATH |
 | macOS | KopiaUI ([guide](https://kopia.io/docs/installation/#macos-gui-installer)) | KopiaUI in `/Applications`, which schedules the snapshots |
 
 KopiaUI and the CLI share the same config file, so KopiaUI shows a machine enrolled by the
 script.
+
+The machine downloads the script from GitHub, at the tag of the module release:
+`scripts/enroll.sh` or `scripts/enroll.ps1` in <https://github.com/stephdl/ns8-kopia>. It must
+reach `raw.githubusercontent.com`, and the Kopia download servers when it installs Kopia.
 
 ### 2. Create the machine account
 
@@ -140,7 +144,7 @@ The button first reads **Verify**. When the name still has snapshots from a remo
 a warning gives their count and dates, and the button becomes **Save**. Save to give them to
 the new machine on purpose, or pick another name.
 
-The page then shows the enrollment script, with three tabs: Windows (PowerShell), Linux and
+The page then shows the enrollment command, with three tabs: Windows (PowerShell), Linux and
 macOS desktop (shell), and Linux server (shell, for a machine without KopiaUI). **Copy it
 now**: it holds the password of the machine and is shown only once. Later, **Connection
 details** shows the URL, the certificate fingerprint and the identity, without the password.
@@ -156,10 +160,10 @@ user who owns the files, in that user's session. Not as administrator, root or S
 config and the password would land in another profile, and KopiaUI in the user session would
 see nothing.
 
-- Windows: open PowerShell as the user, paste the script and press Enter.
-- Linux and macOS desktop, Linux server: open a terminal as the user, paste the script and
-  press Enter. The script runs in `sh` whatever the login shell is. Under fish, type `sh`
-  first, then paste. It also runs from a file with `sh enroll.sh`. Delete the file after use.
+- Windows: open PowerShell as the user, paste the command and press Enter.
+- Linux and macOS desktop, Linux server: open a terminal as the user, paste the command and
+  press Enter. Under fish, type `sh` first, then paste. When the script installs Kopia, sudo
+  asks for the password of the user.
 - Linux server: log in as the user over SSH or on the console. `su - <user>` and
   `sudo -u <user>` open no systemd user session, so the script stops with "No systemd user
   session" before it adds the timer.
@@ -167,7 +171,7 @@ see nothing.
 A failed step stops the rest of the script but leaves the terminal open, so the error stays
 on screen.
 
-A pasted script stays in the shell history of the user, password included: PowerShell,
+A pasted command stays in the shell history of the user, password included: PowerShell,
 `~/.bash_history` or `~/.zsh_history`. Treat that history like the script. If it may have
 leaked, reset the password of the machine.
 
@@ -175,10 +179,10 @@ The script connects to `https://<host>:<client port>`, pins the module certifica
 fingerprint, and stores the password in the OS keyring (or in the Kopia config folder on
 Linux without a keyring).
 
-On a desktop it takes no snapshot, and only a running KopiaUI takes them. Check that the user
-enables **Launch At Startup** in the menu of the KopiaUI tray icon, or adds KopiaUI to the
-Login Items on macOS. Without it, KopiaUI stops at the first logout and the machine goes
-late. Go to step 4.
+On a desktop it takes no snapshot, and only a running KopiaUI takes them. The script stops
+KopiaUI before it connects, because KopiaUI reads its settings only when it starts. Then it
+enables **Launch At Startup** and starts KopiaUI again. On Linux without a graphical session,
+the user starts KopiaUI from the desktop menu. Go to step 4.
 
 On a Linux server it backs up the whole home directory. It adds a `kopia-snapshot.timer`
 systemd user timer at the policy interval (none in manual mode), and enables lingering so it
@@ -322,10 +326,8 @@ Click **Reset password** on the machine, run the new script on it, then delete t
 old password stops working at once. The identity does not change, so the machine finds its
 old snapshots.
 
-A running KopiaUI keeps the old password until it quits. After the new script, quit KopiaUI
-from its icon in the tray or the menu bar and start it again. Closing its window is not
-enough. The Linux server script needs nothing more: its timer reads the new config at the
-next snapshot.
+The script restarts a running KopiaUI, so it takes the new password. The Linux server script
+needs nothing more: its timer reads the new config at the next snapshot.
 
 ### Remove a machine
 
@@ -452,7 +454,7 @@ This deletes the repository volume and every backup in it.
 ## Troubleshooting
 
 **A machine stays Never seen.** A desktop has no folder yet: add one in **Folders**. Or
-KopiaUI is not running on it: it must stay in the tray, with **Launch At Startup** checked. Or the machine
+KopiaUI is not running on it: it must stay in the tray, with **Launch At Startup** checked (the script checks it). Or the machine
 cannot reach the client port: check the firewall of its network, and the port forward when
 NS8 is behind NAT. A machine that sleeps or stays off takes no snapshot either.
 

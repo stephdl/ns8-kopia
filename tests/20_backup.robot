@@ -4,16 +4,20 @@ Resource    kopia.resource
 
 *** Test Cases ***
 Check if a machine can enroll, back up and restore
-    # The node is its own client: the script returned by add-client runs in a kopia container.
+    # The node is its own client: the command returned by add-client runs in a kopia container.
+    # It reads the script of this branch, not the one of the release tag on GitHub.
     # The desktop script only enrolls, so the test takes the snapshot a user would start in KopiaUI
-    # sh -i reads the script like a paste in a terminal
-    ${rc} =    Execute Command    api-cli run module/${module_id}/add-client --data '{"username": "ci", "hostname": "runner"}' | python3 -c 'import json,sys; open("/root/kopia-ci.sh","w").write(json.load(sys.stdin)["shell"])'
+    Put File    ${CURDIR}/../scripts/enroll.sh    /root/kopia-enroll.sh
+    ${rc} =    Execute Command    api-cli run module/${module_id}/add-client --data '{"username": "ci", "hostname": "runner"}' | python3 -c 'import json,re,sys; open("/root/kopia-ci.sh","w").write(re.sub(r"curl -fsSL [^ ]+", "cat /enroll.sh", json.load(sys.stdin)["shell"]))'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${rc} =    Execute Command    grep -q 'cat /enroll.sh' /root/kopia-ci.sh
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
     # Random data neither compresses nor dedups, so Kopia really splits, encrypts and sends 150M
     ${rc} =    Execute Command    mkdir -p /root/kopia-ci-home && echo ci-data > /root/kopia-ci-home/file.txt && for i in 1 2 3; do head -c 50M /dev/urandom > /root/kopia-ci-home/big$i.bin; done
     ...    return_rc=True  return_stdout=False
-    ${output}  ${rc} =    Execute Command    ${CLIENT} -v /root/kopia-ci.sh:/enroll.sh:ro,Z --entrypoint sh ${KOPIA_IMAGE} -c 'sh -i < /enroll.sh && cd /home/u && sha256sum big*.bin > /tmp/sums && kopia snapshot create /home/u && kopia snapshot restore /home/u /tmp/restored && cat /tmp/restored/file.txt && cd /tmp/restored && sha256sum -c /tmp/sums'
+    ${output}  ${rc} =    Execute Command    ${CLIENT} -v /root/kopia-enroll.sh:/enroll.sh:ro,Z -v /root/kopia-ci.sh:/command.sh:ro,Z --entrypoint sh ${KOPIA_IMAGE} -c 'sh /command.sh && cd /home/u && sha256sum big*.bin > /tmp/sums && kopia snapshot create /home/u && kopia snapshot restore /home/u /tmp/restored && cat /tmp/restored/file.txt && cd /tmp/restored && sha256sum -c /tmp/sums'
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
     Should Contain    ${output}    ci-data

@@ -10,7 +10,7 @@ Check if a password reset disconnects the machine
     ${output}  ${rc} =    Execute Command    ${CLIENT} --entrypoint sh ${KOPIA_IMAGE} -c 'kopia snapshot create /home/u'
     ...    return_rc=True    return_stderr=True    return_stdout=False
     Should Not Be Equal As Integers    ${rc}  0
-    Execute Command    rm -rf /root/kopia-ci-home /root/kopia-ci.sh
+    Execute Command    rm -rf /root/kopia-ci-home /root/kopia-ci.sh /root/kopia-enroll.sh
 
 Check if the enrollment output is sealed for the key of a browser
     # The Python of the core plays the browser: it sends an RSA key and opens the sealed output
