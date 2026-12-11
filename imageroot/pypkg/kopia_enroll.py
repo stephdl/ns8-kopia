@@ -22,10 +22,14 @@ SCRIPTS = "https://raw.githubusercontent.com/stephdl/ns8-kopia"
 
 
 def script_ref():
-    """Git tag of the running release, so the machine gets the script of this module version."""
-    tag = os.environ.get("IMAGE_URL", "").rpartition(":")[2]
-    # A development image has no tag on GitHub
-    return tag if re.fullmatch(r"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?", tag) else "main"
+    """Branch or tag the image is built from, so the machine gets the script of this module version."""
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "git-ref")) as fp:
+            ref = fp.read().strip()
+    except OSError:
+        ref = ""
+    # A detached checkout gives HEAD, which is no ref on GitHub
+    return ref if re.fullmatch(r"[0-9A-Za-z._/-]+", ref) and ref != "HEAD" else "main"
 
 
 def ps_quote(value):

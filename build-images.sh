@@ -45,6 +45,12 @@ buildah run \
 # Add imageroot directory to the container image
 buildah add "${container}" imageroot /imageroot
 buildah add "${container}" ui/dist /ui
+# The enrollment command downloads the scripts of the branch or tag this image is built from
+git_ref="${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)}"
+git_ref_file="$(mktemp)"
+printf '%s\n' "${git_ref}" > "${git_ref_file}"
+buildah add --chmod 0644 "${container}" "${git_ref_file}" /imageroot/pypkg/git-ref
+rm -f "${git_ref_file}"
 # The client port is a setting of the module, so no port is taken from the node allocator
 buildah config --entrypoint=/ \
     --label="org.nethserver.authorizations=traefik@node:routeadm node:fwadm" \
