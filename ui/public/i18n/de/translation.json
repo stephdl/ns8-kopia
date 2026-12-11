@@ -143,8 +143,6 @@
         "tab_linux_server": "Linux-Server",
         "copy": "In die Zwischenablage kopieren",
         "copied": "Kopiert",
-        "show_script": "Ganzen Befehl anzeigen",
-        "hide_script": "Weniger anzeigen",
         "reset_title": "Passwort von {name} zurücksetzen",
         "reset_warning": "Der Rechner verliert seine Verbindung zum Server, bis Sie den neuen Registrierungsbefehl auf ihm ausführen. Seine Snapshots bleiben erhalten.",
         "resetting_password": "Passwort von {name} wird zurückgesetzt",
