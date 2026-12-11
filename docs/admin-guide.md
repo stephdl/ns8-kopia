@@ -27,7 +27,7 @@ finish.
 
 **Clients** lists the machines with their last backup and their state. From there you add a
 machine, reset its password, see its connection details, or remove it. Click a machine to open
-its page, where you pick its folders and what it leaves out.
+its page, where you pick its folders and what each of them leaves out.
 
 **Settings** holds the host, Let's Encrypt for the admin web UI, the client port, the admin
 password, and whether the cluster backup copies the repository.
@@ -259,11 +259,12 @@ There are three ways to exclude something.
    file where a Linux client stores its password. It is read-only, and module updates keep it
    current. A built-in rule cannot be turned off. Add your own rules in the **Excluded
    patterns** field, which starts empty. For example `**/*.iso` skips disk images.
-2. **One machine**: the **Exclusions of this machine** box on the page of the machine. Type a
-   full path, such as `/home/anna/Videos` or `C:\Users\anna\Videos`, to leave out that file
-   or folder. It must be inside a folder the machine backs up. Type a pattern without a
-   leading path, such as `*.iso` or `node_modules`, to leave it out of every folder of this
-   machine. **Also left out** shows the rules of the first way, which still apply.
+2. **One folder**: on the page of the machine, click the exclusions of a folder, or
+   **Exclusions** in its menu. Pick **A path in this folder** and type the rest of the path,
+   such as `Videos` for `/home/anna/Videos`, to leave out that one file or folder. Or pick
+   **A name or pattern**, such as `*.iso` or `node_modules`, to skip it at any depth in this
+   folder. The rules of the first way still apply on top. The other folders of the machine
+   are not concerned.
 3. **On the machine**: a `.kopiaignore` file in the backed up folder, or in any folder below
    it. It applies to its folder and everything inside, on top of the rules of the Policies
    page. For a machine that backs up `C:\Users\anna\Documents`, the file goes in that folder,
@@ -272,13 +273,13 @@ There are three ways to exclude something.
    explains it to them.
 
 Kopia does not add up the rules of the global, machine and folder policies: the most specific
-policy that has a list uses it alone. So the module writes the whole list into each machine
-and folder that has rules of its own: built-in rules, rules of every machine, then its own. It
+policy that has a list uses it alone. So the module writes the whole list into each folder
+that has rules of its own: built-in rules, rules of every machine, then its own. It
 writes them again each time you save the Policies page.
 
 Do not edit the **Ignore Files** list of the Kopia policy editor, opened with **Edit in Kopia**:
 the module rewrites it at the next save. A rule added there by an older release is taken into
-the page of the machine at the first update.
+the folder at the first update, and a rule set on the whole machine goes to each of its folders.
 
 On Windows, the default rules also skip files that Windows and running apps keep locked
 during a session. Kopia cannot read them without a shadow copy, which needs admin rights, so
