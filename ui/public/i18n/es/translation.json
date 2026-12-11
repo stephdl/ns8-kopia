@@ -239,7 +239,12 @@
         "owner_helper": "Recibe el primer correo cuando este equipo deja de copiar. Déjelo vacío para quitarlo.",
         "owner_save": "Guardar",
         "owner_invalid": "Escriba una dirección de correo válida o déjelo vacío",
-        "owner_saving": "Guardando el propietario de {name}"
+        "owner_saving": "Guardando el propietario de {name}",
+        "path_dot": "Una ruta no puede contener una parte .",
+        "pattern_starts_special": "Un patrón no puede empezar por # ni !",
+        "rule_unknown": "Esta exclusión ha cambiado entretanto. Cierre el diálogo y ábralo de nuevo.",
+        "type_raw": "Regla",
+        "raw_hint": "Definida a mano en Kopia. Se conserva tal cual y puede quitarla."
     },
     "settings": {
         "title": "Ajustes",

@@ -239,7 +239,12 @@
         "owner_helper": "Reçoit le premier e-mail quand cette machine cesse de sauvegarder. Laissez vide pour le retirer.",
         "owner_save": "Enregistrer",
         "owner_invalid": "Saisissez une adresse e-mail valide ou laissez vide",
-        "owner_saving": "Enregistrement du propriétaire de {name}"
+        "owner_saving": "Enregistrement du propriétaire de {name}",
+        "path_dot": "Un chemin ne peut pas contenir de partie .",
+        "pattern_starts_special": "Un motif ne peut pas commencer par # ou !",
+        "rule_unknown": "Cette exclusion a changé entre-temps. Fermez la fenêtre et rouvrez-la.",
+        "type_raw": "Règle",
+        "raw_hint": "Définie à la main dans Kopia. Elle est conservée telle quelle et vous pouvez la retirer."
     },
     "settings": {
         "title": "Paramètres",

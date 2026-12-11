@@ -239,7 +239,12 @@
         "owner_helper": "Erhält die erste Mail, wenn dieser Rechner nicht mehr sichert. Leer lassen, um ihn zu entfernen.",
         "owner_save": "Speichern",
         "owner_invalid": "Geben Sie eine gültige E-Mail-Adresse ein oder lassen Sie das Feld leer",
-        "owner_saving": "Besitzer von {name} wird gespeichert"
+        "owner_saving": "Besitzer von {name} wird gespeichert",
+        "path_dot": "Ein Pfad darf keinen Teil . enthalten",
+        "pattern_starts_special": "Ein Muster darf nicht mit # oder ! beginnen",
+        "rule_unknown": "Dieser Ausschluss hat sich inzwischen geändert. Schließen Sie den Dialog und öffnen Sie ihn erneut.",
+        "type_raw": "Regel",
+        "raw_hint": "Von Hand in Kopia gesetzt. Sie bleibt unverändert erhalten und Sie können sie entfernen."
     },
     "settings": {
         "title": "Einstellungen",

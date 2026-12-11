@@ -79,8 +79,9 @@
         <ul v-if="items.length" class="items">
           <li v-for="item in items" :key="item.type + item.rule" class="item">
             <NsTag
-              :kind="item.type === 'path' ? 'blue' : 'purple'"
+              :kind="tagKinds[item.type]"
               :label="$t('machine.type_' + item.type)"
+              :title="item.type === 'raw' ? $t('machine.raw_hint') : ''"
             />
             <span class="mono break-word item-text">{{ item.text }}</span>
             <NsButton
@@ -113,6 +114,16 @@ import { mapState } from "vuex";
 import { TaskService, UtilService, IconService } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
 
+const TAG_KINDS = { path: "blue", pattern: "purple", raw: "gray" };
+
+// The server escapes gitignore characters of a path with a backslash
+function escapeRule(text) {
+  return text
+    .replace(/[\\[\]*?]/g, "\\$&")
+    .replace(/^[#!]/, "\\$&")
+    .replace(/ $/, "\\ ");
+}
+
 const WINDOWS_FOLDER = [/^[A-Za-z]:\\/, /^\\\\/];
 
 export default {
@@ -133,6 +144,9 @@ export default {
   },
   computed: {
     ...mapState(["instanceName", "core"]),
+    tagKinds() {
+      return TAG_KINDS;
+    },
     isWindows() {
       return (
         !!this.folder && WINDOWS_FOLDER.some((p) => p.test(this.folder.path))
@@ -151,14 +165,18 @@ export default {
       if (!this.folder) {
         return [];
       }
-      return this.folder.excludes.map((e) => ({
-        ...e,
-        text:
-          e.type === "path"
-            ? this.prefix.slice(0, -1) +
-              (this.isWindows ? e.rule.replace(/\//g, "\\") : e.rule)
-            : e.rule,
-      }));
+      return this.folder.excludes.map((e) => {
+        if (e.type !== "path") {
+          return { ...e, text: e.rule };
+        }
+        const rule = e.rule.replace(/\\(.)/g, "$1");
+        return {
+          ...e,
+          text:
+            this.prefix.slice(0, -1) +
+            (this.isWindows ? rule.replace(/\//g, "\\") : rule),
+        };
+      });
     },
     // What the admin typed, without separators around it
     cleaned() {
@@ -175,10 +193,26 @@ export default {
         if (/[\\/]/.test(v)) {
           return { kind: "error", key: "pattern_has_separator" };
         }
-      } else if (v.split(/[\\/]/).includes("..")) {
-        return { kind: "error", key: "path_goes_up" };
+        if (/^[#!]/.test(v)) {
+          return { kind: "error", key: "pattern_starts_special" };
+        }
+      } else {
+        const parts = v.split(/[\\/]+/);
+        if (parts.includes("..")) {
+          return { kind: "error", key: "path_goes_up" };
+        }
+        if (parts.includes(".")) {
+          return { kind: "error", key: "path_dot" };
+        }
       }
-      const rule = this.mode === "path" ? "/" + v.split(/[\\/]+/).join("/") : v;
+      const rule =
+        this.mode === "path"
+          ? "/" +
+            v
+              .split(/[\\/]+/)
+              .map(escapeRule)
+              .join("/")
+          : v;
       if (
         this.folder.excludes.some(
           (e) => e.type === this.mode && e.rule === rule
@@ -267,11 +301,9 @@ export default {
         failed: fail,
       });
     },
+    // Stored rules go back verbatim: the server keeps their type
     current() {
-      return this.folder.excludes.map((e) => ({
-        type: e.type,
-        value: e.type === "path" ? e.rule.replace(/^\//, "") : e.rule,
-      }));
+      return this.folder.excludes.map((e) => ({ type: "raw", value: e.rule }));
     },
     add() {
       if (!this.canAdd) {
@@ -292,13 +324,7 @@ export default {
       );
     },
     remove(item) {
-      const excludes = this.current().filter(
-        (e) =>
-          !(
-            e.type === item.type &&
-            e.value === (item.type === "path" ? item.rule.slice(1) : item.rule)
-          )
-      );
+      const excludes = this.current().filter((e) => e.value !== item.rule);
       this.save(
         excludes,
         () => {},

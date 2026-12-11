@@ -239,7 +239,12 @@
         "owner_helper": "Riceve la prima mail quando questa macchina smette di fare il backup. Lascia vuoto per rimuoverlo.",
         "owner_save": "Salva",
         "owner_invalid": "Digita un indirizzo email valido o lascia vuoto",
-        "owner_saving": "Salvataggio del proprietario di {name}"
+        "owner_saving": "Salvataggio del proprietario di {name}",
+        "path_dot": "Un percorso non può contenere una parte .",
+        "pattern_starts_special": "Un pattern non può iniziare con # o !",
+        "rule_unknown": "Questa esclusione è cambiata nel frattempo. Chiudi la finestra e riaprila.",
+        "type_raw": "Regola",
+        "raw_hint": "Impostata a mano in Kopia. Viene mantenuta così com'è e puoi rimuoverla."
     },
     "settings": {
         "title": "Impostazioni",

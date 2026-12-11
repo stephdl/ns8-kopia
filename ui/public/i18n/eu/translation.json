@@ -239,7 +239,12 @@
         "owner_helper": "Makina honek babeskopiak egiteari uztean lehen mezua jasotzen du. Utzi hutsik kentzeko.",
         "owner_save": "Gorde",
         "owner_invalid": "Idatzi posta helbide baliozko bat edo utzi hutsik",
-        "owner_saving": "{name} makinaren jabea gordetzen"
+        "owner_saving": "{name} makinaren jabea gordetzen",
+        "path_dot": "Bide-izen batek ezin du . zatirik izan",
+        "pattern_starts_special": "Eredu batek ezin du # edo ! karakterearekin hasi",
+        "rule_unknown": "Salbuespen hau aldatu egin da tartean. Itxi elkarrizketa-koadroa eta ireki berriro.",
+        "type_raw": "Araua",
+        "raw_hint": "Kopian eskuz ezarria. Dagoen bezala gordetzen da eta kendu dezakezu."
     },
     "settings": {
         "title": "Ezarpenak",

@@ -239,7 +239,12 @@
         "owner_helper": "Recebe o primeiro e-mail quando esta máquina deixa de fazer cópias. Deixe vazio para o remover.",
         "owner_save": "Guardar",
         "owner_invalid": "Escreva um endereço de e-mail válido ou deixe vazio",
-        "owner_saving": "A guardar o proprietário de {name}"
+        "owner_saving": "A guardar o proprietário de {name}",
+        "path_dot": "Um caminho não pode conter uma parte .",
+        "pattern_starts_special": "Um padrão não pode começar por # ou !",
+        "rule_unknown": "Esta exclusão mudou entretanto. Feche o diálogo e abra-o de novo.",
+        "type_raw": "Regra",
+        "raw_hint": "Definida à mão no Kopia. É mantida tal como está e pode removê-la."
     },
     "settings": {
         "title": "Definições",

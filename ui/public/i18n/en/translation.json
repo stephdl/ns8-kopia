@@ -239,7 +239,12 @@
         "owner_helper": "Gets the first mail when this machine stops backing up. Leave it empty to remove it.",
         "owner_save": "Save",
         "owner_invalid": "Type a valid email address or leave it empty",
-        "owner_saving": "Saving the owner of {name}"
+        "owner_saving": "Saving the owner of {name}",
+        "path_dot": "A path cannot contain a . part",
+        "pattern_starts_special": "A pattern cannot start with # or !",
+        "rule_unknown": "This exclusion changed meanwhile. Close and open the dialog again.",
+        "type_raw": "Rule",
+        "raw_hint": "Set by hand in Kopia. It is kept as it is, and you can remove it."
     },
     "settings": {
         "title": "Settings",
