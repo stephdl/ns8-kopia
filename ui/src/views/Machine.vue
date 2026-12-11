@@ -224,11 +224,18 @@
                   </template>
                 </cv-data-table-cell>
                 <cv-data-table-cell>
-                  <cv-link href="#" @click.prevent="startExclusion(row.path)">{{
-                    $tc("machine.exclusions_count", row.exclusions, {
-                      count: row.exclusions,
-                    })
-                  }}</cv-link>
+                  <NsButton
+                    kind="ghost"
+                    size="small"
+                    @click="excludesPath = row.path"
+                    >{{
+                      row.exclusions
+                        ? $tc("machine.exclusions_count", row.exclusions, {
+                            count: row.exclusions,
+                          })
+                        : $t("machine.exclusions_none")
+                    }}</NsButton
+                  >
                 </cv-data-table-cell>
                 <cv-data-table-cell class="table-overflow-menu-cell">
                   <cv-overflow-menu
@@ -241,6 +248,12 @@
                       <NsMenuItem
                         :icon="Launch20"
                         :label="$t('clients.folder_open')"
+                      />
+                    </cv-overflow-menu-item>
+                    <cv-overflow-menu-item @click="excludesPath = row.path">
+                      <NsMenuItem
+                        :icon="Filter20"
+                        :label="$t('machine.exclusions_menu')"
                       />
                     </cv-overflow-menu-item>
                     <cv-overflow-menu-item
@@ -310,136 +323,23 @@
               >{{ $t("machine.add_folder") }}</NsButton
             >
           </cv-form>
-        </cv-tile>
-      </cv-column>
-    </cv-row>
-    <cv-row>
-      <cv-column>
-        <cv-tile light id="exclusions">
-          <h4 class="tile-title">{{ $t("machine.exclusions_title") }}</h4>
-          <p class="mg-bottom">{{ $t("machine.exclusions_description") }}</p>
-          <cv-form @submit.prevent="addExclude" class="add-exclude">
-            <NsTextInput
-              v-model.trim="newExclude"
-              :label="$t('machine.exclude_field')"
-              :helper-text="excludeHelper"
-              :invalid-message="excludeInvalidMessage"
-              :disabled="loading.setExcludes"
-              :placeholder="excludePlaceholder"
-              ref="newExclude"
-              @focusin.native="onExcludeFocus"
-              class="add-exclude-input mono-input"
-            />
-            <NsButton
-              kind="primary"
-              size="field"
-              :icon="Add20"
-              type="submit"
-              :loading="loading.setExcludes"
-              :disabled="!canAddExclude"
-              class="add-exclude-button"
-              >{{ $t("machine.add_exclusion") }}</NsButton
-            >
-          </cv-form>
-          <NsInlineNotification
-            v-if="error.setExcludes"
-            kind="error"
-            :title="$t('action.set-client-excludes')"
-            :description="error.setExcludes"
-            :showCloseButton="false"
-          />
-          <NsDataTable
-            v-if="excludeRows.length"
-            :allRows="excludeRows"
-            :columns="i18nExcludeColumns"
-            :rawColumns="excludeColumns"
-            :sortable="true"
-            :overflow-menu="true"
-            :isLoading="false"
-            v-bind="tableLabels"
-            @updatePage="excludesPage = $event"
-          >
-            <template slot="data">
-              <cv-data-table-row
-                v-for="row in excludesPage"
-                :key="row.id"
-                :value="row.id"
-              >
-                <cv-data-table-cell class="break-word mono">{{
-                  row.label
-                }}</cv-data-table-cell>
-                <cv-data-table-cell class="break-word">
-                  <span v-if="row.folder" class="mono">{{ row.folder }}</span>
-                  <template v-else>{{ $t("machine.every_folder") }}</template>
-                </cv-data-table-cell>
-                <cv-data-table-cell class="break-word">
-                  <code>{{ row.rule }}</code>
-                </cv-data-table-cell>
-                <cv-data-table-cell class="table-overflow-menu-cell">
-                  <NsButton
-                    kind="danger--ghost"
-                    size="small"
-                    :icon="TrashCan20"
-                    :disabled="loading.setExcludes"
-                    :aria-label="$t('machine.delete_exclusion')"
-                    :title="$t('machine.delete_exclusion')"
-                    class="bx--btn--icon-only"
-                    @click="removeExclude(row)"
-                  />
-                </cv-data-table-cell>
-              </cv-data-table-row>
+          <i18n path="machine.builtin_note" tag="p" class="builtin-note">
+            <template #count>{{ defaultExcludes.length }}</template>
+            <template #policies>
+              <cv-link href="#" @click.prevent="goToPolicies">{{
+                $t("machine.policies_link")
+              }}</cv-link>
             </template>
-          </NsDataTable>
-          <p v-else-if="!loading.listFolders" class="no-excludes">
-            {{ $t("machine.no_exclusions") }}
-          </p>
-          <button
-            type="button"
-            class="builtin-toggle"
-            :aria-expanded="isShownBuiltin ? 'true' : 'false'"
-            aria-controls="builtin-excludes"
-            @click="isShownBuiltin = !isShownBuiltin"
-          >
-            <component
-              :is="isShownBuiltin ? 'ChevronUp16' : 'ChevronDown16'"
-              class="builtin-chevron"
-            />
-            {{
-              $t("machine.builtin_summary", {
-                builtin: defaultExcludes.length,
-                global: globalExcludes.length,
-              })
-            }}
-          </button>
-          <div v-show="isShownBuiltin" id="builtin-excludes">
-            <div class="builtin-block">
-              <div class="summary-label">
-                {{ $t("machine.builtin_patterns") }}
-              </div>
-              <ul class="builtin-list">
-                <li v-for="pattern in defaultExcludes" :key="pattern">
-                  <NsTag kind="gray" :label="pattern" class="mono" />
-                </li>
-              </ul>
-            </div>
-            <div class="builtin-block">
-              <div class="summary-label">
-                {{ $t("machine.global_patterns") }}
-              </div>
-              <ul v-if="globalExcludes.length" class="builtin-list">
-                <li v-for="pattern in globalExcludes" :key="pattern">
-                  <NsTag kind="gray" :label="pattern" class="mono" />
-                </li>
-              </ul>
-              <p v-else>{{ $t("machine.no_global_patterns") }}</p>
-            </div>
-            <cv-link href="#" @click.prevent="goToPolicies">{{
-              $t("machine.edit_in_policies")
-            }}</cv-link>
-          </div>
+          </i18n>
         </cv-tile>
       </cv-column>
     </cv-row>
+    <FolderExcludesModal
+      :machine="name"
+      :folder="excludesFolder"
+      @close="excludesPath = ''"
+      @changed="listFolders"
+    />
     <!-- folder errors -->
     <NsModal
       size="large"
@@ -563,11 +463,10 @@ import ClientFormat from "@/mixins/clientFormat";
 import ClientEnrollmentModal from "@/components/ClientEnrollmentModal";
 import ClientResetModal from "@/components/ClientResetModal";
 import ClientRemoveModal from "@/components/ClientRemoveModal";
+import FolderExcludesModal from "@/components/FolderExcludesModal";
 import Play20 from "@carbon/icons-vue/es/play/20";
 import Pause20 from "@carbon/icons-vue/es/pause/20";
 import WarningAlt20 from "@carbon/icons-vue/es/warning--alt/20";
-import ChevronDown16 from "@carbon/icons-vue/es/chevron--down/16";
-import ChevronUp16 from "@carbon/icons-vue/es/chevron--up/16";
 import CheckmarkFilled16 from "@carbon/icons-vue/es/checkmark--filled/16";
 import ErrorFilled16 from "@carbon/icons-vue/es/error--filled/16";
 import WarningFilled16 from "@carbon/icons-vue/es/warning--filled/16";
@@ -576,30 +475,13 @@ import Help16 from "@carbon/icons-vue/es/help/16";
 // Kopia compares paths as text: a Windows path keeps its backslashes and drive letter
 const FOLDER_PATTERNS = [/^\/./, /^[A-Za-z]:\\/, /^\\\\[^\\]+\\[^\\]+/];
 
-const WINDOWS_ABSOLUTE = [/^[A-Za-z]:\\/, /^\\\\/];
-
-// Same comparison as folder_key() in the backend
-function folderKey(path) {
-  if (WINDOWS_ABSOLUTE.some((p) => p.test(path))) {
-    return (path.length > 3 ? path.replace(/\\+$/, "") : path).toLowerCase();
-  }
-  return path.replace(/\/+$/, "") || "/";
-}
-
-// The folder with its own separator at the end, ready to type the rest of a path
-function folderPrefix(path) {
-  const sep = path.startsWith("/") ? "/" : "\\";
-  return path.replace(new RegExp("\\" + sep + "+$"), "") + sep;
-}
-
 export default {
   name: "Machine",
   components: {
     ClientEnrollmentModal,
     ClientResetModal,
     ClientRemoveModal,
-    ChevronDown16,
-    ChevronUp16,
+    FolderExcludesModal,
   },
   mixins: [
     TaskService,
@@ -630,26 +512,20 @@ export default {
       notFound: false,
       host: "",
       folders: [],
-      machineExcludes: [],
+      excludesPath: "",
       defaultExcludes: [],
-      globalExcludes: [],
       foldersPage: [],
-      excludesPage: [],
       errorsPage: [],
       folderColumns: ["path", "last_backup", "size", "state", "exclusions"],
-      excludeColumns: ["label", "folder", "rule"],
       folderErrors: null,
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
-      newExclude: "",
-      isShownBuiltin: false,
       loading: {
         listClients: false,
         listFolders: false,
         addFolder: false,
         removeFolder: false,
-        setExcludes: false,
       },
       error: {
         listClients: "",
@@ -657,8 +533,6 @@ export default {
         folderAction: null,
         removeFolder: "",
         newFolder: "",
-        newExclude: "",
-        setExcludes: "",
       },
     };
   },
@@ -677,9 +551,6 @@ export default {
     i18nFolderColumns() {
       return this.folderColumns.map((c) => this.$t("machine.col_" + c));
     },
-    i18nExcludeColumns() {
-      return this.excludeColumns.map((c) => this.$t("machine.col_" + c));
-    },
     folderRows() {
       return this.folders.map((folder) => ({
         ...folder,
@@ -688,99 +559,11 @@ export default {
           : folder.error_count > 0
           ? "errors"
           : "ok",
-        exclusions: this.machineExcludes.length + folder.excludes.length,
+        exclusions: folder.excludes.length,
       }));
     },
-    excludeRows() {
-      const rows = this.machineExcludes.map((rule) => ({
-        id: "*:" + rule,
-        label: rule,
-        folder: "",
-        rule,
-      }));
-      for (const folder of this.folders) {
-        for (const exclude of folder.excludes) {
-          rows.push({
-            id: folder.path + ":" + exclude.label,
-            label: exclude.label,
-            folder: folder.path,
-            rule: exclude.rule,
-          });
-        }
-      }
-      return rows;
-    },
-    // What the typed value means for this machine, computed as the backend does
-    excludeCheck() {
-      const value = this.newExclude;
-      // A folder and its separator is only the start of a path: nothing to judge yet
-      if (!value || this.folders.some((f) => folderPrefix(f.path) === value)) {
-        return { kind: "empty" };
-      }
-      const isWindows = WINDOWS_ABSOLUTE.some((p) => p.test(value));
-      if (!value.startsWith("/") && !isWindows) {
-        if (this.machineExcludes.includes(value)) {
-          return { kind: "error", key: "exclude_exists" };
-        }
-        return { kind: "pattern" };
-      }
-      const sep = isWindows ? "\\" : "/";
-      const path = value.replace(new RegExp("\\" + sep + "+$"), "") || sep;
-      const key = folderKey(path);
-      const paths = this.folders.map((f) => f.path);
-      if (paths.some((f) => folderKey(f) === key)) {
-        return { kind: "error", key: "path_is_folder" };
-      }
-      const owners = paths.filter((f) => {
-        const prefix = folderKey(f);
-        return key.startsWith(prefix.endsWith(sep) ? prefix : prefix + sep);
-      });
-      if (!owners.length) {
-        return { kind: "error", key: "path_outside_folders" };
-      }
-      const folder = owners.reduce((a, b) => (b.length > a.length ? b : a));
-      const rest = path
-        .slice(folder.replace(new RegExp("\\" + sep + "+$"), "").length)
-        .replace(new RegExp("^\\" + sep + "+"), "");
-      const rule = "/" + rest.replace(/\\/g, "/");
-      const known = this.folders.find((f) => f.path === folder).excludes;
-      if (known.some((e) => e.rule === rule)) {
-        return { kind: "error", key: "exclude_exists" };
-      }
-      return { kind: "path", folder, rule };
-    },
-    excludePlaceholder() {
-      return this.folders.length
-        ? folderPrefix(this.folders[0].path) + "Videos"
-        : "*.iso";
-    },
-    excludeHelper() {
-      const check = this.excludeCheck;
-      if (check.kind === "pattern") {
-        const key = /[*?[]/.test(this.newExclude)
-          ? "machine.hint_pattern_wildcard"
-          : "machine.hint_pattern";
-        return this.$t(key, { pattern: this.newExclude });
-      }
-      if (check.kind === "path") {
-        return this.$t("machine.hint_path", { path: this.newExclude });
-      }
-      return check.kind === "empty" ? this.$t("machine.hint_empty") : "";
-    },
-    excludeInvalidMessage() {
-      if (this.error.newExclude) {
-        return this.error.newExclude;
-      }
-      return this.excludeCheck.kind === "error"
-        ? this.$t("machine." + this.excludeCheck.key)
-        : "";
-    },
-    canAddExclude() {
-      return (
-        !this.loading.setExcludes &&
-        !this.loading.listFolders &&
-        ["pattern", "path"].includes(this.excludeCheck.kind)
-      );
+    excludesFolder() {
+      return this.folders.find((f) => f.path === this.excludesPath) || null;
     },
   },
   watch: {
@@ -788,9 +571,6 @@ export default {
       if (machine && machine !== this.name) {
         this.loadMachine(machine);
       }
-    },
-    newExclude() {
-      this.error.newExclude = "";
     },
   },
   created() {
@@ -816,15 +596,12 @@ export default {
       this.name = name;
       this.client = null;
       this.folders = [];
-      this.machineExcludes = [];
+      this.excludesPath = "";
       this.folderErrors = null;
       this.folderToRemove = "";
       this.busyFolder = "";
       this.newFolder = "";
-      this.newExclude = "";
       this.error.newFolder = "";
-      this.error.newExclude = "";
-      this.error.setExcludes = "";
       this.error.folderAction = null;
       this.listClient();
       this.listFolders();
@@ -842,29 +619,6 @@ export default {
       this.goToAppPage(this.instanceName, "policies");
     },
     // Put the cursor at the end of the field so the admin types the end of the path
-    focusExclude() {
-      this.$nextTick(() => {
-        const input = this.$refs.newExclude.$el.querySelector("input");
-        if (input) {
-          input.focus();
-          input.setSelectionRange(input.value.length, input.value.length);
-        }
-      });
-    },
-    onExcludeFocus() {
-      if (!this.newExclude && this.folders.length === 1) {
-        this.newExclude = folderPrefix(this.folders[0].path);
-        this.focusExclude();
-      }
-    },
-    startExclusion(path) {
-      this.newExclude = folderPrefix(path);
-      const tile = document.getElementById("exclusions");
-      if (tile) {
-        tile.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-      this.focusExclude();
-    },
     getConfiguration() {
       const done = () => {};
       this.runModuleTask({
@@ -872,7 +626,6 @@ export default {
         completed: (config) => {
           this.host = config.host;
           this.defaultExcludes = config.default_excludes || [];
-          this.globalExcludes = config.excludes || [];
         },
         aborted: done,
         failed: done,
@@ -912,7 +665,6 @@ export default {
             ...f,
             excludes: f.excludes || [],
           }));
-          this.machineExcludes = output.excludes || [];
           this.loading.listFolders = false;
         },
         aborted: fail,
@@ -1025,83 +777,6 @@ export default {
         failed: fail,
       });
     },
-    addExclude() {
-      if (!this.canAddExclude) {
-        return;
-      }
-      const label = this.newExclude;
-      if (this.excludeCheck.kind === "pattern") {
-        this.saveExcludes(this.machineExcludes.concat(label), null, true);
-      } else {
-        this.saveExcludes(
-          null,
-          { folder: this.excludeCheck.folder, label },
-          true
-        );
-      }
-    },
-    removeExclude(row) {
-      if (row.folder) {
-        this.saveExcludes(null, { folder: row.folder, drop: row.label }, false);
-      } else {
-        this.saveExcludes(
-          this.machineExcludes.filter((rule) => rule !== row.label),
-          null,
-          false
-        );
-      }
-    },
-    // The server gets the whole lists and answers for them: nothing is patched locally
-    saveExcludes(excludes, change, fromField) {
-      const folderExcludes = {};
-      for (const folder of this.folders) {
-        const labels = folder.excludes.map((e) => e.label);
-        if (change && change.folder === folder.path) {
-          if (change.label) labels.push(change.label);
-          if (change.drop) labels.splice(labels.indexOf(change.drop), 1);
-        }
-        if (labels.length) {
-          folderExcludes[folder.path] = labels;
-        }
-      }
-      this.loading.setExcludes = true;
-      this.error.setExcludes = "";
-      this.error.newExclude = "";
-      const fail = (message) => {
-        this.error.setExcludes = message;
-        this.loading.setExcludes = false;
-      };
-      this.runModuleTask({
-        action: "set-client-excludes",
-        data: {
-          name: this.name,
-          excludes: excludes || this.machineExcludes,
-          folder_excludes: folderExcludes,
-        },
-        completed: () => {
-          this.loading.setExcludes = false;
-          if (fromField) {
-            this.newExclude = "";
-          }
-          this.listFolders();
-        },
-        validationFailed: (errors) => {
-          this.loading.setExcludes = false;
-          const key = "machine." + errors[0].error;
-          const message = this.$te(key)
-            ? this.$t(key)
-            : this.$t("error.generic_error");
-          if (fromField) {
-            this.error.newExclude = message;
-            this.focusElement("newExclude");
-          } else {
-            this.error.setExcludes = message;
-          }
-        },
-        aborted: fail,
-        failed: fail,
-      });
-    },
   },
 };
 </script>
@@ -1188,8 +863,7 @@ export default {
   cursor: pointer;
 }
 
-.add-folder,
-.add-exclude {
+.add-folder {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -1198,46 +872,17 @@ export default {
   margin-bottom: $spacing-05;
 }
 
-.add-folder-input,
-.add-exclude-input {
+.add-folder-input {
   flex: 1 1 18rem;
 }
 
 // Line the button up with the input, below the label
-.add-folder-button,
-.add-exclude-button {
+.add-folder-button {
   margin-top: 1.5rem;
 }
 
-.no-excludes {
+.builtin-note {
   color: $text-02;
-}
-
-.builtin-toggle {
-  display: flex;
-  align-items: center;
-  gap: $spacing-03;
-  margin-top: $spacing-05;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: $link-01;
-  cursor: pointer;
   font-size: 0.875rem;
-}
-
-.builtin-block {
-  margin-top: $spacing-05;
-  margin-bottom: $spacing-05;
-}
-
-.builtin-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-02;
-}
-
-.builtin-list ::v-deep .bx--tag {
-  margin: 0;
 }
 </style>
