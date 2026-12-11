@@ -20,17 +20,24 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$stopped = $false
 try {
     if (-not $env:KOPIA_PASSWORD) { throw "set KOPIA_PASSWORD" }
     $ui = "$env:LOCALAPPDATA\Programs\KopiaUI\KopiaUI.exe"
     $kopia = "$env:LOCALAPPDATA\Programs\KopiaUI\resources\server\kopia.exe"
     if (-not (Test-Path $kopia)) {
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            throw "winget is missing: install KopiaUI, see https://kopia.io/docs/installation/"
+        }
         winget install -e --id Kopia.KopiaUI --silent --accept-package-agreements --accept-source-agreements
+        if (-not (Test-Path $kopia)) { throw "the install of KopiaUI with winget failed (exit code $LASTEXITCODE)" }
     }
     # KopiaUI reads the repository settings only when it starts. Its kopia server does not stop with it.
     $running = @(Get-Process KopiaUI -ErrorAction SilentlyContinue) +
         @(Get-Process kopia -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $kopia })
-    $running | Stop-Process -Force
+    $stopped = $running.Count -gt 0
+    # A process may exit by itself in the meantime
+    $running | Stop-Process -Force -ErrorAction SilentlyContinue
     $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
     & $kopia repository connect server `
         --url "$Url" `
@@ -38,6 +45,10 @@ try {
         --override-username "$Username" `
         --override-hostname "$Hostname"
     if ($LASTEXITCODE -ne 0) { throw "kopia repository connect failed" }
+} catch {
+    # A failed connect must not leave the machine without the KopiaUI it had
+    if ($stopped) { Start-Process $ui }
+    throw
 } finally {
     # KopiaUI starts from this session: it must not inherit the password
     Remove-Item Env:KOPIA_PASSWORD -ErrorAction SilentlyContinue

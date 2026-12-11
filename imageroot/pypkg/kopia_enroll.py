@@ -22,7 +22,7 @@ SCRIPTS = "https://raw.githubusercontent.com/stephdl/ns8-kopia"
 
 
 def script_ref():
-    """Branch or tag the image is built from, so the machine gets the script of this module version."""
+    """Tag or commit the image is built from, so the machine gets the script of this module version."""
     try:
         with open(os.path.join(os.path.dirname(__file__), "git-ref")) as fp:
             ref = fp.read().strip()
@@ -47,10 +47,12 @@ def enrollment(client, password):
             f"    --username {shlex.quote(client['username'])} --hostname {shlex.quote(client['hostname'])}")
     shell = f"curl -fsSL {base}/enroll.sh \\\n    | KOPIA_PASSWORD={shlex.quote(secret)} sh -s -- {args}"
     server = f"{shell} \\\n    --server --interval {km.read_settings()['snapshot_interval']}"
-    powershell = (f"$env:KOPIA_PASSWORD={ps_quote(secret)}; "
+    # The password is set inside the block, so a failed download does not leave it in the session
+    powershell = (f"& {{ $env:KOPIA_PASSWORD={ps_quote(secret)}; try {{ "
                   f"& ([scriptblock]::Create((irm {base}/enroll.ps1))) "
                   f"-Url {ps_quote(url)} -Fingerprint {ps_quote(fingerprint)} "
-                  f"-Username {ps_quote(client['username'])} -Hostname {ps_quote(client['hostname'])}")
+                  f"-Username {ps_quote(client['username'])} -Hostname {ps_quote(client['hostname'])} "
+                  f"}} finally {{ Remove-Item Env:KOPIA_PASSWORD -ErrorAction SilentlyContinue }} }}")
     return {"name": client["name"], "url": url, "fingerprint": fingerprint,
             "username": client["username"], "hostname": client["hostname"], "password": password or "",
             "powershell": powershell, "shell": shell, "server": server}

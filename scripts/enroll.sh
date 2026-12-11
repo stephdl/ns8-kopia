@@ -39,15 +39,19 @@ main() {
     case "$interval" in *[!0-9]*) die "--interval must be a number of hours" ;; esac
 
     if [ "$server" -eq 1 ]; then
-        install_kopia kopia
+        find_kopia || install_kopia kopia
         find_kopia || die "kopia is not installed, see https://kopia.io/docs/installation/"
         connect
         schedule
     else
-        install_kopia kopia-ui
+        # A kopia command in the PATH is not enough: only KopiaUI takes the snapshots of a desktop
+        ui_path >/dev/null || install_kopia kopia-ui
         find_kopia || die "kopia is not installed: install KopiaUI, see https://kopia.io/docs/installation/"
         stop_ui
+        # A failed connect must not leave the machine without the KopiaUI it had
+        trap '[ $? -eq 0 ] || restart_ui' EXIT
         connect
+        trap - EXIT
         echo "Enrolled. Ask your administrator to add the folders to back up."
         start_ui
     fi
@@ -68,7 +72,6 @@ find_kopia() {
 # The script is the stdin of sh: no command may read it, or it eats the lines that follow
 install_kopia() {
     package="$1"
-    find_kopia && return 0
     sudo=sudo
     [ "$(id -u)" -ne 0 ] || sudo=
     if command -v apt-get >/dev/null; then
@@ -99,7 +102,15 @@ ui_path() {
 
 # KopiaUI reads the repository settings only when it starts. Its kopia server does not stop with it.
 stop_ui() {
+    stopped=0
     ui_path >/dev/null && command -v pkill >/dev/null || return 0
+    pgrep -x kopia-ui >/dev/null || pgrep -x KopiaUI >/dev/null || return 0
+    # Without a display this script cannot start KopiaUI again, so it leaves it to the user
+    if [ "$(uname)" != Darwin ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        say "KopiaUI is running: quit it from its icon and start it again after this script."
+        return 0
+    fi
+    stopped=1
     pkill -x kopia-ui || pkill -x KopiaUI || true
     pkill -f 'esources/server/kopia server' || true
     for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -116,6 +127,17 @@ connect() {
         --override-hostname="$hostname" </dev/null
     # KopiaUI and the timer start from here: they must not inherit the password
     unset KOPIA_PASSWORD
+}
+
+restart_ui() {
+    [ "${stopped:-0}" -eq 1 ] || return 0
+    ui="$(ui_path)" || return 0
+    if [ "$ui" = /opt/KopiaUI/kopia-ui ]; then
+        setsid "$ui" >/dev/null 2>&1 </dev/null &
+    else
+        open -a KopiaUI
+    fi
+    say "KopiaUI started again with its old settings."
 }
 
 # The autostart entries are the ones of Launch At Startup in the KopiaUI menu, so the menu shows it checked
