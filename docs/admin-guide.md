@@ -124,7 +124,7 @@ version as the server when you can (0.23.1 today).
 | Windows | KopiaUI ([guide](https://kopia.io/docs/installation/#windows-gui-installation)) or `winget install -e --id Kopia.KopiaUI` | nothing: the script installs KopiaUI with winget when it is missing |
 | Linux desktop | KopiaUI from the [APT or RPM repositories](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | nothing on Debian, Ubuntu and Fedora: the script adds the Kopia repository and installs KopiaUI with sudo. Elsewhere, KopiaUI. With the `kopia` command only, use the Linux server script |
 | Linux server | `kopia` from the [APT or RPM repositories](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | a systemd user session, and lingering (`loginctl enable-linger <user>` as root if the script cannot enable it). On Debian, Ubuntu and Fedora the script installs `kopia` with sudo, elsewhere it needs `kopia` in the PATH |
-| macOS | KopiaUI ([guide](https://kopia.io/docs/installation/#macos-gui-installer)) | KopiaUI in `/Applications`, which schedules the snapshots |
+| macOS | KopiaUI ([guide](https://kopia.io/docs/installation/#macos-gui-installer)) or `brew install kopiaui` | nothing when Homebrew is installed: the script installs KopiaUI with it. Otherwise KopiaUI in `/Applications`. The Linux server script does not run on macOS |
 
 KopiaUI and the CLI share the same config file, so KopiaUI shows a machine enrolled by the
 script.
@@ -164,8 +164,8 @@ see nothing.
 
 - Windows: open PowerShell as the user, paste the command and press Enter.
 - Linux and macOS desktop, Linux server: open a terminal as the user, paste the command and
-  press Enter. Under fish, type `sh` first, then paste. When the script installs Kopia, sudo
-  asks for the password of the user.
+  press Enter. Under fish, type `sh` first, then paste. When the script installs Kopia on
+  Linux, sudo asks for the password of the user. On macOS it uses Homebrew, without sudo.
 - Linux server: log in as the user over SSH or on the console. `su - <user>` and
   `sudo -u <user>` open no systemd user session, so the script stops with "No systemd user
   session" before it adds the timer.
