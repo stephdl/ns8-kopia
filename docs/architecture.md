@@ -103,7 +103,7 @@ sequenceDiagram
     Admin->>UI: Add a machine (user, host, owner email)
     UI->>Mod: add-client
     Mod->>K: server user add user@host (password hash)
-    Mod-->>UI: enrollment scripts with the password
+    Mod-->>UI: enrollment commands with the password
     Note over UI: shown once, copy it now
     Admin->>User: give the script
     User->>K: repository connect server<br/>--server-cert-fingerprint, --override-username/hostname

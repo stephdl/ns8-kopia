@@ -1,26 +1,26 @@
 # User guide
 
 This guide is for the person who uses a machine backed up to the Kopia server. Your
-administrator gives you an enrollment script and this page.
+administrator gives you an enrollment command and this page.
 
 Your machine backs up to the server by itself, at a fixed interval, while Kopia runs. You
 only see your own backups. Nobody else using the server can see them, except the
 administrator.
 
-## Run the enrollment script
+## Run the enrollment command
 
-Run the script once, logged in as yourself, in your own session. Do not run it as
+Run the command once, logged in as yourself, in your own session. Do not run it as
 administrator, root or SYSTEM: the backup would be set up for another account and you would
 see nothing.
 
-- **Windows**: open PowerShell (not as administrator), paste the script and press Enter. The
-  script installs KopiaUI when it is missing.
-- **Linux and macOS**: open a terminal, paste the script and press Enter. If your shell is
-  fish, type `sh` first, then paste. On Debian, Ubuntu and Fedora the script installs KopiaUI
+- **Windows**: open PowerShell (not as administrator), paste the command and press Enter. It
+  installs KopiaUI when it is missing.
+- **Linux and macOS**: open a terminal, paste the command and press Enter. If your shell is
+  fish, type `sh` first, then paste. On Debian, Ubuntu and Fedora it installs KopiaUI
   when it is missing: sudo asks for your password.
 
-The script holds a password. Delete it after use and never send it to anyone. Anyone who has
-it can read your backups. The password also stays in the history of your terminal. If someone
+The command holds a password. Never send it to anyone. Anyone who has it can read your
+backups. The password stays in the history of your terminal. If someone
 else may have read it, ask your administrator to reset it.
 
 ## Keep KopiaUI running

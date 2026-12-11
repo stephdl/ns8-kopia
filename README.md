@@ -59,7 +59,7 @@ the admin guide.
 
 Choose the host and the client port before the first machine: they cannot change while
 machines exist. Then install Kopia on each machine and add it on the Clients page, which gives
-the enrollment script to run there. See
+the enrollment command to run there. See
 [Enroll a machine](docs/admin-guide.md#enroll-a-machine).
 
 ## Known limits
