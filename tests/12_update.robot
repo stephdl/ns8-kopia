@@ -18,7 +18,7 @@ Back up a machine with the stable release
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
     # A rule set by hand in the Kopia web UI, which the new release must take over and keep
-    ${rc} =    Execute Command    runagent -m ${module_id} python3 -c 'import kopia_module as km; km.kopia(["policy", "set", "upd@runner:/home/u/docs", "--add-ignore=/manual"])'
+    ${rc} =    Execute Command    runagent -m ${module_id} python3 -c 'import kopia_module as km; km.kopia(["policy", "set", "upd@runner:/home/u/docs", "--add-ignore=/manual", "--add-ignore=node_modules/"])'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
     ${rc} =    Execute Command    mkdir -p /root/kopia-upd-home/docs && echo before-update > /root/kopia-upd-home/docs/file.txt
@@ -70,7 +70,11 @@ Check if a rule set by hand is kept as an exclusion of the folder
     ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/list-client-folders --data '{"name": "upd@runner"}' | python3 -c 'import json,sys; print([(e["type"], e["rule"]) for f in json.load(sys.stdin)["folders"] for e in f["excludes"]])'
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
-    Should Be Equal As Strings    ${output}    [('path', '/manual')]
+    Should Be Equal As Strings    ${output}    [('path', '/manual'), ('raw', 'node_modules/')]
+    # A rule the dialog would not write is kept as it is, and the others can still be saved
+    ${rc} =    Execute Command    api-cli run module/${module_id}/set-client-excludes --data '{"name": "upd@runner", "path": "/home/u/docs", "excludes": [{"type": "raw", "value": "/manual"}, {"type": "raw", "value": "node_modules/"}, {"type": "pattern", "value": "*.iso"}]}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
     # The folder gets the built-in patterns back next to its own rule
     ${output}  ${rc} =    Execute Command    runagent -m ${module_id} python3 -c 'import kopia_module as km; i=[p for p in km.machine_policies("upd@runner") if p["target"]["path"] == "/home/u/docs"][0]["files"]["ignore"]; print("/manual" in i, ".cache" in i)'
     ...    return_rc=True

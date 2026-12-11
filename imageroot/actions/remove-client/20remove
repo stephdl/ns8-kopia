@@ -33,8 +33,13 @@ if request.get("delete_snapshots"):
         km.kopia(["snapshot", "delete", "--delete"] + ids, timeout=3600)
         print(f"Deleted {len(ids)} snapshots of {name}", file=sys.stderr)
     # A new machine with this name would otherwise get these folders back
-    # The machine policy holds the exclusions of the machine
     targets = [f'{name}:{pol["target"]["path"]}' if pol["target"]["path"] else name for pol in km.machine_policies(name)]
     if targets:
         km.kopia(["policy", "delete"] + targets)
         print(f"Deleted {len(targets)} policies of {name}", file=sys.stderr)
+else:
+    # The kept folders must not hand their exclusions to a new machine with this name
+    for pol in km.machine_policies(name):
+        if (pol.get("files") or {}).get("ignore"):
+            target = f'{name}:{pol["target"]["path"]}' if pol["target"]["path"] else name
+            km.kopia(["policy", "set", target, "--clear-ignore"])

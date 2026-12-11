@@ -539,28 +539,50 @@ class ExcludeError(ValueError):
     """The error key tells the UI why an exclusion is refused."""
 
 
+GLOB_CHARS = "[]*?\\"
+
+
+def escape_part(part):
+    """Escape one path part so Kopia matches it as typed, gitignore style."""
+    part = "".join("\\" + c if c in GLOB_CHARS else c for c in part)
+    if part[0] in "#!":
+        part = "\\" + part
+    # A trailing space is dropped by gitignore unless escaped
+    if part.endswith(" "):
+        part = part[:-1] + "\\ "
+    return part
+
+
 def exclude_rule(kind, value):
     """Return the Kopia ignore rule of an exclusion of one folder. A path gets a leading / because
     Kopia reads it from the root of the backed up folder, so it skips that one path only."""
-    value = value.strip()
     if kind == "pattern":
-        if "/" in value or "\\" in value:
-            raise ExcludeError("pattern_has_separator")
+        value = value.strip()
         if not value:
             raise ExcludeError("path_empty")
+        if "/" in value or "\\" in value:
+            raise ExcludeError("pattern_has_separator")
+        if value[0] in "#!":
+            raise ExcludeError("pattern_starts_special")
         return value
     # Kopia matches ignore rules with forward slashes, on Windows too
     parts = [p for p in value.replace("\\", "/").split("/") if p]
     if not parts:
         raise ExcludeError("path_empty")
-    if any(p in (".", "..") for p in parts):
+    if any(p == ".." for p in parts):
         raise ExcludeError("path_goes_up")
-    return "/" + "/".join(parts)
+    if any(p == "." for p in parts):
+        raise ExcludeError("path_dot")
+    return "/" + "/".join(escape_part(p) for p in parts)
 
 
 def exclude_kind(rule):
-    # A rule with an inner / is anchored like a path in gitignore, so it shows as one
-    return "path" if "/" in rule.rstrip("/") else "pattern"
+    """Kind of a rule found in a policy: one the UI would write the same way, or raw, kept as is."""
+    if "/" not in rule and rule[:1] not in "#!":
+        return "pattern"
+    if rule.startswith("/") and not rule.endswith("/") and not any(c in rule for c in "[]*?\\"):
+        return "path"
+    return "raw"
 
 
 def client_ignore_targets(client, settings=None):
@@ -615,19 +637,36 @@ def adopt_client_excludes(clients, settings=None):
     return [c["name"] for c in todo]
 
 
+def drop_gone_folders(client, policies, snapshots):
+    """Forget the rules of folders that have neither a policy nor a snapshot any more, so a sync never
+    creates the policy of a folder removed elsewhere. Return the folders dropped."""
+    excludes = client.get("folder_excludes") or {}
+    known = {folder_key(f) for f in machine_folders(client["name"], policies, snapshots)}
+    gone = [f for f in excludes if folder_key(f) not in known]
+    for folder in gone:
+        del excludes[folder]
+    return gone
+
+
 def sync_client_policies(clients=None, settings=None):
-    """Write the ignore lists of every machine into its policies, and clear the ones left over."""
+    """Write the ignore lists of every machine into its policies, and clear the ones left over.
+    It may drop the rules of gone folders from clients: the caller holds clients_lock and saves them."""
     clients = load_clients() if clients is None else clients
     settings = settings or read_settings()
+    all_policies = kopia_json(["policy", "list"]) or []
     current = {}
-    for pol in kopia_json(["policy", "list"]) or []:
+    for pol in all_policies:
         t = pol["target"]
         if t["userName"] or t["host"]:
             name = client_name(t["userName"], t["host"])
             target = f"{name}:{t['path']}" if t["path"] else name
             current[target] = (pol.get("files") or {}).get("ignore") or []
+    policies = by_machine(all_policies, "target")
+    snapshots = by_machine(kopia_json(["snapshot", "list", "--all"]), "source")
     changed = 0
     for client in clients:
+        for folder in drop_gone_folders(client, policies.get(client["name"], []), snapshots.get(client["name"], [])):
+            print(f"Forgot the exclusions of {client['name']}:{folder}, the folder is gone", file=sys.stderr)
         wanted = client_ignore_targets(client, settings)
         prefix = client["name"]
         for target, have in current.items():

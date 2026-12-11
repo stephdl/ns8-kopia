@@ -31,16 +31,25 @@ with km.clients_lock():
     folder = next((f for f in km.machine_folders(name) if km.folder_key(f) == km.folder_key(path)), None)
     if folder is None:
         fail(path, "folder_not_found")
+    stored = {r["rule"]: r for r in (client.get("folder_excludes") or {}).get(folder, [])}
     for item in request["excludes"]:
-        try:
-            rule = km.exclude_rule(item["type"], item["value"])
-        except km.ExcludeError as ex:
-            fail(item["value"], str(ex))
-            continue
-        if any(r["rule"] == rule for r in rules):
+        if item["type"] == "raw":
+            # A stored rule goes back as it is, even one set by hand that the UI would not write
+            if item["value"] not in stored:
+                fail(item["value"], "rule_unknown")
+                continue
+            entry = stored[item["value"]]
+        else:
+            try:
+                rule = km.exclude_rule(item["type"], item["value"])
+            except km.ExcludeError as ex:
+                fail(item["value"], str(ex))
+                continue
+            entry = {"type": item["type"], "rule": rule}
+        if any(r["rule"] == entry["rule"] for r in rules):
             fail(item["value"], "exclude_exists")
         else:
-            rules.append({"type": km.exclude_kind(rule), "rule": rule})
+            rules.append(entry)
 
     if errors:
         agent.set_status("validation-failed")
