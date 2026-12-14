@@ -129,7 +129,10 @@
               ref="excludes"
             />
             <!-- Read only: a text area there looked editable and hid most of the list -->
-            <div class="builtin mg-bottom maxwidth">
+            <div
+              v-if="defaultExcludes.length"
+              class="builtin mg-bottom maxwidth"
+            >
               <cv-link
                 href="#"
                 :aria-expanded="showBuiltIn ? 'true' : 'false'"
@@ -372,6 +375,15 @@ export default {
     next();
   },
   methods: {
+    focusElement(elementRef) {
+      this.$nextTick(() => {
+        // Refs set inside v-for are arrays
+        const element = [].concat(this.$refs[elementRef])[0];
+        if (element) {
+          element.focus();
+        }
+      });
+    },
     keepHours(field) {
       const count = this.keep[field];
       if (!this.isCount(count, field === "annual" ? 100 : 1000)) {

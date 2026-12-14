@@ -85,7 +85,11 @@
               />
             </div>
             <NsInlineNotification
-              v-if="!adminRecipients.length && !loading.getConfiguration"
+              v-if="
+                !adminRecipients.length &&
+                !loading.getConfiguration &&
+                !error.getConfiguration
+              "
               kind="warning"
               :title="$t('alerts.no_admin_recipients_title')"
               :description="$t('alerts.no_admin_recipients_description')"
@@ -341,7 +345,8 @@ export default {
     },
     hoursHelper(key, hours) {
       const helper = this.$t("alerts." + key);
-      if (!this.isHours(hours) || hours < 24) {
+      // Below two days the span would only repeat the hours
+      if (!this.isHours(hours) || hours < 48) {
         return helper;
       }
       return (
@@ -474,7 +479,7 @@ export default {
       this.getConfiguration();
     },
     sendTestMail() {
-      if (!this.isEmail(this.testRecipient)) {
+      if (this.loading.sendTestMail || !this.isEmail(this.testRecipient)) {
         return;
       }
       this.error.recipient = "";
