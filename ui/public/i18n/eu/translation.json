@@ -320,12 +320,12 @@
         "choose_snapshot_interval": "Aukeratu tarte bat",
         "interval_manual": "Eskuz soilik",
         "interval_hours": "Ordu bakoitzean | {count} orduro",
-        "keep_latest": "Gordetzeko azken snapshotak",
-        "keep_hourly": "Gordetzeko orduko snapshotak",
-        "keep_daily": "Gordetzeko eguneroko snapshotak",
-        "keep_weekly": "Gordetzeko asteroko snapshotak",
-        "keep_monthly": "Gordetzeko hilabeteroko snapshotak",
-        "keep_annual": "Gordetzeko urteroko snapshotak",
+        "keep_latest": "Azkenak",
+        "keep_hourly": "Orduro",
+        "keep_daily": "Egunero",
+        "keep_weekly": "Astero",
+        "keep_monthly": "Hilero",
+        "keep_annual": "Urtero",
         "compression": "Konpresioa",
         "choose_compression": "Aukeratu konpresio bat",
         "compression_none": "Bat ere ez",
@@ -334,7 +334,6 @@
         "compression_zstd_better_compression": "zstd, konpresio hobea",
         "compression_s2_default": "s2",
         "compression_pgzip": "pgzip",
-        "default_excludes": "Eredu integratuak",
         "default_excludes_helper": "Makina guztiei aplikatzen zaizkie beti. Moduluaren eguneraketek zerrenda hau eguneratuta mantentzen dute.",
         "excludes": "Baztertutako ereduak",
         "excludes_helper": "Eredu bat lerroko, gitignore sintaxia. Makina guztiek ez ikusi egiten dituzte, eredu integratuez gain.",
@@ -342,7 +341,16 @@
         "verify_percent": "Egiaztatu beharreko datuen zatia",
         "verify_helper_none": "Indizea eta pack bakoitzaren presentzia soilik egiaztatzen dira. Ez da daturik deskargatzen. Isilean hondatutako datuak ez dira detektatzen.",
         "verify_helper_partial": "Datuen %{percent} inguru berriro irakurtzen da igande bakoitzean 03:00etan. %10ekin, biltegi osoa hilabete gutxitan estaltzen da.",
-        "verify_helper_all": "Datu guztiak berriro irakurtzen dira igande bakoitzean. Biltegi handi batean denbora asko behar du."
+        "verify_helper_all": "Datu guztiak berriro irakurtzen dira igande bakoitzean. Biltegi handi batean denbora asko behar du.",
+        "section_schedule": "Programazioa",
+        "section_retention": "Gorde beharreko snapshotak",
+        "retention_description": "Makina bakoitzak aldi bakoitzeko zenbat snapshot gordetzen dituen. Snapshot bat aldi batean baino gehiagotan konta daiteke.",
+        "keep_span": "Duela {span} inguru arte iristen da.",
+        "retention_summary": "Gordetako snapshot zaharrenak {span} inguru ditu.",
+        "section_exclusions": "Salbuespenak",
+        "excludes_placeholder": "Adibidez: node_modules",
+        "show_default_excludes": "Erakutsi eredu integratua | Erakutsi {count} eredu integratuak",
+        "hide_default_excludes": "Ezkutatu eredu integratuak"
     },
     "alerts": {
         "title": "Alertak",
@@ -370,5 +378,12 @@
         "send_test_mail": "Bidali proba-posta",
         "test_mail_sent": "Proba-posta bidali da",
         "test_mail_sent_description": "Proba-posta bat bidali da {recipient} helbidera."
+    },
+    "duration": {
+        "hours": "ordu 1 | {count} ordu",
+        "days": "egun 1 | {count} egun",
+        "weeks": "aste 1 | {count} aste",
+        "months": "hilabete 1 | {count} hilabete",
+        "years": "urte 1 | {count} urte"
     }
 }

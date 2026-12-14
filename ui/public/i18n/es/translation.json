@@ -320,12 +320,12 @@
         "choose_snapshot_interval": "Elija un intervalo",
         "interval_manual": "Solo manual",
         "interval_hours": "Cada hora | Cada {count} horas",
-        "keep_latest": "Últimas instantáneas que conservar",
-        "keep_hourly": "Instantáneas por hora que conservar",
-        "keep_daily": "Instantáneas diarias que conservar",
-        "keep_weekly": "Instantáneas semanales que conservar",
-        "keep_monthly": "Instantáneas mensuales que conservar",
-        "keep_annual": "Instantáneas anuales que conservar",
+        "keep_latest": "Últimas",
+        "keep_hourly": "Por hora",
+        "keep_daily": "Diarias",
+        "keep_weekly": "Semanales",
+        "keep_monthly": "Mensuales",
+        "keep_annual": "Anuales",
         "compression": "Compresión",
         "choose_compression": "Elija una compresión",
         "compression_none": "Ninguna",
@@ -334,7 +334,6 @@
         "compression_zstd_better_compression": "zstd, mejor compresión",
         "compression_s2_default": "s2",
         "compression_pgzip": "pgzip",
-        "default_excludes": "Patrones integrados",
         "default_excludes_helper": "Se aplican siempre a todos los equipos. Las actualizaciones del módulo mantienen esta lista al día.",
         "excludes": "Patrones excluidos",
         "excludes_helper": "Un patrón por línea, sintaxis gitignore. Todos los equipos los ignoran, además de los patrones integrados.",
@@ -342,7 +341,16 @@
         "verify_percent": "Parte de los datos que se comprueba",
         "verify_helper_none": "Solo se comprueban el índice y la presencia de cada pack. No se descarga ningún dato. Una corrupción silenciosa no se detecta.",
         "verify_helper_partial": "Alrededor del {percent}% de los datos se vuelve a leer cada domingo a las 03:00. Con un 10%, todo el repositorio queda cubierto en unos meses.",
-        "verify_helper_all": "Todos los datos se leen cada domingo. Es largo en un repositorio grande."
+        "verify_helper_all": "Todos los datos se leen cada domingo. Es largo en un repositorio grande.",
+        "section_schedule": "Programación",
+        "section_retention": "Instantáneas a conservar",
+        "retention_description": "Cuántas instantáneas conserva cada equipo en cada periodo. Una instantánea puede contar para varios periodos.",
+        "keep_span": "Llega a unos {span} atrás.",
+        "retention_summary": "La instantánea más antigua conservada tiene unos {span}.",
+        "section_exclusions": "Exclusiones",
+        "excludes_placeholder": "Por ejemplo: node_modules",
+        "show_default_excludes": "Mostrar el patrón integrado | Mostrar los {count} patrones integrados",
+        "hide_default_excludes": "Ocultar los patrones integrados"
     },
     "alerts": {
         "title": "Alertas",
@@ -370,5 +378,12 @@
         "send_test_mail": "Enviar correo de prueba",
         "test_mail_sent": "Correo de prueba enviado",
         "test_mail_sent_description": "Se envió un correo de prueba a {recipient}."
+    },
+    "duration": {
+        "hours": "1 hora | {count} horas",
+        "days": "1 día | {count} días",
+        "weeks": "1 semana | {count} semanas",
+        "months": "1 mes | {count} meses",
+        "years": "1 año | {count} años"
     }
 }

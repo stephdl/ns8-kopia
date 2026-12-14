@@ -320,12 +320,12 @@
         "choose_snapshot_interval": "Choose an interval",
         "interval_manual": "Manual only",
         "interval_hours": "Every hour | Every {count} hours",
-        "keep_latest": "Latest snapshots to keep",
-        "keep_hourly": "Hourly snapshots to keep",
-        "keep_daily": "Daily snapshots to keep",
-        "keep_weekly": "Weekly snapshots to keep",
-        "keep_monthly": "Monthly snapshots to keep",
-        "keep_annual": "Annual snapshots to keep",
+        "keep_latest": "Latest",
+        "keep_hourly": "Hourly",
+        "keep_daily": "Daily",
+        "keep_weekly": "Weekly",
+        "keep_monthly": "Monthly",
+        "keep_annual": "Annual",
         "compression": "Compression",
         "choose_compression": "Choose a compression",
         "compression_none": "None",
@@ -334,7 +334,6 @@
         "compression_zstd_better_compression": "zstd, better compression",
         "compression_s2_default": "s2",
         "compression_pgzip": "pgzip",
-        "default_excludes": "Built-in patterns",
         "default_excludes_helper": "Always applied to every machine. Module updates keep this list current.",
         "excludes": "Excluded patterns",
         "excludes_helper": "One pattern per line, gitignore syntax. Every machine ignores them, on top of the built-in patterns.",
@@ -342,7 +341,16 @@
         "verify_percent": "Share of data to check",
         "verify_helper_none": "Only the index and the presence of every pack are checked. No data is downloaded. Silent corruption is not detected.",
         "verify_helper_partial": "About {percent}% of the data is read again every Sunday at 03:00. At 10%, the whole repository is covered within a few months.",
-        "verify_helper_all": "All data is read every Sunday. This takes long on a big repository."
+        "verify_helper_all": "All data is read every Sunday. This takes long on a big repository.",
+        "section_schedule": "Schedule",
+        "section_retention": "Snapshots to keep",
+        "retention_description": "How many snapshots each machine keeps for each period. One snapshot can count for several periods.",
+        "keep_span": "Goes back about {span}.",
+        "retention_summary": "The oldest snapshot kept is about {span} old.",
+        "section_exclusions": "Exclusions",
+        "excludes_placeholder": "For example: node_modules",
+        "show_default_excludes": "Show the built-in pattern | Show the {count} built-in patterns",
+        "hide_default_excludes": "Hide the built-in patterns"
     },
     "alerts": {
         "title": "Alerts",
@@ -370,5 +378,12 @@
         "send_test_mail": "Send test mail",
         "test_mail_sent": "Test mail sent",
         "test_mail_sent_description": "A test mail was sent to {recipient}."
+    },
+    "duration": {
+        "hours": "1 hour | {count} hours",
+        "days": "1 day | {count} days",
+        "weeks": "1 week | {count} weeks",
+        "months": "1 month | {count} months",
+        "years": "1 year | {count} years"
     }
 }
