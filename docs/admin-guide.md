@@ -36,10 +36,15 @@ its page, where you pick its folders and what each of them leaves out.
 password, and whether the cluster backup copies the repository.
 
 **Policies** holds the global policy of every machine (schedule, retention, compression,
-excludes) and the share of data read by the weekly integrity check.
+excludes) and the share of data read by the weekly integrity check. Each retention field
+shows how far back it goes, and a summary gives the age of the oldest snapshot kept. These
+spans assume a snapshot at every interval.
 
-**Alerts** holds the owner and admin thresholds, the recipients, the sender, the language,
-and a test mail.
+**Alerts** holds the owner and admin thresholds, the recipients, the sender and the language.
+A warning appears when no admin recipient is set. The test mail sits in its own tile under
+the form and uses the saved sender and language: save your changes before you send it.
+
+Before the host is set, Policies and Alerts only show a link to Settings.
 
 Each page saves only its own fields. Saving restarts the server only when the host, the port,
 the image, a password or the certificate changed, since a restart cuts the running backups.
@@ -92,7 +97,8 @@ only connect outbound, so open nothing on them. A laptop on a network that allow
 | `client_port` | Settings | 51515, or the next free one | 1024 to 65535, free on the node, outside 20000 to 45000 |
 | `admin_password` | Settings | | 12 to 64 characters, with an uppercase letter, a lowercase letter, a digit and a symbol among `.,_+:@%^=~-` |
 | `snapshot_interval` | Policies | 4 | hours between snapshots: 0, 1, 2, 4, 6, 8, 12 or 24. 0 means manual only |
-| `keep_latest`, `keep_hourly`, `keep_daily`, `keep_weekly`, `keep_monthly`, `keep_annual` | Policies | 10, 48, 14, 8, 12, 2 | 0 to 1000 |
+| `keep_latest`, `keep_hourly`, `keep_daily`, `keep_weekly`, `keep_monthly` | Policies | 10, 48, 14, 8, 12 | 0 to 1000 |
+| `keep_annual` | Policies | 2 | 0 to 100 |
 | `compression` | Policies | `zstd` | Kopia compression names |
 | `excludes` | Policies | none | one gitignore rule per line, added to the built-in patterns: caches, temp folders, trash, `node_modules`, Windows swap files, Windows files locked during a session. The built-in patterns always apply and module updates keep them current |
 | `verify_percent` | Policies | 10 | 0 to 100 |
@@ -257,8 +263,8 @@ a folder. Rules use the gitignore syntax, one rule per line:
 
 There are three ways to exclude something.
 
-1. **Every machine**: the **Policies** page of the module. The **Built-in patterns** box lists
-   the rules the module always applies, among them `repository.config.kopia-password`, the
+1. **Every machine**: the **Policies** page of the module. **Show the built-in patterns**, under
+   the **Excluded patterns** field, lists the rules the module always applies, among them `repository.config.kopia-password`, the
    file where a Linux client stores its password. It is read-only, and module updates keep it
    current. A built-in rule cannot be turned off. Add your own rules in the **Excluded
    patterns** field, which starts empty. For example `**/*.iso` skips disk images.
@@ -363,7 +369,8 @@ from there.
 
 ## Alerts
 
-`kopia-check` runs every hour. A machine that never backed up counts from the day its
+`kopia-check` runs every hour. Without admin recipients, only the owners get the late
+mails, and nobody gets the verification failures. A machine that never backed up counts from the day its
 account was created. A desktop without folders backs up nothing, so it gets the late mails
 too. One mail goes out when a threshold is crossed, never one per run.
 
