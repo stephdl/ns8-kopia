@@ -55,7 +55,7 @@
         "not_configured": "Nicht konfiguriert",
         "configure": "Konfigurieren",
         "open_webapp": "Weboberfläche öffnen",
-        "admin_user_note": "Melden Sie sich als Benutzer admin an.",
+        "admin_user_note": "Melden Sie sich als Benutzer {user} an.",
         "disk": "Repository-Festplatte",
         "disk_used": "{percent} % belegt",
         "disk_detail": "{used} von {total}",

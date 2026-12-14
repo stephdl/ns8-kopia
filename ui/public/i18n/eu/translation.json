@@ -55,7 +55,7 @@
         "not_configured": "Konfiguratu gabe",
         "configure": "Konfiguratu",
         "open_webapp": "Ireki web interfazea",
-        "admin_user_note": "Hasi saioa admin erabiltzailearekin.",
+        "admin_user_note": "Hasi saioa {user} erabiltzailearekin.",
         "disk": "Biltegiaren diskoa",
         "disk_used": "% {percent} erabilita",
         "disk_detail": "{total}(e)tik {used}",

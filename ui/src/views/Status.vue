@@ -125,6 +125,16 @@
           >
             <template slot="content">
               <div v-if="host" class="card-rows">
+                <!-- Read before the click: the web UI asks for this user at once -->
+                <i18n
+                  path="status.admin_user_note"
+                  tag="div"
+                  class="card-row muted"
+                >
+                  <template #user>
+                    <code class="user-name">admin</code>
+                  </template>
+                </i18n>
                 <div class="card-row">
                   <NsButton
                     kind="ghost"
@@ -135,7 +145,6 @@
                     {{ $t("status.open_webapp") }}
                   </NsButton>
                 </div>
-                <div class="card-row">{{ $t("status.admin_user_note") }}</div>
               </div>
               <NsButton
                 v-else
@@ -1025,6 +1034,16 @@ export default {
 
 .muted {
   color: $text-02;
+}
+
+.user-name {
+  margin-left: 0.125rem;
+  padding: 0 0.375rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-weight: 600;
+  color: $text-01;
+  background-color: $ui-03;
+  border-radius: 2px;
 }
 
 .machine-tags {

@@ -55,7 +55,7 @@
         "not_configured": "Not configured",
         "configure": "Configure",
         "open_webapp": "Open the web UI",
-        "admin_user_note": "Log in as user admin.",
+        "admin_user_note": "Log in as user {user}.",
         "disk": "Repository disk",
         "disk_used": "{percent}% used",
         "disk_detail": "{used} of {total}",

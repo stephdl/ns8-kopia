@@ -55,7 +55,7 @@
         "not_configured": "Sin configurar",
         "configure": "Configurar",
         "open_webapp": "Abrir la interfaz web",
-        "admin_user_note": "Inicie sesión con el usuario admin.",
+        "admin_user_note": "Inicie sesión con el usuario {user}.",
         "disk": "Disco del repositorio",
         "disk_used": "{percent} % usado",
         "disk_detail": "{used} de {total}",

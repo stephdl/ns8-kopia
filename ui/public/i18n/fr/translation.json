@@ -55,7 +55,7 @@
         "not_configured": "Non configuré",
         "configure": "Configurer",
         "open_webapp": "Ouvrir l'interface web",
-        "admin_user_note": "Connectez-vous avec l'utilisateur admin.",
+        "admin_user_note": "Connectez-vous avec l'utilisateur {user}.",
         "disk": "Disque du dépôt",
         "disk_used": "{percent} % utilisé",
         "disk_detail": "{used} sur {total}",
