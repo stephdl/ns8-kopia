@@ -285,7 +285,6 @@
         "excludes_built_in": "{pattern} ya es un patrón integrado",
         "hours_range": "Introduzca un número entero de 1 a 8760",
         "admin_after_owner": "El plazo de los admins debe ser mayor que el del propietario",
-        "recipients_invalid": "Introduzca direcciones de correo válidas",
         "alert_sender_invalid": "Introduzca una dirección de correo válida",
         "route_missing_title": "El host no tiene ruta",
         "route_missing_description": "Otra instancia de este nodo posee este host y este puerto de cliente, como tras un clon en el mismo nodo. Elimine la instancia antigua y guarde estos ajustes para iniciar esta. Los equipos siguen funcionando sin ningún cambio.",
@@ -305,7 +304,8 @@
         "verify_percent_range": "Introduzca un número entero de 0 a 100",
         "backup_repository": "Respaldar el repositorio con la copia del clúster",
         "backup_repository_on": "Activado: la copia del clúster contiene las instantáneas de todos los equipos. Una restauración recupera su historial. El destino de la copia crece con el repositorio y con la retención de la copia del clúster.",
-        "backup_repository_off": "Desactivado: la copia del clúster solo contiene la configuración, las cuentas de los equipos y sus carpetas. Una restauración empieza con un repositorio vacío: los equipos se vuelven a conectar solos y respaldan todo de nuevo, pero su historial se pierde."
+        "backup_repository_off": "Desactivado: la copia del clúster solo contiene la configuración, las cuentas de los equipos y sus carpetas. Una restauración empieza con un repositorio vacío: los equipos se vuelven a conectar solos y respaldan todo de nuevo, pero su historial se pierde.",
+        "recipient_invalid": "{address} no es una dirección de correo válida"
     },
     "policies": {
         "title": "Políticas",
@@ -377,7 +377,11 @@
         "test_mail_recipient": "Destinatario",
         "send_test_mail": "Enviar correo de prueba",
         "test_mail_sent": "Correo de prueba enviado",
-        "test_mail_sent_description": "Se envió un correo de prueba a {recipient}."
+        "test_mail_sent_description": "Se envió un correo de prueba a {recipient}.",
+        "no_admin_recipients_title": "Ningún administrador recibe las alertas",
+        "no_admin_recipients_description": "Añada al menos una dirección. Si no, solo los propietarios de los equipos reciben un correo, y nadie se entera de una comprobación de integridad fallida.",
+        "hours_span": "Son unos {span}.",
+        "test_mail_description": "Envía un correo a través del smarthost del clúster, con el remitente y el idioma guardados. Guarde primero sus cambios."
     },
     "duration": {
         "hours": "1 hora | {count} horas",

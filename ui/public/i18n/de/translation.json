@@ -285,7 +285,6 @@
         "excludes_built_in": "{pattern} ist bereits ein integriertes Muster",
         "hours_range": "Geben Sie eine ganze Zahl von 1 bis 8760 ein",
         "admin_after_owner": "Die Frist der Admins muss größer sein als die des Besitzers",
-        "recipients_invalid": "Geben Sie gültige E-Mail-Adressen ein",
         "alert_sender_invalid": "Geben Sie eine gültige E-Mail-Adresse ein",
         "route_missing_title": "Der Host hat keine Route",
         "route_missing_description": "Eine andere Instanz auf diesem Knoten besitzt diesen Host und diesen Client-Port, wie nach einem Klon auf demselben Knoten. Entfernen Sie die alte Instanz und speichern Sie dann diese Einstellungen, um diese Instanz zu starten. Die Rechner arbeiten ohne Änderung weiter.",
@@ -305,7 +304,8 @@
         "verify_percent_range": "Geben Sie eine ganze Zahl von 0 bis 100 ein",
         "backup_repository": "Repository mit der Cluster-Sicherung sichern",
         "backup_repository_on": "Ein: Die Cluster-Sicherung enthält die Snapshots aller Rechner. Eine Wiederherstellung bringt ihren Verlauf zurück. Das Sicherungsziel wächst mit dem Repository und mit der Aufbewahrung der Cluster-Sicherung.",
-        "backup_repository_off": "Aus: Die Cluster-Sicherung enthält nur die Einstellungen, die Rechnerkonten und ihre Ordner. Eine Wiederherstellung beginnt mit einem leeren Repository: Die Rechner verbinden sich selbst neu und sichern alles erneut, aber ihr Verlauf geht verloren."
+        "backup_repository_off": "Aus: Die Cluster-Sicherung enthält nur die Einstellungen, die Rechnerkonten und ihre Ordner. Eine Wiederherstellung beginnt mit einem leeren Repository: Die Rechner verbinden sich selbst neu und sichern alles erneut, aber ihr Verlauf geht verloren.",
+        "recipient_invalid": "{address} ist keine gültige E-Mail-Adresse"
     },
     "policies": {
         "title": "Richtlinien",
@@ -377,7 +377,11 @@
         "test_mail_recipient": "Empfänger",
         "send_test_mail": "Testmail senden",
         "test_mail_sent": "Testmail gesendet",
-        "test_mail_sent_description": "Eine Testmail wurde an {recipient} gesendet."
+        "test_mail_sent_description": "Eine Testmail wurde an {recipient} gesendet.",
+        "no_admin_recipients_title": "Kein Administrator erhält Warnmails",
+        "no_admin_recipients_description": "Fügen Sie mindestens eine Adresse hinzu. Sonst erhalten nur die Besitzer der Rechner eine Mail, und niemand erfährt von einer fehlgeschlagenen Integritätsprüfung.",
+        "hours_span": "Das sind etwa {span}.",
+        "test_mail_description": "Sendet eine Mail über den Smarthost des Clusters, mit dem gespeicherten Absender und der gespeicherten Sprache. Speichern Sie Ihre Änderungen zuerst."
     },
     "duration": {
         "hours": "1 Stunde | {count} Stunden",

@@ -285,7 +285,6 @@
         "excludes_built_in": "{pattern} já é um padrão integrado",
         "hours_range": "Digite um número inteiro de 1 a 8760",
         "admin_after_owner": "O prazo dos admins precisa ser maior que o do proprietário",
-        "recipients_invalid": "Digite endereços de e-mail válidos",
         "alert_sender_invalid": "Digite um endereço de e-mail válido",
         "route_missing_title": "O host não tem rota",
         "route_missing_description": "Outra instância deste nó possui este host e esta porta de cliente, como depois de um clone no mesmo nó. Remova a instância antiga e salve estas configurações para iniciar esta. As máquinas continuam funcionando sem alterações.",
@@ -305,7 +304,8 @@
         "verify_percent_range": "Digite um número inteiro de 0 a 100",
         "backup_repository": "Fazer backup do repositório com o backup do cluster",
         "backup_repository_on": "Ativado: o backup do cluster contém os snapshots de todas as máquinas. Uma restauração recupera o histórico delas. O destino do backup cresce com o repositório e com a retenção do backup do cluster.",
-        "backup_repository_off": "Desativado: o backup do cluster contém apenas as configurações, as contas das máquinas e suas pastas. Uma restauração começa com um repositório vazio: as máquinas se reconectam sozinhas e fazem backup de tudo de novo, mas o histórico delas é perdido."
+        "backup_repository_off": "Desativado: o backup do cluster contém apenas as configurações, as contas das máquinas e suas pastas. Uma restauração começa com um repositório vazio: as máquinas se reconectam sozinhas e fazem backup de tudo de novo, mas o histórico delas é perdido.",
+        "recipient_invalid": "{address} não é um endereço de email válido"
     },
     "policies": {
         "title": "Políticas",
@@ -377,7 +377,11 @@
         "test_mail_recipient": "Destinatário",
         "send_test_mail": "Enviar e-mail de teste",
         "test_mail_sent": "E-mail de teste enviado",
-        "test_mail_sent_description": "Um e-mail de teste foi enviado para {recipient}."
+        "test_mail_sent_description": "Um e-mail de teste foi enviado para {recipient}.",
+        "no_admin_recipients_title": "Nenhum administrador recebe os alertas",
+        "no_admin_recipients_description": "Adicione pelo menos um endereço. Caso contrário, só os donos das máquinas recebem um email, e ninguém fica sabendo de uma verificação de integridade com falha.",
+        "hours_span": "Ou seja, cerca de {span}.",
+        "test_mail_description": "Envia um email pelo smarthost do cluster, com o remetente e o idioma salvos. Salve suas alterações primeiro."
     },
     "duration": {
         "hours": "1 hora | {count} horas",
