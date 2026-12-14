@@ -257,7 +257,9 @@ export default {
     },
     goToPolicies() {
       this.close();
-      this.goToAppPage(this.instanceName, "policies");
+      this.goToAppPage(this.instanceName, "policies", {
+        section: "exclusions",
+      });
     },
     // The server gets the whole list of the folder and answers for it
     save(excludes, onDone, onInvalid) {

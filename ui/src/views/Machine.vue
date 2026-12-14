@@ -729,7 +729,9 @@ export default {
       this.goToAppPage(this.instanceName, "clients");
     },
     goToPolicies() {
-      this.goToAppPage(this.instanceName, "policies");
+      this.goToAppPage(this.instanceName, "policies", {
+        section: "exclusions",
+      });
     },
     // Put the cursor at the end of the field so the admin types the end of the path
     getConfiguration() {

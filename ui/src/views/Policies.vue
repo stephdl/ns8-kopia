@@ -115,7 +115,7 @@
               lowContrast
               class="mg-bottom maxwidth"
             />
-            <h6 class="section-title">
+            <h6 class="section-title" ref="exclusions">
               {{ $t("policies.section_exclusions") }}
             </h6>
             <cv-text-area
@@ -259,6 +259,7 @@ export default {
     return {
       q: {
         page: "policies",
+        section: "",
       },
       urlCheckInterval: null,
       firstError: "",
@@ -361,6 +362,12 @@ export default {
       return this.$t("policies.verify_helper_partial", { percent });
     },
   },
+  watch: {
+    // The URL can be read after the configuration came back
+    "q.section": function () {
+      this.openSection();
+    },
+  },
   created() {
     this.getConfiguration();
   },
@@ -433,6 +440,22 @@ export default {
       this.defaultExcludes = config.default_excludes || [];
       this.verifyPercent = String(config.verify_percent);
       this.loading.getConfiguration = false;
+      this.openSection();
+    },
+    // Links from a machine land on the rules they talk about, built-in ones shown
+    openSection() {
+      if (this.q.section !== "exclusions" || this.loading.getConfiguration) {
+        return;
+      }
+      // Cleared so the side menu link does not jump here again
+      this.q.section = "";
+      this.showBuiltIn = true;
+      this.$nextTick(() => {
+        const title = this.$refs.exclusions;
+        if (title) {
+          title.scrollIntoView({ block: "start" });
+        }
+      });
     },
     fail(field, message) {
       this.error[field] = message;
