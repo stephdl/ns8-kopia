@@ -138,15 +138,26 @@
                     v-if="row.error_count > 0"
                     type="button"
                     class="errors-button"
-                    :title="$t('clients.folder_show_errors')"
-                    @click="goToMachine(row.name)"
+                    :title="
+                      $t(
+                        row.errors_excluded
+                          ? 'clients.errors_excluded_title'
+                          : 'clients.folder_show_errors'
+                      )
+                    "
+                    @click="goToMachineErrors(row.name)"
                   >
+                    <!-- Gray: the admin excluded every failing path, the next backup clears them -->
                     <NsTag
-                      kind="red"
+                      :kind="row.errors_excluded ? 'gray' : 'red'"
                       :label="
-                        $tc('clients.errors_count', row.error_count, {
-                          count: row.error_count,
-                        })
+                        $tc(
+                          row.errors_excluded
+                            ? 'clients.errors_count_excluded'
+                            : 'clients.errors_count',
+                          row.error_count,
+                          { count: row.error_count }
+                        )
                       "
                     />
                   </button>
@@ -585,6 +596,12 @@ export default {
     },
     goToMachine(name) {
       this.goToAppPage(this.instanceName, "machine", { machine: name });
+    },
+    goToMachineErrors(name) {
+      this.goToAppPage(this.instanceName, "machine", {
+        machine: name,
+        errors: "1",
+      });
     },
   },
 };

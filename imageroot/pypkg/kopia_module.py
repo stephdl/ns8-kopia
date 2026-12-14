@@ -736,6 +736,27 @@ def snapshot_errors(snap):
     return count, ignored, errors[:MAX_LISTED_ERRORS]
 
 
+def path_excluded(path, rules):
+    """Tell if a path rule skips this path or one of its parent folders.
+    Pattern and raw rules are not matched: a wrong guess would hide a real error."""
+    try:
+        rule = exclude_rule("path", path)
+    except ExcludeError:
+        return False
+    parts = rule.split("/")
+    return any("/".join(parts[:i]) in rules for i in range(2, len(parts) + 1))
+
+
+def errors_excluded(count, ignored, errors, excludes):
+    """Tell if the admin excluded every path the last backup could not read, so its errors
+    go away with the next one. A cut list, or an error of the folder itself, cannot be told.
+    Kopia lists the ignored errors too, so they must be excluded as well."""
+    if not count or len(errors) < count + ignored:
+        return False
+    rules = {r["rule"] for r in excludes if r.get("type") == "path"}
+    return all(path_excluded(e["path"], rules) for e in errors)
+
+
 def snapshot_size(snap):
     """Return the bytes of the files a snapshot holds, before deduplication and compression."""
     summ = (snap.get("rootEntry") or {}).get("summ") or {}
@@ -784,7 +805,8 @@ def clients_status(settings=None):
     """Merge the machine list with the newest snapshot of each folder of each machine.
     error_count sums the read errors and total_size the bytes of the newest snapshot
     of each folder still enabled.
-    last_error_backup is the end time of the newest of those snapshots."""
+    last_error_backup is the end time of the newest of those snapshots.
+    errors_excluded is true when every folder with errors has all its error paths excluded."""
     from datetime import datetime, timezone
     settings = settings or read_settings()
     now = datetime.now(timezone.utc)
@@ -808,14 +830,18 @@ def clients_status(settings=None):
             state = lateness(age, settings)
         enabled = [snap for path, snap in newest.items() if path not in disabled]
         sizes = [size for size in map(snapshot_size, enabled) if size is not None]
-        failing = [(snap, snapshot_errors(snap)[0]) for snap in enabled]
-        failing = [(snap, count) for snap, count in failing if count]
+        excludes = client.get("folder_excludes") or {}
+        failing = [(snap, snapshot_errors(snap)) for snap in enabled]
+        failing = [(snap, errs) for snap, errs in failing if errs[0]]
         error_ends = [parse_time(snap["endTime"]) for snap, _ in failing]
         folders = set(newest) | {pol["target"]["path"] for pol in policies.get(client["name"], []) if pol["target"]["path"]}
         result.append(dict(client, folder_count=len(folders), last_backup=end.isoformat() if end else None,
                            age_hours=round(age, 1) if age is not None else None, state=state,
                            total_size=sum(sizes) if sizes else None,
-                           error_count=sum(count for _, count in failing),
+                           error_count=sum(errs[0] for _, errs in failing),
+                           errors_excluded=bool(failing) and all(
+                               errors_excluded(*errs, excludes.get(snap["source"]["path"], []))
+                               for snap, errs in failing),
                            last_error_backup=max(error_ends).isoformat() if error_ends else None))
     return result
 

@@ -214,16 +214,29 @@
                       v-if="row.error_count > 0"
                       type="button"
                       class="errors-button"
-                      :title="$t('clients.folder_show_errors')"
-                      @click="folderErrors = row"
+                      :title="
+                        $t(
+                          row.errors_excluded
+                            ? 'clients.errors_excluded_title'
+                            : 'clients.folder_show_errors'
+                        )
+                      "
+                      @click="errorsPath = row.path"
                     >
-                      <!-- Gray: a disabled folder does not count for the machine state nor the mails -->
+                      <!-- Gray: a disabled folder does not count for the machine state nor the mails,
+                           and excluded errors go away with the next backup -->
                       <NsTag
-                        :kind="row.disabled ? 'gray' : 'red'"
+                        :kind="
+                          row.disabled || row.errors_excluded ? 'gray' : 'red'
+                        "
                         :label="
-                          $tc('clients.errors_count', row.error_count, {
-                            count: row.error_count,
-                          })
+                          $tc(
+                            row.errors_excluded
+                              ? 'clients.errors_count_excluded'
+                              : 'clients.errors_count',
+                            row.error_count,
+                            { count: row.error_count }
+                          )
                         "
                       />
                     </button>
@@ -284,7 +297,7 @@
                     </cv-overflow-menu-item>
                     <cv-overflow-menu-item
                       v-if="row.error_count > 0"
-                      @click="folderErrors = row"
+                      @click="errorsPath = row.path"
                     >
                       <NsMenuItem
                         :icon="WarningAlt20"
@@ -347,11 +360,7 @@
       @changed="listFolders"
     />
     <!-- folder errors -->
-    <NsModal
-      size="large"
-      :visible="!!folderErrors"
-      @modal-hidden="folderErrors = null"
-    >
+    <NsModal size="large" :visible="!!folderErrors" @modal-hidden="closeErrors">
       <template slot="title">{{
         $t("clients.folder_errors_title", {
           path: folderErrors ? folderErrors.path : "",
@@ -384,13 +393,29 @@
               })
             }}
           </p>
+          <!-- The errors come from the last backup: an exclusion only clears them at the next one -->
+          <NsInlineNotification
+            v-if="errorRows.some((e) => e.excluded)"
+            kind="info"
+            :title="$t('clients.folder_errors_excluded_title')"
+            :description="$t('clients.folder_errors_excluded_hint')"
+            :showCloseButton="false"
+          />
+          <NsInlineNotification
+            v-if="error.excludeError"
+            kind="error"
+            :title="$t('action.set-client-excludes')"
+            :description="error.excludeError"
+            :showCloseButton="false"
+          />
           <NsDataTable
-            :allRows="folderErrors.errors"
+            :allRows="errorRows"
             :columns="[
               $t('clients.col_error_path'),
               $t('clients.col_error_reason'),
+              '',
             ]"
-            :rawColumns="['path', 'error']"
+            :rawColumns="['path', 'error', 'status']"
             :sortable="true"
             isSearchable
             :searchPlaceholder="$t('clients.search_errors')"
@@ -408,6 +433,7 @@
                 v-for="(row, rowIndex) in errorsPage"
                 :key="`${rowIndex}`"
                 :value="`${rowIndex}`"
+                :class="{ 'excluded-row': row.excluded }"
               >
                 <cv-data-table-cell class="break-word mono">{{
                   row.path || "/"
@@ -415,6 +441,19 @@
                 <cv-data-table-cell class="break-word">{{
                   row.error
                 }}</cv-data-table-cell>
+                <cv-data-table-cell class="exclude-cell">
+                  <NsTag v-if="row.excluded" kind="blue" :label="row.status" />
+                  <!-- An empty path is the folder itself: removing the folder is the way out -->
+                  <NsButton
+                    v-else-if="row.excludable"
+                    kind="ghost"
+                    size="small"
+                    :disabled="!!excludingPath"
+                    :loading="excludingPath === row.path"
+                    @click="excludeErrorPath(row.path)"
+                    >{{ $t("clients.folder_error_exclude") }}</NsButton
+                  >
+                </cv-data-table-cell>
               </cv-data-table-row>
             </template>
           </NsDataTable>
@@ -471,6 +510,7 @@ import ClientResetModal from "@/components/ClientResetModal";
 import ClientRemoveModal from "@/components/ClientRemoveModal";
 import ClientOwnerModal from "@/components/ClientOwnerModal";
 import FolderExcludesModal from "@/components/FolderExcludesModal";
+import { excludablePath, pathExcluded } from "@/lib/excludes";
 import Play20 from "@carbon/icons-vue/es/play/20";
 import Pause20 from "@carbon/icons-vue/es/pause/20";
 import WarningAlt20 from "@carbon/icons-vue/es/warning--alt/20";
@@ -526,7 +566,10 @@ export default {
       foldersPage: [],
       errorsPage: [],
       folderColumns: ["path", "last_backup", "size", "state", "exclusions"],
-      folderErrors: null,
+      errorsPath: "",
+      // Set from the Clients page: open the errors once the folders are known
+      openErrors: false,
+      excludingPath: "",
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
@@ -542,6 +585,7 @@ export default {
         folderAction: null,
         removeFolder: "",
         newFolder: "",
+        excludeError: "",
       },
     };
   },
@@ -574,6 +618,27 @@ export default {
     excludesFolder() {
       return this.folders.find((f) => f.path === this.excludesPath) || null;
     },
+    // Read from the list so a new exclusion shows at once after the refresh
+    folderErrors() {
+      return this.folders.find((f) => f.path === this.errorsPath) || null;
+    },
+    errorRows() {
+      if (!this.folderErrors) {
+        return [];
+      }
+      const rules = this.folderErrors.excludes
+        .filter((e) => e.type === "path")
+        .map((e) => e.rule);
+      return this.folderErrors.errors.map((e) => {
+        const excluded = pathExcluded(e.path, rules);
+        return {
+          ...e,
+          excluded,
+          excludable: excludablePath(e.path),
+          status: excluded ? this.$t("clients.folder_error_excluded") : "",
+        };
+      });
+    },
   },
   watch: {
     "q.machine"(machine) {
@@ -583,7 +648,9 @@ export default {
     },
   },
   created() {
-    this.name = this.getQueryParamsForApp().machine || "";
+    const params = this.getQueryParamsForApp();
+    this.name = params.machine || "";
+    this.openErrors = params.errors === "1";
     this.q.machine = this.name;
     this.getConfiguration();
     this.listClient();
@@ -606,7 +673,10 @@ export default {
       this.client = null;
       this.folders = [];
       this.excludesPath = "";
-      this.folderErrors = null;
+      this.errorsPath = "";
+      this.openErrors = this.getQueryParamsForApp().errors === "1";
+      this.excludingPath = "";
+      this.error.excludeError = "";
       this.folderToRemove = "";
       this.busyFolder = "";
       this.newFolder = "";
@@ -620,6 +690,40 @@ export default {
       if (state === "late_admin") return ErrorFilled16;
       if (state === "late") return WarningFilled16;
       return Help16;
+    },
+    closeErrors() {
+      this.errorsPath = "";
+      this.error.excludeError = "";
+    },
+    // The server gets the whole list of the folder, the stored rules go back verbatim
+    excludeErrorPath(path) {
+      const folder = this.folderErrors;
+      const excludes = folder.excludes
+        .map((e) => ({ type: "raw", value: e.rule }))
+        .concat({ type: "path", value: path });
+      const machine = this.name;
+      this.excludingPath = path;
+      this.error.excludeError = "";
+      const done = (message) => {
+        // The admin moved to another machine meanwhile
+        if (machine !== this.name) {
+          return;
+        }
+        this.excludingPath = "";
+        this.error.excludeError = message || "";
+        this.listFolders();
+      };
+      this.runModuleTask({
+        action: "set-client-excludes",
+        data: { name: this.name, path: folder.path, excludes },
+        completed: () => done(""),
+        validationFailed: (errors) => {
+          const key = "machine." + errors[0].error;
+          done(this.$te(key) ? this.$t(key) : this.$t("error.generic_error"));
+        },
+        aborted: done,
+        failed: done,
+      });
     },
     goToClients() {
       this.goToAppPage(this.instanceName, "clients");
@@ -683,6 +787,14 @@ export default {
             excludes: f.excludes || [],
           }));
           this.loading.listFolders = false;
+          if (this.openErrors) {
+            this.openErrors = false;
+            // Disabled folders do not count in the errors tag of the clients list
+            const failing = this.folders.find(
+              (f) => !f.disabled && f.error_count > 0
+            );
+            this.errorsPath = failing ? failing.path : "";
+          }
         },
         aborted: fail,
         failed: fail,
@@ -876,6 +988,15 @@ export default {
 .tag-late {
   background-color: #f1c21b;
   color: #161616;
+}
+
+.excluded-row .break-word {
+  color: $text-02;
+}
+
+.exclude-cell {
+  white-space: nowrap;
+  text-align: right;
 }
 
 .errors-button {
