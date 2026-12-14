@@ -418,10 +418,14 @@ export default {
     isPageLoading() {
       return this.loading.getConfiguration || this.loading.listClients;
     },
+    // A state typed by hand in the URL that does not exist filters nothing
+    activeState() {
+      return this.clientStates.includes(this.q.state) ? this.q.state : "";
+    },
     // The combo box needs a real value for "all", the URL keeps an empty one
     stateFilter: {
       get() {
-        return this.q.state || "any";
+        return this.activeState || "any";
       },
       set(value) {
         this.q.state = value === "any" ? "" : value || "";
@@ -438,10 +442,10 @@ export default {
       }));
     },
     filteredClients() {
-      const search = this.search.toLowerCase();
+      const search = this.search.trim().toLowerCase();
       return this.clients.filter(
         (c) =>
-          (!this.q.state || c.state === this.q.state) &&
+          (!this.activeState || c.state === this.activeState) &&
           (!search ||
             c.name.toLowerCase().includes(search) ||
             (c.owner_email || "").toLowerCase().includes(search))
