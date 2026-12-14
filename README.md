@@ -58,7 +58,7 @@ the settings, the machine accounts and their folders, and a restore starts a new
 the admin guide.
 
 Choose the host and the client port before the first machine: they cannot change while
-machines exist. Then install Kopia on each machine and add it on the Clients page, which gives
+machines exist. Then install Kopia on each machine and add it on the Machines page, which gives
 the enrollment command to run there. See
 [Enroll a machine](docs/admin-guide.md#enroll-a-machine).
 
