@@ -978,11 +978,24 @@ export default {
 </script>
 
 <style scoped lang="scss">
+@import "../styles/carbon-utils";
+
+// Same spacing as the core cluster status cards
 .card-rows {
+  display: flex;
+  flex-direction: column;
   text-align: center;
 }
 
-@import "../styles/carbon-utils";
+.card-row {
+  margin-bottom: $spacing-05;
+  display: flex;
+  justify-content: center;
+}
+
+.card-row:last-child {
+  margin-bottom: 0;
+}
 
 .break-word {
   word-wrap: break-word;
@@ -994,8 +1007,8 @@ export default {
 }
 
 .machine-tags {
-  display: flex;
   flex-wrap: wrap;
+  gap: $spacing-02;
 }
 
 .tag-button {
