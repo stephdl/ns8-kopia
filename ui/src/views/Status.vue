@@ -69,6 +69,8 @@
               percent: health.disk.percent,
             })
           "
+          :actionLabel="$t('status.go_to_policies')"
+          @action="goToAppPage(instanceName, 'policies')"
           :showCloseButton="false"
         />
       </cv-column>
@@ -89,6 +91,8 @@
           kind="warning"
           :title="$t('status.verify_unfinished_title')"
           :description="$t('status.verify_unfinished_description')"
+          :actionLabel="$t('status.go_to_policies')"
+          @action="goToAppPage(instanceName, 'policies')"
           :showCloseButton="false"
         />
       </cv-column>
