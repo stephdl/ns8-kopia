@@ -19,19 +19,27 @@
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="!isConfigured && !loading.getConfiguration">
+    <!-- Nothing here can be saved before the host is set: show the way there, not grey fields -->
+    <cv-row v-if="isNotConfigured">
       <cv-column>
-        <NsInlineNotification
-          kind="info"
-          :title="$t('policies.not_configured_title')"
-          :description="$t('policies.not_configured_description')"
-          :actionLabel="$t('policies.go_to_settings')"
-          @action="goToSettings"
-          :showCloseButton="false"
-        />
+        <cv-tile light>
+          <NsEmptyState :title="$t('policies.not_configured_title')">
+            <template #description>
+              <div class="mg-bottom">
+                {{ $t("policies.not_configured_description") }}
+              </div>
+              <NsButton
+                kind="primary"
+                :icon="ArrowRight20"
+                @click="goToSettings"
+                >{{ $t("policies.go_to_settings") }}</NsButton
+              >
+            </template>
+          </NsEmptyState>
+        </cv-tile>
       </cv-column>
     </cv-row>
-    <cv-row>
+    <cv-row v-else>
       <cv-column>
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
@@ -296,6 +304,13 @@ export default {
     },
     isConfigured() {
       return this.configuredHost !== "";
+    },
+    isNotConfigured() {
+      return (
+        !this.isConfigured &&
+        !this.loading.getConfiguration &&
+        !this.error.getConfiguration
+      );
     },
     intervalOptions() {
       return INTERVALS.map((hours) => ({

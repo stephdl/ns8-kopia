@@ -19,19 +19,27 @@
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="!isConfigured && !loading.getConfiguration">
+    <!-- Nothing here can be saved before the host is set: show the way there, not grey fields -->
+    <cv-row v-if="isNotConfigured">
       <cv-column>
-        <NsInlineNotification
-          kind="info"
-          :title="$t('alerts.not_configured_title')"
-          :description="$t('alerts.not_configured_description')"
-          :actionLabel="$t('alerts.go_to_settings')"
-          @action="goToSettings"
-          :showCloseButton="false"
-        />
+        <cv-tile light>
+          <NsEmptyState :title="$t('alerts.not_configured_title')">
+            <template #description>
+              <div class="mg-bottom">
+                {{ $t("alerts.not_configured_description") }}
+              </div>
+              <NsButton
+                kind="primary"
+                :icon="ArrowRight20"
+                @click="goToSettings"
+                >{{ $t("alerts.go_to_settings") }}</NsButton
+              >
+            </template>
+          </NsEmptyState>
+        </cv-tile>
       </cv-column>
     </cv-row>
-    <cv-row>
+    <cv-row v-else>
       <cv-column>
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
@@ -145,7 +153,7 @@
       </cv-column>
     </cv-row>
     <!-- Apart from the form: the action reads the saved settings, not the fields above -->
-    <cv-row>
+    <cv-row v-if="!isNotConfigured">
       <cv-column>
         <cv-tile light>
           <h4 class="mg-bottom-sm">{{ $t("alerts.test_mail") }}</h4>
@@ -291,6 +299,13 @@ export default {
     },
     isConfigured() {
       return this.configuredHost !== "";
+    },
+    isNotConfigured() {
+      return (
+        !this.isConfigured &&
+        !this.loading.getConfiguration &&
+        !this.error.getConfiguration
+      );
     },
     languageOptions() {
       return Object.keys(LANGUAGES).map((code) => ({
