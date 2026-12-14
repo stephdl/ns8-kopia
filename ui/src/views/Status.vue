@@ -1009,6 +1009,15 @@ export default {
   cursor: default;
 }
 
+// Carbon sets a default cursor on the tag itself, which hides the link cue
+.tag-button ::v-deep .bx--tag {
+  cursor: inherit;
+}
+
+.tag-button:enabled:hover ::v-deep .bx--tag__label {
+  text-decoration: underline;
+}
+
 .tag-late {
   background-color: #f1c21b;
   color: #161616;

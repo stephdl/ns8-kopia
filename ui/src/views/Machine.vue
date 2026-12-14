@@ -1006,6 +1006,11 @@ export default {
   cursor: pointer;
 }
 
+// Carbon sets a default cursor on the tag itself, which hides the link cue
+.errors-button ::v-deep .bx--tag {
+  cursor: inherit;
+}
+
 .add-folder {
   display: flex;
   flex-wrap: wrap;
