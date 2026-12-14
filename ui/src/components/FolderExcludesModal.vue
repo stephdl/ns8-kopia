@@ -113,16 +113,9 @@
 import { mapState } from "vuex";
 import { TaskService, UtilService, IconService } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
+import { pathRule } from "@/lib/excludes";
 
 const TAG_KINDS = { path: "blue", pattern: "purple", raw: "gray" };
-
-// The server escapes gitignore characters of a path with a backslash
-function escapeRule(text) {
-  return text
-    .replace(/[\\[\]*?]/g, "\\$&")
-    .replace(/^[#!]/, "\\$&")
-    .replace(/ $/, "\\ ");
-}
 
 const WINDOWS_FOLDER = [/^[A-Za-z]:\\/, /^\\\\/];
 
@@ -205,14 +198,7 @@ export default {
           return { kind: "error", key: "path_dot" };
         }
       }
-      const rule =
-        this.mode === "path"
-          ? "/" +
-            v
-              .split(/[\\/]+/)
-              .map(escapeRule)
-              .join("/")
-          : v;
+      const rule = this.mode === "path" ? pathRule(v) : v;
       if (
         this.folder.excludes.some(
           (e) => e.type === this.mode && e.rule === rule
