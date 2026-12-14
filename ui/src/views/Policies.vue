@@ -19,36 +19,75 @@
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="!isConfigured && !loading.getConfiguration">
+    <!-- Nothing here can be saved before the host is set: show the way there, not grey fields -->
+    <cv-row v-if="isNotConfigured">
       <cv-column>
-        <NsInlineNotification
-          kind="info"
-          :title="$t('policies.not_configured_title')"
-          :description="$t('policies.not_configured_description')"
-          :actionLabel="$t('policies.go_to_settings')"
-          @action="goToSettings"
-          :showCloseButton="false"
-        />
+        <cv-tile light>
+          <NsEmptyState :title="$t('policies.not_configured_title')">
+            <template #description>
+              <div class="mg-bottom">
+                {{ $t("policies.not_configured_description") }}
+              </div>
+              <NsButton
+                kind="primary"
+                :icon="ArrowRight20"
+                @click="goToSettings"
+                >{{ $t("policies.go_to_settings") }}</NsButton
+              >
+            </template>
+          </NsEmptyState>
+        </cv-tile>
       </cv-column>
     </cv-row>
-    <cv-row>
+    <cv-row v-else>
       <cv-column>
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
             <p class="mg-bottom maxwidth">
               {{ $t("policies.backup_policy_description") }}
             </p>
-            <NsComboBox
-              v-model="snapshotInterval"
-              :options="intervalOptions"
-              auto-highlight
-              :title="$t('policies.snapshot_interval')"
-              :label="$t('policies.choose_snapshot_interval')"
-              :invalid-message="$t(error.snapshot_interval)"
-              :disabled="stillLoading || !isConfigured"
-              class="mg-bottom maxwidth"
-              ref="snapshot_interval"
-            />
+            <h6 class="section-title">{{ $t("policies.section_schedule") }}</h6>
+            <!-- A closed list: a combo box would let the admin clear it to an invalid value -->
+            <div class="field-grid">
+              <cv-dropdown
+                v-model="snapshotInterval"
+                :label="$t('policies.snapshot_interval')"
+                :placeholder="$t('policies.choose_snapshot_interval')"
+                :invalid-message="$t(error.snapshot_interval)"
+                :disabled="stillLoading || !isConfigured"
+                class="mg-bottom"
+                ref="snapshot_interval"
+              >
+                <cv-dropdown-item
+                  v-for="option in intervalOptions"
+                  :key="option.value"
+                  :value="option.value"
+                  >{{ option.label }}</cv-dropdown-item
+                >
+              </cv-dropdown>
+              <cv-dropdown
+                v-model="compression"
+                :label="$t('policies.compression')"
+                :placeholder="$t('policies.choose_compression')"
+                :invalid-message="$t(error.compression)"
+                :disabled="stillLoading || !isConfigured"
+                class="mg-bottom"
+                ref="compression"
+              >
+                <cv-dropdown-item
+                  v-for="option in compressionOptions"
+                  :key="option.value"
+                  :value="option.value"
+                  >{{ option.label }}</cv-dropdown-item
+                >
+              </cv-dropdown>
+            </div>
+            <h6 class="section-title">
+              {{ $t("policies.section_retention") }}
+            </h6>
+            <p class="section-description maxwidth">
+              {{ $t("policies.retention_description") }}
+            </p>
             <!-- Six short numbers: side by side on wide screens -->
             <div class="field-grid">
               <NsTextInput
@@ -59,41 +98,70 @@
                 :max="field === 'annual' ? 100 : 1000"
                 v-model.number="keep[field]"
                 :label="$t('policies.keep_' + field)"
+                :helper-text="keepHelper(field)"
                 :invalid-message="$t(error['keep_' + field])"
                 :disabled="stillLoading || !isConfigured"
                 class="mg-bottom"
                 :ref="'keep_' + field"
               />
             </div>
-            <NsComboBox
-              v-model="compression"
-              :options="compressionOptions"
-              auto-highlight
-              :title="$t('policies.compression')"
-              :label="$t('policies.choose_compression')"
-              :invalid-message="$t(error.compression)"
-              :disabled="stillLoading || !isConfigured"
-              class="mg-bottom maxwidth"
-              ref="compression"
-            />
-            <cv-text-area
-              :value="defaultExcludes.join('\n')"
-              :label="$t('policies.default_excludes')"
-              :helper-text="$t('policies.default_excludes_helper')"
-              readonly
+            <NsInlineNotification
+              v-if="retentionSpan"
+              kind="info"
+              :description="
+                $t('policies.retention_summary', { span: retentionSpan })
+              "
+              :showCloseButton="false"
+              lowContrast
               class="mg-bottom maxwidth"
             />
+            <h6 class="section-title">
+              {{ $t("policies.section_exclusions") }}
+            </h6>
             <cv-text-area
               v-model="excludesText"
               :label="$t('policies.excludes')"
               :helper-text="$t('policies.excludes_helper')"
               :invalid-message="$t(error.excludes, { pattern: builtInExclude })"
               :disabled="stillLoading || !isConfigured"
-              placeholder="node_modules"
-              class="mg-bottom maxwidth"
+              :placeholder="$t('policies.excludes_placeholder')"
+              class="maxwidth"
               ref="excludes"
             />
-            <h6 class="mg-bottom">{{ $t("policies.integrity_check") }}</h6>
+            <!-- Read only: a text area there looked editable and hid most of the list -->
+            <div
+              v-if="defaultExcludes.length"
+              class="builtin mg-bottom maxwidth"
+            >
+              <cv-link
+                href="#"
+                :aria-expanded="showBuiltIn ? 'true' : 'false'"
+                @click.prevent="showBuiltIn = !showBuiltIn"
+                >{{
+                  showBuiltIn
+                    ? $t("policies.hide_default_excludes")
+                    : $tc(
+                        "policies.show_default_excludes",
+                        defaultExcludes.length,
+                        { count: defaultExcludes.length }
+                      )
+                }}</cv-link
+              >
+              <div v-if="showBuiltIn" class="builtin-list">
+                <p class="builtin-helper">
+                  {{ $t("policies.default_excludes_helper") }}
+                </p>
+                <NsTag
+                  v-for="pattern in defaultExcludes"
+                  :key="pattern"
+                  kind="gray"
+                  size="sm"
+                  :label="pattern"
+                  class="mono"
+                />
+              </div>
+            </div>
+            <h6 class="section-title">{{ $t("policies.integrity_check") }}</h6>
             <div class="verify-slider maxwidth">
               <NsSlider
                 v-model="verifyPercent"
@@ -146,6 +214,7 @@ import {
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
+import DurationFormat from "@/mixins/durationFormat";
 
 const INTERVALS = [0, 1, 2, 4, 6, 8, 12, 24];
 const COMPRESSIONS = [
@@ -156,6 +225,13 @@ const COMPRESSIONS = [
   "s2-default",
   "pgzip",
 ];
+// Kopia keeps one snapshot per period: the hours each slot stands for
+const KEEP_PERIOD_HOURS = {
+  daily: 24,
+  weekly: 168,
+  monthly: 730,
+  annual: 8760,
+};
 const KEEP_FIELDS = [
   "latest",
   "hourly",
@@ -174,6 +250,7 @@ export default {
     QueryParamService,
     PageTitleService,
     ModuleTask,
+    DurationFormat,
   ],
   pageTitle() {
     return this.$t("policies.title") + " - " + this.appName;
@@ -186,8 +263,6 @@ export default {
       urlCheckInterval: null,
       firstError: "",
       configuredHost: "",
-      // Empty until the configuration is loaded: NsComboBox writes its label only
-      // when the value changes while the option already exists
       snapshotInterval: "",
       keepFields: KEEP_FIELDS,
       keep: {
@@ -201,6 +276,7 @@ export default {
       compression: "",
       excludesText: "",
       defaultExcludes: [],
+      showBuiltIn: false,
       builtInExclude: "",
       // NsSlider works with strings
       verifyPercent: "10",
@@ -232,6 +308,13 @@ export default {
     isConfigured() {
       return this.configuredHost !== "";
     },
+    isNotConfigured() {
+      return (
+        !this.isConfigured &&
+        !this.loading.getConfiguration &&
+        !this.error.getConfiguration
+      );
+    },
     intervalOptions() {
       return INTERVALS.map((hours) => ({
         name: "interval-" + hours,
@@ -247,6 +330,11 @@ export default {
         value: name,
         label: this.$t("policies.compression_" + name.replace(/-/g, "_")),
       }));
+    },
+    retentionSpan() {
+      const spans = KEEP_FIELDS.map((field) => this.keepHours(field));
+      const longest = Math.max(...spans);
+      return longest > 0 ? this.formatHours(longest) : "";
     },
     excludes() {
       return [
@@ -287,6 +375,31 @@ export default {
     next();
   },
   methods: {
+    focusElement(elementRef) {
+      this.$nextTick(() => {
+        // Refs set inside v-for are arrays
+        const element = [].concat(this.$refs[elementRef])[0];
+        if (element) {
+          element.focus();
+        }
+      });
+    },
+    keepHours(field) {
+      const count = this.keep[field];
+      if (!this.isCount(count, field === "annual" ? 100 : 1000)) {
+        return 0;
+      }
+      // Latest and hourly slots hold one snapshot each, one interval apart
+      const step =
+        KEEP_PERIOD_HOURS[field] || parseInt(this.snapshotInterval, 10) || 0;
+      return count * step;
+    },
+    keepHelper(field) {
+      const hours = this.keepHours(field);
+      return hours
+        ? this.$t("policies.keep_span", { span: this.formatHours(hours) })
+        : "";
+    },
     isCount(value, max) {
       return Number.isInteger(value) && value >= 0 && value <= max;
     },
@@ -344,8 +457,9 @@ export default {
       }
       // The backend drops them silently, so say why the line disappears
       this.builtInExclude =
-        this.excludes.find((pattern) => this.defaultExcludes.includes(pattern)) ||
-        "";
+        this.excludes.find((pattern) =>
+          this.defaultExcludes.includes(pattern)
+        ) || "";
       if (this.builtInExclude) {
         this.fail("excludes", "settings.excludes_built_in");
       }
@@ -449,6 +563,33 @@ export default {
   .verify-slider ::v-deep .bx--slider {
     flex: 1;
   }
+}
+
+.section-title {
+  margin-bottom: $spacing-05;
+}
+
+.section-description {
+  margin-bottom: $spacing-05;
+  color: $text-02;
+}
+
+.builtin {
+  margin-top: $spacing-03;
+}
+
+.builtin-list {
+  margin-top: $spacing-03;
+}
+
+.builtin-helper {
+  margin-bottom: $spacing-03;
+  font-size: 0.75rem;
+  color: $text-02;
+}
+
+.mono {
+  font-family: "IBM Plex Mono", monospace;
 }
 
 // Two short fields per line on wide screens, every other control takes the same width

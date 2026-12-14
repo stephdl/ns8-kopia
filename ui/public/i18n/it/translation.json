@@ -285,7 +285,6 @@
         "excludes_built_in": "{pattern} è già un modello integrato",
         "hours_range": "Inserisci un numero intero da 1 a 8760",
         "admin_after_owner": "Il ritardo degli admin deve essere maggiore di quello del proprietario",
-        "recipients_invalid": "Inserisci indirizzi email validi",
         "alert_sender_invalid": "Inserisci un indirizzo email valido",
         "route_missing_title": "L'host non ha una route",
         "route_missing_description": "Un'altra istanza di questo nodo possiede questo host e questa porta client, come dopo un clone sullo stesso nodo. Rimuovi la vecchia istanza, poi salva queste impostazioni per avviare questa. Le macchine continuano a funzionare senza modifiche.",
@@ -305,7 +304,8 @@
         "verify_percent_range": "Inserisci un numero intero da 0 a 100",
         "backup_repository": "Salva il repository con il backup del cluster",
         "backup_repository_on": "Attivo: il backup del cluster contiene gli snapshot di tutte le macchine. Un ripristino riporta la loro cronologia. La destinazione del backup cresce con il repository e con la retention del backup del cluster.",
-        "backup_repository_off": "Disattivo: il backup del cluster contiene solo le impostazioni, gli account delle macchine e le loro cartelle. Un ripristino riparte da un repository vuoto: le macchine si ricollegano da sole e salvano di nuovo tutto, ma la loro cronologia è persa."
+        "backup_repository_off": "Disattivo: il backup del cluster contiene solo le impostazioni, gli account delle macchine e le loro cartelle. Un ripristino riparte da un repository vuoto: le macchine si ricollegano da sole e salvano di nuovo tutto, ma la loro cronologia è persa.",
+        "recipient_invalid": "{address} non è un indirizzo email valido"
     },
     "policies": {
         "title": "Criteri",
@@ -320,12 +320,12 @@
         "choose_snapshot_interval": "Scegli un intervallo",
         "interval_manual": "Solo manuale",
         "interval_hours": "Ogni ora | Ogni {count} ore",
-        "keep_latest": "Ultimi snapshot da conservare",
-        "keep_hourly": "Snapshot orari da conservare",
-        "keep_daily": "Snapshot giornalieri da conservare",
-        "keep_weekly": "Snapshot settimanali da conservare",
-        "keep_monthly": "Snapshot mensili da conservare",
-        "keep_annual": "Snapshot annuali da conservare",
+        "keep_latest": "Ultimi",
+        "keep_hourly": "Orari",
+        "keep_daily": "Giornalieri",
+        "keep_weekly": "Settimanali",
+        "keep_monthly": "Mensili",
+        "keep_annual": "Annuali",
         "compression": "Compressione",
         "choose_compression": "Scegli una compressione",
         "compression_none": "Nessuna",
@@ -334,7 +334,6 @@
         "compression_zstd_better_compression": "zstd, compressione migliore",
         "compression_s2_default": "s2",
         "compression_pgzip": "pgzip",
-        "default_excludes": "Modelli integrati",
         "default_excludes_helper": "Sempre applicati a tutte le macchine. Gli aggiornamenti del modulo mantengono aggiornato questo elenco.",
         "excludes": "Modelli esclusi",
         "excludes_helper": "Un modello per riga, sintassi gitignore. Tutte le macchine li ignorano, oltre ai modelli integrati.",
@@ -342,7 +341,16 @@
         "verify_percent": "Quota di dati da controllare",
         "verify_helper_none": "Vengono controllati solo l'indice e la presenza di ogni pack. Nessun dato viene scaricato. Un danneggiamento silenzioso non viene rilevato.",
         "verify_helper_partial": "Circa il {percent}% dei dati viene riletto ogni domenica alle 03:00. Al 10%, l'intero repository è coperto in pochi mesi.",
-        "verify_helper_all": "Tutti i dati vengono riletti ogni domenica. Su un repository grande ci vuole molto tempo."
+        "verify_helper_all": "Tutti i dati vengono riletti ogni domenica. Su un repository grande ci vuole molto tempo.",
+        "section_schedule": "Pianificazione",
+        "section_retention": "Snapshot da conservare",
+        "retention_description": "Quanti snapshot ogni macchina conserva per ogni periodo. Uno snapshot può contare per più periodi.",
+        "keep_span": "Risale a circa {span} fa.",
+        "retention_summary": "Lo snapshot più vecchio conservato ha circa {span}.",
+        "section_exclusions": "Esclusioni",
+        "excludes_placeholder": "Per esempio: node_modules",
+        "show_default_excludes": "Mostra il modello integrato | Mostra i {count} modelli integrati",
+        "hide_default_excludes": "Nascondi i modelli integrati"
     },
     "alerts": {
         "title": "Avvisi",
@@ -369,6 +377,17 @@
         "test_mail_recipient": "Destinatario",
         "send_test_mail": "Invia mail di prova",
         "test_mail_sent": "Mail di prova inviata",
-        "test_mail_sent_description": "Una mail di prova è stata inviata a {recipient}."
+        "test_mail_sent_description": "Una mail di prova è stata inviata a {recipient}.",
+        "no_admin_recipients_title": "Nessun amministratore riceve gli avvisi",
+        "no_admin_recipients_description": "Aggiungi almeno un indirizzo. Altrimenti solo i proprietari delle macchine ricevono una mail, e nessuno viene avvisato di un controllo di integrità fallito.",
+        "hours_span": "Cioè circa {span}.",
+        "test_mail_description": "Invia una mail tramite lo smarthost del cluster, con il mittente e la lingua salvati. Salva prima le modifiche."
+    },
+    "duration": {
+        "hours": "1 ora | {count} ore",
+        "days": "1 giorno | {count} giorni",
+        "weeks": "1 settimana | {count} settimane",
+        "months": "1 mese | {count} mesi",
+        "years": "1 anno | {count} anni"
     }
 }

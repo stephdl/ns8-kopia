@@ -19,19 +19,27 @@
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="!isConfigured && !loading.getConfiguration">
+    <!-- Nothing here can be saved before the host is set: show the way there, not grey fields -->
+    <cv-row v-if="isNotConfigured">
       <cv-column>
-        <NsInlineNotification
-          kind="info"
-          :title="$t('alerts.not_configured_title')"
-          :description="$t('alerts.not_configured_description')"
-          :actionLabel="$t('alerts.go_to_settings')"
-          @action="goToSettings"
-          :showCloseButton="false"
-        />
+        <cv-tile light>
+          <NsEmptyState :title="$t('alerts.not_configured_title')">
+            <template #description>
+              <div class="mg-bottom">
+                {{ $t("alerts.not_configured_description") }}
+              </div>
+              <NsButton
+                kind="primary"
+                :icon="ArrowRight20"
+                @click="goToSettings"
+                >{{ $t("alerts.go_to_settings") }}</NsButton
+              >
+            </template>
+          </NsEmptyState>
+        </cv-tile>
       </cv-column>
     </cv-row>
-    <cv-row>
+    <cv-row v-else>
       <cv-column>
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
@@ -53,7 +61,9 @@
                 max="8760"
                 v-model.number="ownerAlertHours"
                 :label="$t('alerts.owner_alert_hours')"
-                :helper-text="$t('alerts.owner_alert_hours_helper')"
+                :helper-text="
+                  hoursHelper('owner_alert_hours_helper', ownerAlertHours)
+                "
                 :invalid-message="$t(error.owner_alert_hours)"
                 :disabled="stillLoading || !isConfigured"
                 class="mg-bottom"
@@ -65,18 +75,34 @@
                 max="8760"
                 v-model.number="adminAlertHours"
                 :label="$t('alerts.admin_alert_hours')"
-                :helper-text="$t('alerts.admin_alert_hours_helper')"
+                :helper-text="
+                  hoursHelper('admin_alert_hours_helper', adminAlertHours)
+                "
                 :invalid-message="$t(error.admin_alert_hours)"
                 :disabled="stillLoading || !isConfigured"
                 class="mg-bottom"
                 ref="admin_alert_hours"
               />
             </div>
+            <NsInlineNotification
+              v-if="
+                !adminRecipients.length &&
+                !loading.getConfiguration &&
+                !error.getConfiguration
+              "
+              kind="warning"
+              :title="$t('alerts.no_admin_recipients_title')"
+              :description="$t('alerts.no_admin_recipients_description')"
+              :showCloseButton="false"
+              class="maxwidth"
+            />
             <cv-text-area
               v-model="adminRecipientsText"
               :label="$t('alerts.admin_recipients')"
               :helper-text="$t('alerts.admin_recipients_helper')"
-              :invalid-message="$t(error.admin_recipients)"
+              :invalid-message="
+                $t(error.admin_recipients, { address: invalidRecipient })
+              "
               :disabled="stillLoading || !isConfigured"
               placeholder="it@example.org"
               class="mg-bottom maxwidth"
@@ -92,63 +118,23 @@
               class="mg-bottom maxwidth"
               ref="alert_sender"
             />
-            <NsComboBox
+            <!-- A closed list: a combo box would let the admin clear it to an invalid value -->
+            <cv-dropdown
               v-model="alertLanguage"
-              :options="languageOptions"
-              auto-highlight
-              :title="$t('alerts.alert_language')"
-              :label="$t('alerts.choose_alert_language')"
+              :label="$t('alerts.alert_language')"
+              :placeholder="$t('alerts.choose_alert_language')"
               :invalid-message="$t(error.alert_language)"
               :disabled="stillLoading || !isConfigured"
               class="mg-bottom maxwidth"
               ref="alert_language"
-            />
-            <h6 class="mg-bottom">{{ $t("alerts.test_mail") }}</h6>
-            <div class="test-mail-row">
-              <NsTextInput
-                v-model.trim="testRecipient"
-                type="email"
-                :label="$t('alerts.test_mail_recipient')"
-                placeholder="it@example.org"
-                :invalid-message="$t(error.recipient)"
-                :disabled="stillLoading || !smarthostEnabled"
-                ref="recipient"
-              />
-              <NsButton
-                type="button"
-                kind="tertiary"
-                size="field"
-                :icon="Email20"
-                :loading="loading.sendTestMail"
-                :disabled="
-                  stillLoading ||
-                  !smarthostEnabled ||
-                  loading.sendTestMail ||
-                  !isEmail(testRecipient)
-                "
-                class="test-mail-button"
-                @click="sendTestMail"
-                >{{ $t("alerts.send_test_mail") }}</NsButton
+            >
+              <cv-dropdown-item
+                v-for="option in languageOptions"
+                :key="option.value"
+                :value="option.value"
+                >{{ option.label }}</cv-dropdown-item
               >
-            </div>
-            <NsInlineNotification
-              v-if="testMailSent"
-              kind="success"
-              :title="$t('alerts.test_mail_sent')"
-              :description="
-                $t('alerts.test_mail_sent_description', {
-                  recipient: testMailSent,
-                })
-              "
-              :showCloseButton="false"
-            />
-            <NsInlineNotification
-              v-if="error.sendTestMail"
-              kind="error"
-              :title="$t('action.send-test-mail')"
-              :description="error.sendTestMail"
-              :showCloseButton="false"
-            />
+            </cv-dropdown>
             <cv-row v-if="error.configureModule">
               <cv-column>
                 <NsInlineNotification
@@ -170,6 +156,63 @@
         </cv-tile>
       </cv-column>
     </cv-row>
+    <!-- Apart from the form: the action reads the saved settings, not the fields above -->
+    <cv-row v-if="!isNotConfigured">
+      <cv-column>
+        <cv-tile light>
+          <h4 class="mg-bottom-sm">{{ $t("alerts.test_mail") }}</h4>
+          <p class="test-mail-description maxwidth">
+            {{ $t("alerts.test_mail_description") }}
+          </p>
+          <cv-form @submit.prevent="sendTestMail">
+            <div class="test-mail-row">
+              <NsTextInput
+                v-model.trim="testRecipient"
+                type="email"
+                :label="$t('alerts.test_mail_recipient')"
+                placeholder="it@example.org"
+                :invalid-message="$t(error.recipient)"
+                :disabled="stillLoading || !smarthostEnabled"
+                ref="recipient"
+              />
+              <NsButton
+                type="submit"
+                kind="secondary"
+                size="field"
+                :icon="Email20"
+                :loading="loading.sendTestMail"
+                :disabled="
+                  stillLoading ||
+                  !smarthostEnabled ||
+                  loading.sendTestMail ||
+                  !isEmail(testRecipient)
+                "
+                class="test-mail-button"
+                >{{ $t("alerts.send_test_mail") }}</NsButton
+              >
+            </div>
+            <NsInlineNotification
+              v-if="testMailSent"
+              kind="success"
+              :title="$t('alerts.test_mail_sent')"
+              :description="
+                $t('alerts.test_mail_sent_description', {
+                  recipient: testMailSent,
+                })
+              "
+              :showCloseButton="false"
+            />
+            <NsInlineNotification
+              v-if="error.sendTestMail"
+              kind="error"
+              :title="$t('action.send-test-mail')"
+              :description="error.sendTestMail"
+              :showCloseButton="false"
+            />
+          </cv-form>
+        </cv-tile>
+      </cv-column>
+    </cv-row>
   </cv-grid>
 </template>
 
@@ -183,6 +226,7 @@ import {
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
+import DurationFormat from "@/mixins/durationFormat";
 
 // Language names stay in their own language, like in a language switcher
 const LANGUAGES = {
@@ -205,6 +249,7 @@ export default {
     QueryParamService,
     PageTitleService,
     ModuleTask,
+    DurationFormat,
   ],
   pageTitle() {
     return this.$t("alerts.title") + " - " + this.appName;
@@ -225,6 +270,7 @@ export default {
       alertSender: "",
       alertLanguage: "",
       testRecipient: "",
+      invalidRecipient: "",
       testMailSent: "",
       loading: {
         getConfiguration: false,
@@ -258,6 +304,13 @@ export default {
     isConfigured() {
       return this.configuredHost !== "";
     },
+    isNotConfigured() {
+      return (
+        !this.isConfigured &&
+        !this.loading.getConfiguration &&
+        !this.error.getConfiguration
+      );
+    },
     languageOptions() {
       return Object.keys(LANGUAGES).map((code) => ({
         name: code,
@@ -289,6 +342,18 @@ export default {
   methods: {
     isEmail(value) {
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    },
+    hoursHelper(key, hours) {
+      const helper = this.$t("alerts." + key);
+      // Below two days the span would only repeat the hours
+      if (!this.isHours(hours) || hours < 48) {
+        return helper;
+      }
+      return (
+        helper +
+        " " +
+        this.$t("alerts.hours_span", { span: this.formatHours(hours) })
+      );
     },
     isHours(value, max = 8760) {
       return Number.isInteger(value) && value >= 1 && value <= max;
@@ -324,6 +389,9 @@ export default {
       this.adminRecipientsText = (config.admin_recipients || []).join("\n");
       this.alertSender = config.alert_sender || "";
       this.alertLanguage = config.alert_language;
+      if (!this.testRecipient && this.adminRecipients.length) {
+        this.testRecipient = this.adminRecipients[0];
+      }
       this.loading.getConfiguration = false;
     },
     fail(field, message) {
@@ -346,8 +414,11 @@ export default {
       ) {
         this.fail("admin_alert_hours", "settings.admin_after_owner");
       }
-      if (this.adminRecipients.some((r) => !this.isEmail(r))) {
-        this.fail("admin_recipients", "settings.recipients_invalid");
+      // Name the bad address: in a list of ten the admin cannot guess which one
+      this.invalidRecipient =
+        this.adminRecipients.find((r) => !this.isEmail(r)) || "";
+      if (this.invalidRecipient) {
+        this.fail("admin_recipients", "settings.recipient_invalid");
       }
       if (this.alertSender && !this.isEmail(this.alertSender)) {
         this.fail("alert_sender", "settings.alert_sender_invalid");
@@ -408,6 +479,9 @@ export default {
       this.getConfiguration();
     },
     sendTestMail() {
+      if (this.loading.sendTestMail || !this.isEmail(this.testRecipient)) {
+        return;
+      }
       this.error.recipient = "";
       this.error.sendTestMail = "";
       this.testMailSent = "";
@@ -463,6 +537,15 @@ export default {
   .field-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+.mg-bottom-sm {
+  margin-bottom: $spacing-03;
+}
+
+.test-mail-description {
+  margin-bottom: $spacing-05;
+  color: $text-02;
 }
 
 // Same two columns as the fields above

@@ -285,7 +285,6 @@
         "excludes_built_in": "{pattern} est déjà un motif intégré",
         "hours_range": "Saisissez un nombre entier de 1 à 8760",
         "admin_after_owner": "Le délai des admins doit être supérieur à celui du propriétaire",
-        "recipients_invalid": "Saisissez des adresses mail valides",
         "alert_sender_invalid": "Saisissez une adresse mail valide",
         "route_missing_title": "L'hôte n'a pas de route",
         "route_missing_description": "Une autre instance de ce nœud possède cet hôte et ce port client, comme après un clone sur le même nœud. Supprimez l'ancienne instance, puis enregistrez ces réglages pour démarrer celle-ci. Les machines continuent de fonctionner sans rien changer.",
@@ -305,7 +304,8 @@
         "verify_percent_range": "Saisissez un nombre entier de 0 à 100",
         "backup_repository": "Sauvegarder le dépôt avec la sauvegarde du cluster",
         "backup_repository_on": "Activé : la sauvegarde du cluster contient les instantanés de toutes les machines. Une restauration ramène leur historique. La destination de sauvegarde grossit avec le dépôt et avec la rétention de la sauvegarde du cluster.",
-        "backup_repository_off": "Désactivé : la sauvegarde du cluster ne contient que les paramètres, les comptes des machines et leurs dossiers. Une restauration repart d'un dépôt vide : les machines se reconnectent seules et sauvegardent tout à nouveau, mais leur historique est perdu."
+        "backup_repository_off": "Désactivé : la sauvegarde du cluster ne contient que les paramètres, les comptes des machines et leurs dossiers. Une restauration repart d'un dépôt vide : les machines se reconnectent seules et sauvegardent tout à nouveau, mais leur historique est perdu.",
+        "recipient_invalid": "{address} n'est pas une adresse mail valide"
     },
     "policies": {
         "title": "Politiques",
@@ -320,12 +320,12 @@
         "choose_snapshot_interval": "Choisissez un intervalle",
         "interval_manual": "Manuel uniquement",
         "interval_hours": "Toutes les heures | Toutes les {count} heures",
-        "keep_latest": "Derniers instantanés à garder",
-        "keep_hourly": "Instantanés horaires à garder",
-        "keep_daily": "Instantanés quotidiens à garder",
-        "keep_weekly": "Instantanés hebdomadaires à garder",
-        "keep_monthly": "Instantanés mensuels à garder",
-        "keep_annual": "Instantanés annuels à garder",
+        "keep_latest": "Derniers",
+        "keep_hourly": "Horaires",
+        "keep_daily": "Quotidiens",
+        "keep_weekly": "Hebdomadaires",
+        "keep_monthly": "Mensuels",
+        "keep_annual": "Annuels",
         "compression": "Compression",
         "choose_compression": "Choisissez une compression",
         "compression_none": "Aucune",
@@ -334,7 +334,6 @@
         "compression_zstd_better_compression": "zstd, meilleure compression",
         "compression_s2_default": "s2",
         "compression_pgzip": "pgzip",
-        "default_excludes": "Motifs intégrés",
         "default_excludes_helper": "Toujours appliqués à toutes les machines. Les mises à jour du module tiennent cette liste à jour.",
         "excludes": "Motifs exclus",
         "excludes_helper": "Un motif par ligne, syntaxe gitignore. Toutes les machines les ignorent, en plus des motifs intégrés.",
@@ -342,7 +341,16 @@
         "verify_percent": "Part des données à contrôler",
         "verify_helper_none": "Seuls l'index et la présence de chaque pack sont contrôlés. Aucune donnée n'est téléchargée. Une corruption silencieuse n'est pas détectée.",
         "verify_helper_partial": "Environ {percent}% des données sont relues chaque dimanche à 03:00. À 10%, tout le dépôt est couvert en quelques mois.",
-        "verify_helper_all": "Toutes les données sont relues chaque dimanche. C'est long sur un gros dépôt."
+        "verify_helper_all": "Toutes les données sont relues chaque dimanche. C'est long sur un gros dépôt.",
+        "section_schedule": "Planification",
+        "section_retention": "Instantanés à conserver",
+        "retention_description": "Nombre d'instantanés gardés par chaque machine pour chaque période. Un instantané peut compter pour plusieurs périodes.",
+        "keep_span": "Remonte à environ {span}.",
+        "retention_summary": "Le plus ancien instantané conservé a environ {span}.",
+        "section_exclusions": "Exclusions",
+        "excludes_placeholder": "Par exemple : node_modules",
+        "show_default_excludes": "Afficher le motif intégré | Afficher les {count} motifs intégrés",
+        "hide_default_excludes": "Masquer les motifs intégrés"
     },
     "alerts": {
         "title": "Alertes",
@@ -369,6 +377,17 @@
         "test_mail_recipient": "Destinataire",
         "send_test_mail": "Envoyer un mail de test",
         "test_mail_sent": "Mail de test envoyé",
-        "test_mail_sent_description": "Un mail de test a été envoyé à {recipient}."
+        "test_mail_sent_description": "Un mail de test a été envoyé à {recipient}.",
+        "no_admin_recipients_title": "Aucun administrateur ne reçoit les alertes",
+        "no_admin_recipients_description": "Ajoutez au moins une adresse. Sinon seuls les propriétaires des machines reçoivent un mail, et personne n'est prévenu d'un contrôle d'intégrité en échec.",
+        "hours_span": "Soit environ {span}.",
+        "test_mail_description": "Envoie un mail via le smarthost du cluster, avec l'expéditeur et la langue enregistrés. Enregistrez d'abord vos modifications."
+    },
+    "duration": {
+        "hours": "1 heure | {count} heures",
+        "days": "1 jour | {count} jours",
+        "weeks": "1 semaine | {count} semaines",
+        "months": "1 mois | {count} mois",
+        "years": "1 an | {count} ans"
     }
 }
