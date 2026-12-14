@@ -141,12 +141,17 @@
                     :title="$t('clients.folder_show_errors')"
                     @click="goToMachineErrors(row.name)"
                   >
+                    <!-- Gray: the admin excluded every failing path, the next backup clears them -->
                     <NsTag
-                      kind="red"
+                      :kind="row.errors_excluded ? 'gray' : 'red'"
                       :label="
-                        $tc('clients.errors_count', row.error_count, {
-                          count: row.error_count,
-                        })
+                        $tc(
+                          row.errors_excluded
+                            ? 'clients.errors_count_excluded'
+                            : 'clients.errors_count',
+                          row.error_count,
+                          { count: row.error_count }
+                        )
                       "
                     />
                   </button>

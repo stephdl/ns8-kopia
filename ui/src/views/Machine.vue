@@ -217,13 +217,20 @@
                       :title="$t('clients.folder_show_errors')"
                       @click="errorsPath = row.path"
                     >
-                      <!-- Gray: a disabled folder does not count for the machine state nor the mails -->
+                      <!-- Gray: a disabled folder does not count for the machine state nor the mails,
+                           and excluded errors go away with the next backup -->
                       <NsTag
-                        :kind="row.disabled ? 'gray' : 'red'"
+                        :kind="
+                          row.disabled || row.errors_excluded ? 'gray' : 'red'
+                        "
                         :label="
-                          $tc('clients.errors_count', row.error_count, {
-                            count: row.error_count,
-                          })
+                          $tc(
+                            row.errors_excluded
+                              ? 'clients.errors_count_excluded'
+                              : 'clients.errors_count',
+                            row.error_count,
+                            { count: row.error_count }
+                          )
                         "
                       />
                     </button>
@@ -381,9 +388,13 @@
             }}
           </p>
           <!-- The errors come from the last backup: an exclusion only clears them at the next one -->
-          <p v-if="errorRows.some((e) => e.excluded)" class="mg-bottom-sm">
-            {{ $t("clients.folder_errors_excluded_hint") }}
-          </p>
+          <NsInlineNotification
+            v-if="errorRows.some((e) => e.excluded)"
+            kind="info"
+            :title="$t('clients.folder_errors_excluded_title')"
+            :description="$t('clients.folder_errors_excluded_hint')"
+            :showCloseButton="false"
+          />
           <NsInlineNotification
             v-if="error.excludeError"
             kind="error"
@@ -416,6 +427,7 @@
                 v-for="(row, rowIndex) in errorsPage"
                 :key="`${rowIndex}`"
                 :value="`${rowIndex}`"
+                :class="{ 'excluded-row': row.excluded }"
               >
                 <cv-data-table-cell class="break-word mono">{{
                   row.path || "/"
@@ -958,6 +970,10 @@ export default {
 .tag-late {
   background-color: #f1c21b;
   color: #161616;
+}
+
+.excluded-row .break-word {
+  color: $text-02;
 }
 
 .exclude-cell {
