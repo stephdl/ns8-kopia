@@ -94,7 +94,7 @@
         "verify_unfinished_description": "Il a manqué de temps avant de lire sa part des données. Aucune erreur dans la partie lue. Baissez la part des données à vérifier sur la page Politiques."
     },
     "clients": {
-        "title": "Clients",
+        "title": "Machines",
         "col_name": "Machine",
         "col_owner_email": "Propriétaire",
         "col_last_backup": "Dernière sauvegarde",
@@ -128,7 +128,7 @@
         "reset_password": "Réinitialiser le mot de passe",
         "remove": "Supprimer",
         "enrollment_title": "Enrôlement de {name}",
-        "enrollment_intro": "Collez cette commande dans un terminal sur la machine pour la connecter au serveur : PowerShell sous Windows, un terminal sous Linux et macOS. Sur un poste de travail, ouvrez ensuite la machine dans Clients pour ajouter les dossiers à sauvegarder. Pour réinstaller une machine, réinitialisez son mot de passe et lancez la nouvelle commande. Elle retrouve ses anciens instantanés.",
+        "enrollment_intro": "Collez cette commande dans un terminal sur la machine pour la connecter au serveur : PowerShell sous Windows, un terminal sous Linux et macOS. Sur un poste de travail, ouvrez ensuite la machine dans Machines pour ajouter les dossiers à sauvegarder. Pour réinstaller une machine, réinitialisez son mot de passe et lancez la nouvelle commande. Elle retrouve ses anciens instantanés.",
         "enrollment_details_intro": "Détails de connexion de cette machine. Servez-vous-en pour vérifier sa configuration dans KopiaUI.",
         "enrollment_user_title": "Lancez-le dans la session de l'utilisateur",
         "enrollment_user_description": "Lancez la commande avec l'utilisateur qui possède les fichiers. Ne la lancez pas en administrateur ni en SYSTEM.",
