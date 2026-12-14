@@ -169,6 +169,7 @@
         "folder_disabled": "Deaktiviert",
         "errors_count": "{count} Fehler | {count} Fehler",
         "errors_count_excluded": "{count} Fehler, ausgeschlossen | {count} Fehler, ausgeschlossen",
+        "errors_excluded_title": "Fehler anzeigen. Warnmails gehen bis zur nächsten Sicherung weiter.",
         "folder_show_errors": "Fehler anzeigen",
         "folder_errors_title": "Lesefehler in {path}",
         "folder_errors_description": "Die letzte Sicherung dieses Ordners konnte diese Dateien und Ordner nicht lesen. Sie fehlen darin.",

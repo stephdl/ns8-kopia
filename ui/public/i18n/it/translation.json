@@ -169,6 +169,7 @@
         "folder_disabled": "Disabilitata",
         "errors_count": "{count} errore | {count} errori",
         "errors_count_excluded": "{count} errore, escluso | {count} errori, esclusi",
+        "errors_excluded_title": "Mostra gli errori. Le mail di avviso continuano fino al prossimo backup.",
         "folder_show_errors": "Mostra errori",
         "folder_errors_title": "Errori di lettura in {path}",
         "folder_errors_description": "L'ultimo backup di questa cartella non ha potuto leggere questi file e cartelle. Mancano dal backup.",

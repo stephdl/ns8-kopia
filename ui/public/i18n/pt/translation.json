@@ -169,6 +169,7 @@
         "folder_disabled": "Desativada",
         "errors_count": "{count} erro | {count} erros",
         "errors_count_excluded": "{count} erro, excluído | {count} erros, excluídos",
+        "errors_excluded_title": "Mostrar erros. Os e-mails de alerta continuam até à próxima cópia.",
         "folder_show_errors": "Mostrar erros",
         "folder_errors_title": "Erros de leitura em {path}",
         "folder_errors_description": "A última cópia desta pasta não conseguiu ler estes ficheiros e pastas. Faltam nela.",

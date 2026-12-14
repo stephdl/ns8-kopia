@@ -169,6 +169,7 @@
         "folder_disabled": "Desactivada",
         "errors_count": "{count} error | {count} errores",
         "errors_count_excluded": "{count} error, excluido | {count} errores, excluidos",
+        "errors_excluded_title": "Mostrar errores. Los correos de alerta siguen hasta la próxima copia.",
         "folder_show_errors": "Mostrar errores",
         "folder_errors_title": "Errores de lectura en {path}",
         "folder_errors_description": "La última copia de esta carpeta no pudo leer estos archivos y carpetas. Faltan en ella.",

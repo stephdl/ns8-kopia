@@ -169,6 +169,7 @@
         "folder_disabled": "Désactivé",
         "errors_count": "{count} erreur | {count} erreurs",
         "errors_count_excluded": "{count} erreur, exclue | {count} erreurs, exclues",
+        "errors_excluded_title": "Afficher les erreurs. Les mails d'alerte continuent jusqu'à la prochaine sauvegarde.",
         "folder_show_errors": "Afficher les erreurs",
         "folder_errors_title": "Erreurs de lecture dans {path}",
         "folder_errors_description": "La dernière sauvegarde de ce dossier n'a pas pu lire ces fichiers et dossiers. Ils y manquent.",

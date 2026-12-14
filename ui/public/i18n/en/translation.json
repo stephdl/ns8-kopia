@@ -169,6 +169,7 @@
         "folder_disabled": "Disabled",
         "errors_count": "{count} error | {count} errors",
         "errors_count_excluded": "{count} error, excluded | {count} errors, excluded",
+        "errors_excluded_title": "Show errors. Alert mails continue until the next backup.",
         "folder_show_errors": "Show errors",
         "folder_errors_title": "Read errors in {path}",
         "folder_errors_description": "The last backup of this folder could not read these files and folders. They are missing from it.",

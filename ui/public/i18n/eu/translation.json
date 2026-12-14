@@ -169,6 +169,7 @@
         "folder_disabled": "Desgaituta",
         "errors_count": "Errore {count} | {count} errore",
         "errors_count_excluded": "{count} errore, baztertua | {count} errore, baztertuak",
+        "errors_excluded_title": "Erakutsi erroreak. Abisu-mezuek hurrengo babeskopiara arte jarraituko dute.",
         "folder_show_errors": "Erakutsi erroreak",
         "folder_errors_title": "Irakurketa-erroreak: {path}",
         "folder_errors_description": "Karpeta honen azken babeskopiak ezin izan ditu fitxategi eta karpeta hauek irakurri. Falta dira bertan.",

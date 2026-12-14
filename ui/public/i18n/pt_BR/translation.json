@@ -169,6 +169,7 @@
         "folder_disabled": "Desativada",
         "errors_count": "{count} erro | {count} erros",
         "errors_count_excluded": "{count} erro, excluído | {count} erros, excluídos",
+        "errors_excluded_title": "Mostrar erros. Os e-mails de alerta continuam até o próximo backup.",
         "folder_show_errors": "Mostrar erros",
         "folder_errors_title": "Erros de leitura em {path}",
         "folder_errors_description": "O último backup desta pasta não conseguiu ler estes arquivos e pastas. Eles estão faltando.",

@@ -214,7 +214,13 @@
                       v-if="row.error_count > 0"
                       type="button"
                       class="errors-button"
-                      :title="$t('clients.folder_show_errors')"
+                      :title="
+                        $t(
+                          row.errors_excluded
+                            ? 'clients.errors_excluded_title'
+                            : 'clients.folder_show_errors'
+                        )
+                      "
                       @click="errorsPath = row.path"
                     >
                       <!-- Gray: a disabled folder does not count for the machine state nor the mails,
@@ -439,7 +445,7 @@
                   <NsTag v-if="row.excluded" kind="blue" :label="row.status" />
                   <!-- An empty path is the folder itself: removing the folder is the way out -->
                   <NsButton
-                    v-else-if="row.path"
+                    v-else-if="row.excludable"
                     kind="ghost"
                     size="small"
                     :disabled="!!excludingPath"
@@ -504,7 +510,7 @@ import ClientResetModal from "@/components/ClientResetModal";
 import ClientRemoveModal from "@/components/ClientRemoveModal";
 import ClientOwnerModal from "@/components/ClientOwnerModal";
 import FolderExcludesModal from "@/components/FolderExcludesModal";
-import { pathRule } from "@/lib/excludes";
+import { excludablePath, pathExcluded } from "@/lib/excludes";
 import Play20 from "@carbon/icons-vue/es/play/20";
 import Pause20 from "@carbon/icons-vue/es/pause/20";
 import WarningAlt20 from "@carbon/icons-vue/es/warning--alt/20";
@@ -624,10 +630,11 @@ export default {
         .filter((e) => e.type === "path")
         .map((e) => e.rule);
       return this.folderErrors.errors.map((e) => {
-        const excluded = !!e.path && rules.includes(pathRule(e.path));
+        const excluded = pathExcluded(e.path, rules);
         return {
           ...e,
           excluded,
+          excludable: excludablePath(e.path),
           status: excluded ? this.$t("clients.folder_error_excluded") : "",
         };
       });
@@ -667,6 +674,9 @@ export default {
       this.folders = [];
       this.excludesPath = "";
       this.errorsPath = "";
+      this.openErrors = this.getQueryParamsForApp().errors === "1";
+      this.excludingPath = "";
+      this.error.excludeError = "";
       this.folderToRemove = "";
       this.busyFolder = "";
       this.newFolder = "";
@@ -691,9 +701,14 @@ export default {
       const excludes = folder.excludes
         .map((e) => ({ type: "raw", value: e.rule }))
         .concat({ type: "path", value: path });
+      const machine = this.name;
       this.excludingPath = path;
       this.error.excludeError = "";
       const done = (message) => {
+        // The admin moved to another machine meanwhile
+        if (machine !== this.name) {
+          return;
+        }
         this.excludingPath = "";
         this.error.excludeError = message || "";
         this.listFolders();
@@ -774,7 +789,10 @@ export default {
           this.loading.listFolders = false;
           if (this.openErrors) {
             this.openErrors = false;
-            const failing = this.folders.find((f) => f.error_count > 0);
+            // Disabled folders do not count in the errors tag of the clients list
+            const failing = this.folders.find(
+              (f) => !f.disabled && f.error_count > 0
+            );
             this.errorsPath = failing ? failing.path : "";
           }
         },

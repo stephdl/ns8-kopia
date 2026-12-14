@@ -11,13 +11,29 @@ export function escapeRule(text) {
     .replace(/ $/, "\\ ");
 }
 
+// The parts of a relative path, without the empty ones the server also drops
+export function pathParts(path) {
+  return path.split(/[\\/]+/).filter((p) => p);
+}
+
 // The rule the server stores for a path exclusion, to match it against the stored list
 export function pathRule(path) {
-  return (
-    "/" +
-    path
-      .split(/[\\/]+/)
-      .map(escapeRule)
-      .join("/")
+  return "/" + pathParts(path).map(escapeRule).join("/");
+}
+
+// The server refuses a path that is empty or goes through . or ..
+export function excludablePath(path) {
+  const parts = pathParts(path);
+  return parts.length > 0 && !parts.some((p) => p === "." || p === "..");
+}
+
+// A path rule skips the path and everything under it, as in the server
+export function pathExcluded(path, rules) {
+  if (!excludablePath(path)) {
+    return false;
+  }
+  const parts = pathParts(path);
+  return parts.some((_, i) =>
+    rules.includes(pathRule(parts.slice(0, i + 1).join("/")))
   );
 }

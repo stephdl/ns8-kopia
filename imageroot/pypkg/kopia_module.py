@@ -736,16 +736,25 @@ def snapshot_errors(snap):
     return count, ignored, errors[:MAX_LISTED_ERRORS]
 
 
+def path_excluded(path, rules):
+    """Tell if a path rule skips this path or one of its parent folders.
+    Pattern and raw rules are not matched: a wrong guess would hide a real error."""
+    try:
+        rule = exclude_rule("path", path)
+    except ExcludeError:
+        return False
+    parts = rule.split("/")
+    return any("/".join(parts[:i]) in rules for i in range(2, len(parts) + 1))
+
+
 def errors_excluded(count, ignored, errors, excludes):
     """Tell if the admin excluded every path the last backup could not read, so its errors
-    go away with the next one. A cut list, or an error of the folder itself, cannot be told."""
+    go away with the next one. A cut list, or an error of the folder itself, cannot be told.
+    Kopia lists the ignored errors too, so they must be excluded as well."""
     if not count or len(errors) < count + ignored:
         return False
     rules = {r["rule"] for r in excludes if r.get("type") == "path"}
-    try:
-        return all(e["path"] and exclude_rule("path", e["path"]) in rules for e in errors)
-    except ExcludeError:
-        return False
+    return all(path_excluded(e["path"], rules) for e in errors)
 
 
 def snapshot_size(snap):
