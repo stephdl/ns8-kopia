@@ -207,17 +207,29 @@
             <!-- NsInfoCard checks the slot once, so the wrapper must exist from the first render -->
             <template slot="content">
               <div class="card-rows">
-                <span v-if="health.disk">
-                  {{
-                    $t("status.disk_detail", {
-                      used: byteFormat(health.disk.used),
-                      total: byteFormat(health.disk.total),
-                    })
-                  }}
-                </span>
-                <div v-if="health.disk && health.disk.mount" class="mg-top-sm">
-                  {{ $t("status.disk_mount", { mount: health.disk.mount }) }}
-                </div>
+                <template v-if="health.disk">
+                  <div class="card-row">
+                    <NsProgressBar
+                      :value="health.disk.percent"
+                      :warningThreshold="70"
+                      :dangerThreshold="diskWarningPercent"
+                      useStatusColors
+                      height="10px"
+                      class="disk-bar"
+                    />
+                  </div>
+                  <div class="card-row">
+                    {{
+                      $t("status.disk_detail", {
+                        used: byteFormat(health.disk.used),
+                        total: byteFormat(health.disk.total),
+                      })
+                    }}
+                  </div>
+                  <div v-if="health.disk.mount" class="card-row muted">
+                    {{ $t("status.disk_mount", { mount: health.disk.mount }) }}
+                  </div>
+                </template>
               </div>
             </template>
           </NsInfoCard>
@@ -624,6 +636,7 @@ export default {
       },
       clients: [],
       clientStates: CLIENT_STATES,
+      diskWarningPercent: DISK_WARNING_PERCENT,
       backupRepositories: [],
       backups: [],
       isShownRestartModuleModal: false,
@@ -1004,6 +1017,14 @@ export default {
 
 .mg-top-sm {
   margin-top: $spacing-03;
+}
+
+.disk-bar {
+  max-width: 12rem;
+}
+
+.muted {
+  color: $text-02;
 }
 
 .machine-tags {
