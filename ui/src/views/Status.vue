@@ -295,16 +295,24 @@
             <template slot="content">
               <div class="card-rows">
                 <div class="card-row machine-tags">
-                  <NsTag
+                  <button
                     v-for="state in clientStates"
                     :key="state"
-                    :label="
-                      $t('clients.state_' + state) + ': ' + stateCount[state]
-                    "
-                    :kind="stateKind(state)"
-                    :class="{ 'tag-late': state === 'late' }"
-                    size="sm"
-                  />
+                    type="button"
+                    class="tag-button"
+                    :disabled="!stateCount[state]"
+                    :title="$t('status.show_machines_in_state')"
+                    @click="goToAppPage(instanceName, 'clients', { state })"
+                  >
+                    <NsTag
+                      :label="
+                        $t('clients.state_' + state) + ': ' + stateCount[state]
+                      "
+                      :kind="stateKind(state)"
+                      :class="{ 'tag-late': state === 'late' }"
+                      size="sm"
+                    />
+                  </button>
                 </div>
                 <div class="card-row">
                   <NsButton
@@ -558,6 +566,7 @@
 <script>
 import to from "await-to-js";
 import moduleTask from "@/mixins/moduleTask";
+import { CLIENT_STATES } from "@/mixins/clientFormat";
 import { mapState } from "vuex";
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
 // Not in IconService.
@@ -575,7 +584,6 @@ import {
 const LONG_RUNNING_SERVICES = ["kopia", "kopia-server"];
 const CERTIFICATE_WARNING_DAYS = 30;
 const DISK_WARNING_PERCENT = 85;
-const CLIENT_STATES = ["ok", "late", "late_admin", "never_seen", "unknown"];
 
 export default {
   name: "Status",
@@ -988,6 +996,17 @@ export default {
 .machine-tags {
   display: flex;
   flex-wrap: wrap;
+}
+
+.tag-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tag-button:disabled {
+  cursor: default;
 }
 
 .tag-late {
