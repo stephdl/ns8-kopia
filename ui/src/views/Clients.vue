@@ -315,7 +315,7 @@
         core.$t("common.cancel")
       }}</template>
       <template slot="primary-button">{{
-        verifiedName ? $t("clients.save") : $t("clients.verify")
+        existingSnapshots ? $t("clients.add_keep_snapshots") : $t("clients.add")
       }}</template>
     </NsModal>
   </cv-grid>
