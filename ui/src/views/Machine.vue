@@ -549,6 +549,8 @@ export default {
       errorsPage: [],
       folderColumns: ["path", "last_backup", "size", "state", "exclusions"],
       errorsPath: "",
+      // Set from the Clients page: open the errors once the folders are known
+      openErrors: false,
       excludingPath: "",
       folderToRemove: "",
       busyFolder: "",
@@ -627,7 +629,9 @@ export default {
     },
   },
   created() {
-    this.name = this.getQueryParamsForApp().machine || "";
+    const params = this.getQueryParamsForApp();
+    this.name = params.machine || "";
+    this.openErrors = params.errors === "1";
     this.q.machine = this.name;
     this.getConfiguration();
     this.listClient();
@@ -756,6 +760,11 @@ export default {
             excludes: f.excludes || [],
           }));
           this.loading.listFolders = false;
+          if (this.openErrors) {
+            this.openErrors = false;
+            const failing = this.folders.find((f) => f.error_count > 0);
+            this.errorsPath = failing ? failing.path : "";
+          }
         },
         aborted: fail,
         failed: fail,

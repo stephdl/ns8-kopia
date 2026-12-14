@@ -139,7 +139,7 @@
                     type="button"
                     class="errors-button"
                     :title="$t('clients.folder_show_errors')"
-                    @click="goToMachine(row.name)"
+                    @click="goToMachineErrors(row.name)"
                   >
                     <NsTag
                       kind="red"
@@ -585,6 +585,12 @@ export default {
     },
     goToMachine(name) {
       this.goToAppPage(this.instanceName, "machine", { machine: name });
+    },
+    goToMachineErrors(name) {
+      this.goToAppPage(this.instanceName, "machine", {
+        machine: name,
+        errors: "1",
+      });
     },
   },
 };
