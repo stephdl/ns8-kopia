@@ -69,6 +69,8 @@
               percent: health.disk.percent,
             })
           "
+          :actionLabel="$t('status.go_to_policies')"
+          @action="goToAppPage(instanceName, 'policies')"
           :showCloseButton="false"
         />
       </cv-column>
@@ -89,6 +91,8 @@
           kind="warning"
           :title="$t('status.verify_unfinished_title')"
           :description="$t('status.verify_unfinished_description')"
+          :actionLabel="$t('status.go_to_policies')"
+          @action="goToAppPage(instanceName, 'policies')"
           :showCloseButton="false"
         />
       </cv-column>
@@ -121,6 +125,16 @@
           >
             <template slot="content">
               <div v-if="host" class="card-rows">
+                <!-- Read before the click: the web UI asks for this user at once -->
+                <i18n
+                  path="status.admin_user_note"
+                  tag="div"
+                  class="card-row muted"
+                >
+                  <template #user>
+                    <code class="user-name">admin</code>
+                  </template>
+                </i18n>
                 <div class="card-row">
                   <NsButton
                     kind="ghost"
@@ -131,7 +145,6 @@
                     {{ $t("status.open_webapp") }}
                   </NsButton>
                 </div>
-                <div class="card-row">{{ $t("status.admin_user_note") }}</div>
               </div>
               <NsButton
                 v-else
@@ -203,17 +216,29 @@
             <!-- NsInfoCard checks the slot once, so the wrapper must exist from the first render -->
             <template slot="content">
               <div class="card-rows">
-                <span v-if="health.disk">
-                  {{
-                    $t("status.disk_detail", {
-                      used: byteFormat(health.disk.used),
-                      total: byteFormat(health.disk.total),
-                    })
-                  }}
-                </span>
-                <div v-if="health.disk && health.disk.mount" class="mg-top-sm">
-                  {{ $t("status.disk_mount", { mount: health.disk.mount }) }}
-                </div>
+                <template v-if="health.disk">
+                  <div class="card-row">
+                    <NsProgressBar
+                      :value="health.disk.percent"
+                      :warningThreshold="70"
+                      :dangerThreshold="diskWarningPercent"
+                      useStatusColors
+                      height="10px"
+                      class="disk-bar"
+                    />
+                  </div>
+                  <div class="card-row">
+                    {{
+                      $t("status.disk_detail", {
+                        used: byteFormat(health.disk.used),
+                        total: byteFormat(health.disk.total),
+                      })
+                    }}
+                  </div>
+                  <div v-if="health.disk.mount" class="card-row muted">
+                    {{ $t("status.disk_mount", { mount: health.disk.mount }) }}
+                  </div>
+                </template>
               </div>
             </template>
           </NsInfoCard>
@@ -291,16 +316,24 @@
             <template slot="content">
               <div class="card-rows">
                 <div class="card-row machine-tags">
-                  <NsTag
+                  <button
                     v-for="state in clientStates"
                     :key="state"
-                    :label="
-                      $t('clients.state_' + state) + ': ' + stateCount[state]
-                    "
-                    :kind="stateKind(state)"
-                    :class="{ 'tag-late': state === 'late' }"
-                    size="sm"
-                  />
+                    type="button"
+                    class="tag-button"
+                    :disabled="!stateCount[state]"
+                    :title="$t('status.show_machines_in_state')"
+                    @click="goToAppPage(instanceName, 'clients', { state })"
+                  >
+                    <NsTag
+                      :label="
+                        $t('clients.state_' + state) + ': ' + stateCount[state]
+                      "
+                      :kind="stateKind(state)"
+                      :class="{ 'tag-late': state === 'late' }"
+                      size="sm"
+                    />
+                  </button>
                 </div>
                 <div class="card-row">
                   <NsButton
@@ -554,6 +587,7 @@
 <script>
 import to from "await-to-js";
 import moduleTask from "@/mixins/moduleTask";
+import { CLIENT_STATES } from "@/mixins/clientFormat";
 import { mapState } from "vuex";
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
 // Not in IconService.
@@ -571,7 +605,6 @@ import {
 const LONG_RUNNING_SERVICES = ["kopia", "kopia-server"];
 const CERTIFICATE_WARNING_DAYS = 30;
 const DISK_WARNING_PERCENT = 85;
-const CLIENT_STATES = ["ok", "late", "late_admin", "never_seen", "unknown"];
 
 export default {
   name: "Status",
@@ -612,6 +645,7 @@ export default {
       },
       clients: [],
       clientStates: CLIENT_STATES,
+      diskWarningPercent: DISK_WARNING_PERCENT,
       backupRepositories: [],
       backups: [],
       isShownRestartModuleModal: false,
@@ -966,11 +1000,24 @@ export default {
 </script>
 
 <style scoped lang="scss">
+@import "../styles/carbon-utils";
+
+// Same spacing as the core cluster status cards
 .card-rows {
+  display: flex;
+  flex-direction: column;
   text-align: center;
 }
 
-@import "../styles/carbon-utils";
+.card-row {
+  margin-bottom: $spacing-05;
+  display: flex;
+  justify-content: center;
+}
+
+.card-row:last-child {
+  margin-bottom: 0;
+}
 
 .break-word {
   word-wrap: break-word;
@@ -981,9 +1028,47 @@ export default {
   margin-top: $spacing-03;
 }
 
+.disk-bar {
+  max-width: 12rem;
+}
+
+.muted {
+  color: $text-02;
+}
+
+.user-name {
+  margin-left: 0.125rem;
+  padding: 0 0.375rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-weight: 600;
+  color: $text-01;
+  background-color: $ui-03;
+  border-radius: 2px;
+}
+
 .machine-tags {
-  display: flex;
   flex-wrap: wrap;
+  gap: $spacing-02;
+}
+
+.tag-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tag-button:disabled {
+  cursor: default;
+}
+
+// Carbon sets a default cursor on the tag itself, which hides the link cue
+.tag-button ::v-deep .bx--tag {
+  cursor: inherit;
+}
+
+.tag-button:enabled:hover ::v-deep .bx--tag__label {
+  text-decoration: underline;
 }
 
 .tag-late {

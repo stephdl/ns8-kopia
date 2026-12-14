@@ -43,7 +43,7 @@ allocator never hands it to another module.
 
 ```mermaid
 flowchart TB
-    UI["Module UI<br/>Status, Clients, Settings,<br/>Policies, Alerts"] -- actions --> ACT
+    UI["Module UI<br/>Status, Machines, Settings,<br/>Policies, Alerts"] -- actions --> ACT
     subgraph State["module state (backed up)"]
         S1["secrets/kopia.env<br/>repository, admin, control passwords"]
         S2["secrets/client-hashes.json<br/>scrypt hash per machine"]

@@ -42,20 +42,37 @@
               >{{ $t("clients.refresh") }}</NsButton
             >
           </div>
+          <!-- NsDataTable has no slot beside its search, so the page owns both filters -->
+          <div class="filters">
+            <cv-search
+              v-model="search"
+              :label="$t('clients.search_machines')"
+              :placeholder="$t('clients.search_machines')"
+              size="large"
+              :clear-aria-label="core.$t('common.clear_search')"
+              :disabled="!configured"
+              class="search-filter"
+            />
+            <NsComboBox
+              v-model="stateFilter"
+              :options="stateOptions"
+              :title="$t('clients.filter_state')"
+              :label="core.$t('common.choose')"
+              :disabled="!configured"
+              auto-highlight
+              class="state-filter"
+            />
+            <cv-link class="clear-filters" @click="clearFilters">{{
+              $t("clients.clear_filters")
+            }}</cv-link>
+          </div>
           <NsDataTable
-            :allRows="clients"
+            :allRows="filteredClients"
             :columns="i18nTableColumns"
             :rawColumns="tableColumns"
             :sortable="true"
             :pageSizes="[10, 25, 50, 100]"
             :overflow-menu="true"
-            isSearchable
-            :searchPlaceholder="$t('clients.search_machines')"
-            :searchClearLabel="core.$t('common.clear_search')"
-            :noSearchResultsLabel="core.$t('common.no_search_results')"
-            :noSearchResultsDescription="
-              core.$t('common.no_search_results_description')
-            "
             :isLoading="loading.getConfiguration || loading.listClients"
             :skeletonRows="3"
             :isErrorShown="!!error.listClients"
@@ -83,6 +100,19 @@
                     :icon="ArrowRight20"
                     @click="goToAppPage(instanceName, 'settings')"
                     >{{ $t("status.configure") }}</NsButton
+                  >
+                </template>
+              </NsEmptyState>
+              <NsEmptyState
+                v-else-if="clients.length"
+                :title="$t('clients.no_matching_machines')"
+              >
+                <template #description>
+                  <NsButton
+                    kind="ghost"
+                    :icon="Close20"
+                    @click="clearFilters"
+                    >{{ $t("clients.clear_filters") }}</NsButton
                   >
                 </template>
               </NsEmptyState>
@@ -285,7 +315,7 @@
         core.$t("common.cancel")
       }}</template>
       <template slot="primary-button">{{
-        verifiedName ? $t("clients.save") : $t("clients.verify")
+        existingSnapshots ? $t("clients.add_keep_snapshots") : $t("clients.add")
       }}</template>
     </NsModal>
   </cv-grid>
@@ -301,7 +331,7 @@ import {
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
-import ClientFormat from "@/mixins/clientFormat";
+import ClientFormat, { CLIENT_STATES } from "@/mixins/clientFormat";
 import { createSealKey, openSealed } from "@/lib/seal";
 import ClientEnrollmentModal from "@/components/ClientEnrollmentModal";
 import ClientResetModal from "@/components/ClientResetModal";
@@ -333,9 +363,12 @@ export default {
     return {
       q: {
         page: "clients",
+        state: "",
       },
       urlCheckInterval: null,
       clients: [],
+      search: "",
+      clientStates: CLIENT_STATES,
       tablePage: [],
       tableColumns: [
         "name",
@@ -384,6 +417,39 @@ export default {
     // spin together instead of one after the other
     isPageLoading() {
       return this.loading.getConfiguration || this.loading.listClients;
+    },
+    // A state typed by hand in the URL that does not exist filters nothing
+    activeState() {
+      return this.clientStates.includes(this.q.state) ? this.q.state : "";
+    },
+    // The combo box needs a real value for "all", the URL keeps an empty one
+    stateFilter: {
+      get() {
+        return this.activeState || "any";
+      },
+      set(value) {
+        this.q.state = value === "any" ? "" : value || "";
+      },
+    },
+    stateOptions() {
+      return ["any", ...this.clientStates].map((state) => ({
+        name: state,
+        value: state,
+        label:
+          state === "any"
+            ? this.$t("clients.filter_all")
+            : this.$t("clients.state_" + state),
+      }));
+    },
+    filteredClients() {
+      const search = this.search.trim().toLowerCase();
+      return this.clients.filter(
+        (c) =>
+          (!this.activeState || c.state === this.activeState) &&
+          (!search ||
+            c.name.toLowerCase().includes(search) ||
+            (c.owner_email || "").toLowerCase().includes(search))
+      );
     },
     i18nTableColumns() {
       return this.tableColumns.map((column) =>
@@ -445,6 +511,10 @@ export default {
         aborted: fail,
         failed: fail,
       });
+    },
+    clearFilters() {
+      this.search = "";
+      this.q.state = "";
     },
     showAddModal() {
       this.newUsername = "";
@@ -621,11 +691,40 @@ export default {
   cursor: pointer;
 }
 
+// Carbon sets a default cursor on the tag itself, which hides the link cue
+.errors-button ::v-deep .bx--tag {
+  cursor: inherit;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: $spacing-05;
   margin-bottom: $spacing-05;
+}
+
+// Same layout as the core Applications page
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.search-filter {
+  max-width: 16.625rem;
+  min-width: 11.25rem;
+}
+
+.state-filter {
+  width: 16.625rem;
+}
+
+.clear-filters {
+  flex-shrink: 0;
+  margin-bottom: $spacing-03;
 }
 
 .break-word {

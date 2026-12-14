@@ -20,13 +20,15 @@ password, disk and port.
 
 ## Pages of the module
 
-**Status** shows the services, the repository disk, the server certificate, the last
-integrity check and the machine states. A warning appears when the disk is 85 % full, when
-the certificate expires within 30 days, and when the last integrity check failed or did not
-finish.
+**Status** shows the services, the repository disk with a usage bar, the server certificate,
+the last integrity check and the machine states. Click a state count to open the machines in
+that state. A warning appears when the disk is 85 % full, when the certificate expires within
+30 days, and when the last integrity check failed or did not finish. The disk and unfinished
+check warnings link to the Policies page.
 
-**Clients** lists the machines with their last backup and their state. From there you add a
-machine, reset its password, see its connection details, or remove it. **Edit owner** in the
+**Machines** lists the machines with their last backup and their state. Search by name or
+owner, and filter by state. From there you add a machine, reset its password, see its
+connection details, or remove it. **Edit owner** in the
 menu of the machine page changes the email that gets the first mail when it stops backing up. Click a machine to open
 its page, where you pick its folders and what each of them leaves out.
 
@@ -135,15 +137,15 @@ reach `raw.githubusercontent.com`, and the Kopia download servers when it instal
 
 ### 2. Create the machine account
 
-On the **Clients** page, click **Add a machine**, and fill in:
+On the **Machines** page, click **Add a machine**, and fill in:
 
 - **User name** and **host name**: the Kopia identity of the machine, `user@host`. Lowercase
   letters, digits, dot, dash and underscore. Use one account per machine, for example
   `accounting@pc-accounting-01`.
 - **Owner email** (optional): this person gets the first mail when the machine stops backing up.
 
-The button first reads **Verify**. When the name still has snapshots from a removed machine,
-a warning gives their count and dates, and the button becomes **Save**. Save to give them to
+Click **Add**. When the name still has snapshots from a removed machine, a warning gives their
+count and dates, and the button becomes **Add and keep snapshots**. Click it to give them to
 the new machine on purpose, or pick another name.
 
 The page then shows the enrollment command, with three tabs: Windows (PowerShell), Linux and
@@ -200,7 +202,7 @@ a dedicated account instead.
 A desktop cannot pick its own folders: **New Snapshot** in KopiaUI fails with access denied,
 because it writes a policy and a machine only reads its policies. You add them.
 
-On the **Clients** page, click the machine, or the folder count in the **Folders** column. Its
+On the **Machines** page, click the machine, or the folder count in the **Folders** column. Its
 page lists the folders it backs up and the date of their last snapshot. To add one, type its
 absolute path as the machine sees it, such as `/home/anna/Documents` or
 `C:\Users\anna\Documents`, and click **Add folder**. The
@@ -239,7 +241,7 @@ a user machine. The user of a desktop can stop KopiaUI or exclude folders.
 
 ### 5. Check
 
-The machine shows **Never seen** on the Clients page until its first snapshot, then **OK**.
+The machine shows **Never seen** on the Machines page until its first snapshot, then **OK**.
 The admin sees the snapshots of every machine in the Kopia web UI at `https://<host>/`.
 
 ## Exclude files and folders
@@ -380,7 +382,7 @@ once, but it is still late.
 
 A backup that skips files still counts as a backup. A file open in another program, a folder
 without read access, or a Mac without Full Disk Access gives such errors. The machine then shows
-a red errors tag on the Clients page, in place of the green OK. A Late or Very late state
+a red errors tag on the Machines page, in place of the green OK. A Late or Very late state
 stays next to it. A click on the tag opens the folders
 of the machine, or the errors directly when only one folder has some. "Show errors" in the menu
 of a folder lists each file and the reason, with a search box. Only the newest backup of each folder counts, and a
@@ -388,7 +390,7 @@ disabled folder does not count. A file that fails at every backup keeps the mach
 until it is excluded or fixed. See [Exclude files and folders](#exclude-files-and-folders).
 
 Mails go through the cluster smarthost, in the language chosen on the Alerts page. Without a
-smarthost no mail leaves, and the states stay visible on the Clients and Status pages.
+smarthost no mail leaves, and the states stay visible on the Machines and Status pages.
 
 ## Backup, restore, clone and move
 
@@ -425,7 +427,7 @@ copied the repository can miss data in the restored copy. The check reports it o
 page and mails the admins.
 
 A machine that was lost too gets enrolled again with the same `user@host`: reset its password
-in Clients, run the new script, and restore its files from KopiaUI.
+in Machines, run the new script, and restore its files from KopiaUI.
 
 A backup taken with **Back up the repository with the cluster backup** off restores an empty
 repository. The module creates a new one with the same password, the machine accounts with
@@ -434,7 +436,7 @@ machines reconnect without a new script, see their folders at the next refresh, 
 everything again. Their old history is lost.
 
 A backup taken before the repository was in the module backup also restores an empty
-repository, but without the folders: add them again in Clients.
+repository, but without the folders: add them again in Machines.
 
 A desktop does not start this full backup right away. KopiaUI waits for the next snapshot
 interval of the policy, 4 hours by default. To back up at once, the user clicks the refresh
@@ -474,7 +476,7 @@ cannot reach the client port: check the firewall of its network, and the port fo
 NS8 is behind NAT. A machine that sleeps or stays off takes no snapshot either.
 
 **KopiaUI says access denied on New Snapshot.** This is expected. The machine cannot create
-policies. Add the folder from the Clients page.
+policies. Add the folder from the Machines page.
 
 **A machine is Unknown.** The Kopia server did not answer `list-clients`. Check the Status
 page for a failed service.

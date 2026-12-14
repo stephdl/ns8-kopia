@@ -5,6 +5,14 @@
 
 import { DateTimeService } from "@nethserver/ns8-ui-lib";
 
+export const CLIENT_STATES = [
+  "ok",
+  "late",
+  "late_admin",
+  "never_seen",
+  "unknown",
+];
+
 // Display helpers shared by the machine list and the machine page.
 export default {
   mixins: [DateTimeService],

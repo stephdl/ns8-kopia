@@ -21,8 +21,9 @@
         <template v-slot:nav-icon><Activity20 /></template>
         <span>{{ $t("status.title") }}</span>
       </cv-side-nav-link>
+      <!-- The URL sync skips missing keys: pass an empty state so the menu clears the filter -->
       <cv-side-nav-link
-        @click="goToAppPage(instanceName, 'clients')"
+        @click="goToAppPage(instanceName, 'clients', { state: '' })"
         :class="{ 'current-page': isLinkActive(['clients', 'machine']) }"
       >
         <template v-slot:nav-icon><Devices20 /></template>
