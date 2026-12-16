@@ -99,9 +99,13 @@ connection. When it no longer matches, `40repository` stops the server and conne
 that fails it starts the server with the previous connection. The cache size is saved with
 `kopia cache set`, and `kopia-restart-server` restarts the server when `CACHE_SIZE_GB` changed.
 
-`05validate_storage` refuses a change of `REPOSITORY_BACKEND` once it is set, unless the
-running server already uses the requested backend. That is how the manual move of the admin
-guide ends.
+`05validate_storage` refuses a change of `REPOSITORY_BACKEND` once a repository exists, unless
+the running server already uses the requested backend. That is how the manual move of the admin
+guide ends. A repository exists when the local volume holds `data/kopia.repository.f`, when
+`state/.s3-connected` is there, or when `restore-module` or `clone-module` wrote
+`state/.restored`. The clone of an S3 instance drops the copied `.s3-connected`, and
+`update-module` leaves an S3 instance without that file stopped, so it never starts on the
+bucket of its source before the admin saves its settings.
 
 ### Systemd units
 
