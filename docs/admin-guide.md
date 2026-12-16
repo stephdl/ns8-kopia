@@ -601,11 +601,16 @@ backup setting. A clone is a full copy: same host, same client port, same certif
 machine accounts. On another node it starts at once. On the same node the source still holds
 the port and the route, so the clone stays stopped. Remove the old instance, then save the settings of the clone to
 start it. This is the way to move the repository to a bigger additional disk. The machines
-keep working without any change. A move keeps everything.
+keep working without any change.
+
+A move to another node keeps everything in local mode. The machines reach the server by its
+host name, so point the DNS record, or the port forward of the router, to the new node.
 
 In S3 mode the clone uses the same bucket as the source. Two servers must never write to the
 same repository, so the clone stays stopped on any node. Remove the source, then save the
-settings of the clone to start it.
+settings of the clone to start it. A move works the same way: the core removes the source at
+the end, and the new instance stays stopped. Point the DNS to the new node, then save the
+settings of the new instance to start it.
 
 ## Uninstall
 
