@@ -351,6 +351,12 @@ export default {
       this.loading.getConfiguration = false;
       this.focusElement("host");
     },
+    fail(field, message) {
+      this.error[field] = message;
+      if (!this.firstError) {
+        this.firstError = field;
+      }
+    },
     validateConfigureModule() {
       this.clearErrors(this);
       this.firstError = "";
