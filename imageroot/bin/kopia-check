@@ -137,8 +137,8 @@ def check_storage():
     kind = "storage_back" if reachable else "storage_unreachable"
     if not reachable:
         print(agent.SD_ERR + f"S3 bucket {settings['s3_bucket']} on {settings['s3_endpoint']} unreachable", file=sys.stderr)
-    # Without admins the state stays put, so the mail goes out once someone is set
-    if admins and send(admins, kind, bucket=settings["s3_bucket"], endpoint=settings["s3_endpoint"]):
+    # send() returns True without recipients: the state follows the bucket even with no admin set
+    if send(admins, kind, bucket=settings["s3_bucket"], endpoint=settings["s3_endpoint"]):
         alerts["storage_reachable"] = reachable
 
 

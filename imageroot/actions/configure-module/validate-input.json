@@ -202,7 +202,7 @@
         "s3_endpoint": {
             "type": "string",
             "maxLength": 255,
-            "pattern": "^(https?://)?[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$",
+            "pattern": "^$|^(https?://)?[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$",
             "description": "Host name of the S3 service, with an optional port. http:// turns TLS off, for a local server only."
         },
         "s3_region": {
@@ -212,7 +212,7 @@
         },
         "s3_bucket": {
             "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+            "pattern": "^$|^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
         },
         "s3_prefix": {
             "type": "string",

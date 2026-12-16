@@ -30,6 +30,11 @@ if owner or km.is_s3(data):
         reason, source = f"the repository is in the S3 bucket {data['s3_bucket']} of the source", "the source"
     print(agent.SD_WARNING + f"{reason}: remove {source}, then save the settings of {os.environ['MODULE_ID']} "
           "to start it", file=sys.stderr)
+    # The copied connection marker would let update-module start the clone on the bucket of the source
+    if os.path.exists(km.S3_CONNECTED):
+        os.remove(km.S3_CONNECTED)
+    # The backend stays the one of the source, whatever the first save sends
+    open(km.RESTORED, "w").close()
     # The core enables the units of the source at the end of the clone: keep the pod out of that
     # list, or it would fight the source for the port. configure-module enables it later.
     units = "default-target.clone-module"

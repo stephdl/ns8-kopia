@@ -527,20 +527,23 @@ def is_s3(settings=None):
     return settings.get("repository_backend") == "s3"
 
 
-# Written by 40repository and kopia-restart-server once a repository is connected, and by a restore,
-# which brings back a repository but not these files
+# Written by 40repository after a successful S3 connection
 S3_CONNECTED = ".s3-connected"
-SERVER_STARTED = ".server-config"
+# Written by restore-module and clone-module: the instance brings a repository without a connection
 RESTORED = ".restored"
 
 
 def locked_backend():
-    """The backend of the repository already in use, or an empty string while none was connected.
+    """The backend of the repository already in use, or an empty string while none exists.
 
     A module from before the S3 mode has no REPOSITORY_BACKEND but a local repository."""
-    if not any(os.path.exists(path) for path in (S3_CONNECTED, SERVER_STARTED, RESTORED)):
-        return ""
-    return os.environ.get("REPOSITORY_BACKEND") or "filesystem"
+    backend = os.environ.get("REPOSITORY_BACKEND") or "filesystem"
+    if os.path.exists(RESTORED):
+        return backend
+    if backend == "s3":
+        return backend if os.path.exists(S3_CONNECTED) else ""
+    path = volume_path()
+    return backend if path and os.path.exists(os.path.join(path, "data", "kopia.repository.f")) else ""
 
 
 def repository_in_backup(settings=None):
@@ -564,7 +567,8 @@ def s3_args(settings=None, has_ca=None):
     if settings["s3_region"]:
         args.append(f"--region={settings['s3_region']}")
     if settings["s3_prefix"]:
-        args.append(f"--prefix={settings['s3_prefix']}")
+        # Kopia glues the prefix to the blob names: without the slash it is not a folder
+        args.append(f"--prefix={settings['s3_prefix'].rstrip('/')}/")
     return args
 
 
