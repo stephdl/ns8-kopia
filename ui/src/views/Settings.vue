@@ -173,42 +173,14 @@
             />
             <template v-if="isS3">
               <NsTextInput
-                :label="$t('settings.s3_endpoint')"
-                placeholder="s3.example.org"
-                v-model.trim="s3Endpoint"
-                :helper-text="$t('settings.s3_endpoint_helper')"
-                :invalid-message="$t(error.s3_endpoint)"
+                :label="$t('settings.s3_url')"
+                placeholder="s3.example.org/bucket/kopia1"
+                v-model.trim="s3Url"
+                :helper-text="$t('settings.s3_url_helper')"
+                :invalid-message="$t(error.s3_url)"
                 :disabled="stillLoading"
                 class="mg-bottom maxwidth"
-                ref="s3_endpoint"
-              />
-              <NsTextInput
-                :label="$t('settings.s3_region')"
-                v-model.trim="s3Region"
-                :helper-text="$t('settings.s3_region_helper')"
-                :invalid-message="$t(error.s3_region)"
-                :disabled="stillLoading"
-                class="mg-bottom maxwidth"
-                ref="s3_region"
-              />
-              <NsTextInput
-                :label="$t('settings.s3_bucket')"
-                v-model.trim="s3Bucket"
-                :helper-text="$t('settings.s3_bucket_helper')"
-                :invalid-message="$t(error.s3_bucket)"
-                :disabled="stillLoading"
-                class="mg-bottom maxwidth"
-                ref="s3_bucket"
-              />
-              <NsTextInput
-                :label="$t('settings.s3_prefix')"
-                placeholder="kopia1/"
-                v-model.trim="s3Prefix"
-                :helper-text="$t('settings.s3_prefix_helper')"
-                :invalid-message="$t(error.s3_prefix)"
-                :disabled="stillLoading"
-                class="mg-bottom maxwidth"
-                ref="s3_prefix"
+                ref="s3_url"
               />
               <NsTextInput
                 :label="$t('settings.s3_access_key')"
@@ -234,32 +206,6 @@
                 class="mg-bottom maxwidth"
                 ref="s3_secret_key"
               />
-              <NsToggle
-                value="s3TlsVerify"
-                :label="$t('settings.s3_tls_verify')"
-                v-model="s3TlsVerify"
-                :disabled="stillLoading"
-                class="mg-bottom"
-              >
-                <template #tooltip>
-                  {{ $t("settings.s3_tls_verify_tooltip") }}
-                </template>
-                <template slot="text-left">{{
-                  $t("settings.disabled")
-                }}</template>
-                <template slot="text-right">{{
-                  $t("settings.enabled")
-                }}</template>
-              </NsToggle>
-              <cv-text-area
-                v-if="s3TlsVerify"
-                v-model="s3CaPem"
-                :label="$t('settings.s3_ca_pem')"
-                :helper-text="$t('settings.s3_ca_pem_helper')"
-                :disabled="stillLoading"
-                placeholder="-----BEGIN CERTIFICATE-----"
-                class="mg-bottom maxwidth"
-              />
               <NsTextInput
                 type="number"
                 min="1"
@@ -272,6 +218,50 @@
                 class="mg-bottom maxwidth"
                 ref="cache_size_gb"
               />
+              <!-- Same layout as the S3 form of the cluster backup: the rare options stay folded -->
+              <cv-accordion class="mg-bottom maxwidth">
+                <cv-accordion-item :open="isS3AdvancedOpen">
+                  <template slot="title">{{
+                    $t("settings.advanced")
+                  }}</template>
+                  <template slot="content">
+                    <NsTextInput
+                      :label="$t('settings.s3_region')"
+                      v-model.trim="s3Region"
+                      :helper-text="$t('settings.s3_region_helper')"
+                      :invalid-message="$t(error.s3_region)"
+                      :disabled="stillLoading"
+                      class="mg-bottom"
+                      ref="s3_region"
+                    />
+                    <NsToggle
+                      value="s3TlsVerify"
+                      :label="$t('settings.s3_tls_verify')"
+                      v-model="s3TlsVerify"
+                      :disabled="stillLoading"
+                      class="mg-bottom"
+                    >
+                      <template #tooltip>
+                        {{ $t("settings.s3_tls_verify_tooltip") }}
+                      </template>
+                      <template slot="text-left">{{
+                        $t("settings.disabled")
+                      }}</template>
+                      <template slot="text-right">{{
+                        $t("settings.enabled")
+                      }}</template>
+                    </NsToggle>
+                    <cv-text-area
+                      v-if="s3TlsVerify"
+                      v-model="s3CaPem"
+                      :label="$t('settings.s3_ca_pem')"
+                      :helper-text="$t('settings.s3_ca_pem_helper')"
+                      :disabled="stillLoading"
+                      placeholder="-----BEGIN CERTIFICATE-----"
+                    />
+                  </template>
+                </cv-accordion-item>
+              </cv-accordion>
             </template>
             <NsToggle
               v-else
@@ -337,6 +327,7 @@ import {
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
 import { passwordError } from "@/lib/password";
+import { joinS3Url, splitS3Url, S3_URL_PARTS } from "@/lib/s3url";
 
 export default {
   name: "Settings",
@@ -372,10 +363,9 @@ export default {
       isBackupRepository: true,
       backend: "filesystem",
       backendLocked: false,
-      s3Endpoint: "",
+      s3Url: "",
       s3Region: "",
-      s3Bucket: "",
-      s3Prefix: "",
+      isS3AdvancedOpen: false,
       s3AccessKey: "",
       s3SecretKey: "",
       s3KeysSet: false,
@@ -394,10 +384,8 @@ export default {
         admin_password: "",
         admin_password_confirm: "",
         repository_backend: "",
-        s3_endpoint: "",
+        s3_url: "",
         s3_region: "",
-        s3_bucket: "",
-        s3_prefix: "",
         s3_access_key: "",
         s3_secret_key: "",
         cache_size_gb: "",
@@ -457,11 +445,8 @@ export default {
         missing.push(this.$t("settings.admin_password"));
       }
       if (this.isS3) {
-        if (!this.s3Endpoint) {
-          missing.push(this.$t("settings.s3_endpoint"));
-        }
-        if (!this.s3Bucket) {
-          missing.push(this.$t("settings.s3_bucket"));
+        if (!this.s3Url) {
+          missing.push(this.$t("settings.s3_url"));
         }
         // Stored keys are kept when the fields stay empty
         if (!this.s3KeysSet && !this.s3AccessKey) {
@@ -527,13 +512,18 @@ export default {
       this.isBackupRepository = config.backup_repository;
       this.backend = config.repository_backend || "filesystem";
       this.backendLocked = !!config.backend_locked;
-      this.s3Endpoint = config.s3_endpoint || "";
+      this.s3Url = joinS3Url(
+        config.s3_endpoint || "",
+        config.s3_bucket || "",
+        config.s3_prefix || ""
+      );
       this.s3Region = config.s3_region || "";
-      this.s3Bucket = config.s3_bucket || "";
-      this.s3Prefix = config.s3_prefix || "";
       this.s3KeysSet = !!config.s3_keys_set;
       this.s3TlsVerify = config.s3_tls_verify !== false;
       this.s3CaPem = config.s3_ca_pem || "";
+      // A saved advanced option must not hide behind a folded section
+      this.isS3AdvancedOpen =
+        !!this.s3Region || !this.s3TlsVerify || !!this.s3CaPem;
       this.cacheSizeGb = config.cache_size_gb || 10;
       this.s3AccessKey = "";
       this.s3SecretKey = "";
@@ -578,19 +568,11 @@ export default {
     },
     validateS3() {
       // Same rules as validate-input.json, so the admin sees the field instead of a generic error
-      if (
-        !/^(https?:\/\/)?[A-Za-z0-9.-]+(:[0-9]{1,5})?\/?$/.test(this.s3Endpoint)
-      ) {
-        this.fail("s3_endpoint", "settings.s3_endpoint_invalid");
+      if (!splitS3Url(this.s3Url)) {
+        this.fail("s3_url", "settings.s3_url_invalid");
       }
       if (!/^[A-Za-z0-9-]*$/.test(this.s3Region)) {
         this.fail("s3_region", "settings.s3_region_invalid");
-      }
-      if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(this.s3Bucket)) {
-        this.fail("s3_bucket", "settings.s3_bucket_invalid");
-      }
-      if (!/^[A-Za-z0-9._/-]*$/.test(this.s3Prefix)) {
-        this.fail("s3_prefix", "settings.s3_prefix_invalid");
       }
       if (/\s/.test(this.s3AccessKey)) {
         this.fail("s3_access_key", "settings.s3_key_invalid");
@@ -608,14 +590,16 @@ export default {
       let focusAlreadySet = false;
       for (const validationError of validationErrors) {
         const param = validationError.parameter;
+        // The endpoint, bucket and prefix share one field, like in the cluster backup
+        const field = S3_URL_PARTS.includes(param) ? "s3_url" : param;
         // A key, translated by the template like the client side errors
-        this.error[param] = "settings." + validationError.error;
+        this.error[field] = "settings." + validationError.error;
         if (!focusAlreadySet) {
           if (param === "admin_password") {
             this.focusAdminPassword = { element: "newPassword" };
           } else if (param !== "repository_backend") {
             // The radio group has no ref: the notification under it shows that error
-            this.focusElement(param);
+            this.focusElement(field);
           }
           focusAlreadySet = true;
         }
@@ -635,11 +619,8 @@ export default {
         repository_backend: this.backend,
       };
       if (this.isS3) {
-        Object.assign(data, {
-          s3_endpoint: this.s3Endpoint,
+        Object.assign(data, splitS3Url(this.s3Url), {
           s3_region: this.s3Region,
-          s3_bucket: this.s3Bucket,
-          s3_prefix: this.s3Prefix,
           s3_tls_verify: this.s3TlsVerify,
           s3_ca_pem: this.s3CaPem,
           cache_size_gb: this.cacheSizeGb,
