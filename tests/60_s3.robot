@@ -17,8 +17,9 @@ Check if kopia can be installed with the S3 storage
     Should Be Equal As Integers    ${rc}  0
     &{output} =    Evaluate    ${output}
     Set Global Variable    ${s3_module_id}    ${output.module_id}
-    # The module containers reach the RustFS port published on the node through the pasta gateway
-    ${rc} =    Execute Command    api-cli run module/${s3_module_id}/configure-module --data '{"host": "${S3_HOST}", "admin_password": "Admin-pass-2026", "repository_backend": "s3", "s3_endpoint": "http://host.containers.internal:19000", "s3_bucket": "kopia-ci", "s3_prefix": "ci/", "s3_access_key": "ciaccess", "s3_secret_key": "cisecret123", "cache_size_gb": 2}'
+    # The module containers reach the RustFS port published on the node through the pasta gateway.
+    # 51516 sits in the ephemeral range, where an outgoing connection of the node can hold it
+    ${rc} =    Execute Command    api-cli run module/${s3_module_id}/configure-module --data '{"host": "${S3_HOST}", "client_port": 61516, "admin_password": "Admin-pass-2026", "repository_backend": "s3", "s3_endpoint": "http://host.containers.internal:19000", "s3_bucket": "kopia-ci", "s3_prefix": "ci/", "s3_access_key": "ciaccess", "s3_secret_key": "cisecret123", "cache_size_gb": 2}'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
     ${rc} =    Execute Command    ${AWS} s3 ls s3://kopia-ci/ci/kopia.repository
