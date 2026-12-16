@@ -616,8 +616,10 @@ def s3_connect_check(args, keys, ca_text, image):
 
 def storage_reachable(timeout=60):
     """Read one small blob through the server: False when the bucket does not answer."""
+    # timeout(1) inside the container: killing podman exec alone leaves kopia running there
+    script = f"timeout {timeout} {KOPIA} blob list --prefix=kopia.repository"
     try:
-        proc = kopia(["blob", "list", "--prefix=kopia.repository"], check=False, timeout=timeout)
+        proc = kopia([], script=script, check=False, timeout=timeout + 10)
     except subprocess.TimeoutExpired:
         return False
     return proc.returncode == 0
