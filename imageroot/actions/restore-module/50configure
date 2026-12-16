@@ -10,6 +10,7 @@
 # the machine accounts again from their hashes.
 # The client port stays the same so the machines reconnect unchanged. When another instance of
 # this node holds it, nothing starts: remove that instance, then save the settings of this one.
+# In S3 mode nothing starts either, on any node: the original instance may still use the bucket.
 
 import json
 import os
@@ -23,19 +24,26 @@ request = json.load(sys.stdin)
 data = kopia_configure.request_from_env(request["environment"])
 if not data["host"]:
     sys.exit(0)
-if not data["backup_repository"]:
+# The repository came back with the state: its backend must not change at the first save
+open(km.RESTORED, "w").close()
+s3 = km.is_s3(data)
+if not data["backup_repository"] and not s3:
     # The volume came back empty: the next apply imports the saved policies, also when it waits
     # for the admin to free the port
     open(km.POLICIES_PENDING, "w").close()
 owner = km.port_used_by_other_module(agent.redis_connect(), data["client_port"], os.environ["MODULE_ID"], os.environ["NODE_ID"])
-if owner:
-    print(agent.SD_WARNING + f"client port {data['client_port']} belongs to {owner} on this node: "
-          f"remove {owner}, then save the settings of {os.environ['MODULE_ID']} to start it, and check the "
-          f"snapshots: runagent -m {os.environ['MODULE_ID']} systemctl --user start kopia-verify-snapshots.service",
-          file=sys.stderr)
-    # The restored repository has its maintenance paused: an old pause makes kopia-check resume it once the server runs
-    with open(km.MAINTENANCE_PAUSED, "w") as f:
-        f.write("1970-01-01T00:00:00+00:00")
+if owner or s3:
+    if owner:
+        reason, source = f"client port {data['client_port']} belongs to {owner} on this node", owner
+    else:
+        reason, source = f"the repository is in the S3 bucket {data['s3_bucket']}", "the original instance if it still runs"
+    print(agent.SD_WARNING + f"{reason}: remove {source}, then save the settings of {os.environ['MODULE_ID']} "
+          f"to start it, and check the snapshots: runagent -m {os.environ['MODULE_ID']} systemctl --user start "
+          "kopia-verify-snapshots.service", file=sys.stderr)
+    if not s3:
+        # The restored repository has its maintenance paused: an old pause makes kopia-check resume it once the server runs
+        with open(km.MAINTENANCE_PAUSED, "w") as f:
+            f.write("1970-01-01T00:00:00+00:00")
     sys.exit(0)
 response = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data=data)
 agent.assert_exp(response["exit_code"] == 0, "configure-module failed")

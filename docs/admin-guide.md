@@ -102,7 +102,16 @@ only connect outbound, so open nothing on them. A laptop on a network that allow
 | `compression` | Policies | `zstd` | Kopia compression names |
 | `excludes` | Policies | none | one gitignore rule per line, added to the built-in patterns: caches, temp folders, trash, `node_modules`, Windows swap files, Windows files locked during a session. The built-in patterns always apply and module updates keep them current |
 | `verify_percent` | Policies | 10 | 0 to 100 |
-| `backup_repository` | Settings | `true` | `false` keeps the repository out of the cluster backup |
+| `backup_repository` | Settings | `true` | `false` keeps the repository out of the cluster backup. Ignored in S3 mode |
+| `repository_backend` | Settings | `filesystem` | `filesystem` or `s3`, set at the first configuration and then fixed |
+| `s3_endpoint` | Settings | | host name of the S3 service with an optional port. `http://` turns TLS off |
+| `s3_region` | Settings | empty | letters, digits and hyphens |
+| `s3_bucket` | Settings | | an existing bucket |
+| `s3_prefix` | Settings | empty | folder in the bucket. The module adds the final `/` when it is missing |
+| `s3_access_key`, `s3_secret_key` | Settings | | write only, omit to keep the stored ones |
+| `s3_tls_verify` | Settings | `true` | `false` skips the certificate check |
+| `s3_ca_pem` | Settings | empty | PEM of the certificate authority of a local S3 service |
+| `cache_size_gb` | Settings | 10 | 1 to 1000 |
 | `owner_alert_hours` | Alerts | 48 | 1 to 8760 |
 | `admin_alert_hours` | Alerts | 96 | 1 to 8760 |
 | `admin_recipients` | Alerts | none | mail addresses |
@@ -119,6 +128,121 @@ pack exists, then downloads and checks the share of data set on the Policies pag
 the whole repository is read again within a few months. At 0 % no data is read and silent
 corruption goes unnoticed. A check stops after 6 days and 23 hours: the Status page then
 shows it as not finished, with no error mail, and you should lower the share.
+
+## S3 storage
+
+By default the repository lives in the `kopia-repository` volume, on the disk of the node. In
+S3 mode it lives in a bucket and the node keeps only the `kopia-cache` volume. The machines see
+no difference: they talk to the same server, on the same port, with the same certificate.
+
+Choose it when the disk of the node is small or expensive to grow, for example on a VPS, or
+when a local S3 server already holds the storage, such as RustFS, Garage, Ceph or a NAS.
+
+The storage is chosen at the first save of Settings and cannot change from the UI after that.
+To move an existing repository, follow [Move the repository by hand](#move-the-repository-by-hand).
+
+From the command line:
+
+```sh
+api-cli run module/kopia1/configure-module --data '{"host": "kopia.example.org", "admin_password": "Admin-pass-2026", "repository_backend": "s3", "s3_endpoint": "s3.example.org", "s3_bucket": "kopia-backups", "s3_prefix": "kopia1/", "s3_access_key": "<ACCESS_KEY>", "s3_secret_key": "<SECRET_KEY>"}'
+```
+
+Create the bucket first at the provider. The module does not create it. Pick one in the same
+region as the node: every blob of every backup goes through that link. A prefix lets several
+servers share one bucket. The keys are stored in the module secrets and kept in the cluster
+backup. They need read, write, list and delete rights on the bucket.
+
+In Settings, choose **S3 bucket** and fill in one URL with the host, the bucket and the
+folder, for example `s3.example.org/kopia-backups/kopia1`, like the S3 form of the cluster
+backup. Then the two keys and the cache size. The region and the certificate options are under
+**Advanced**.
+
+For a local server with a self-signed certificate, paste its certificate authority under
+**Advanced**.
+Turning off the certificate check also works, but anyone on the path can then read the keys.
+An endpoint that starts with `http://` turns TLS off: use it only on a trusted network.
+
+Things to know before choosing it:
+
+- Every machine backup is limited by the upload of the node. The cache speeds up reads, not
+  writes. Several first backups at the same time share the same link.
+- If the bucket does not answer, backups fail. The Status page shows it and the admins get a
+  mail, then another one when it is back.
+- A full restore runs at the download speed of the bucket. A file or a folder comes back fast.
+- Maintenance and the integrity check read blobs. Some providers bill that traffic.
+- The bucket holds the only copy of the backups. Prefer a provider with several zones, or turn
+  on versioning on the bucket. Object Lock is not handled by the module yet.
+- The repository password opens the bucket. Keep a copy outside the server.
+- Contabo Object Storage was limited to about 80 Mbit/s at the time of writing. A first backup
+  of 1 TB then takes about 30 hours. Check the current limit with the provider.
+
+A bigger cache, set in Settings, means fewer downloads from the bucket. It sits on the disk of
+the node. The Status page shows the use of that disk instead of the repository disk.
+
+### Move the repository by hand
+
+This moves a local repository to a bucket, or back. It is the same repository, with the same
+ID and password, so the history stays and the machines need no new script. It runs in two
+passes to keep the server stopped only a few minutes. Replace `kopia1`, the bucket and the
+endpoint with yours, and put the keys in the environment of the commands. Add to every Kopia
+command the flags your service needs: `--disable-tls` for an `http://` endpoint,
+`--region=...`, or `--disable-tls-verification` for a self-signed certificate.
+
+1. With the server running, copy the repository. This is the long part, backups go on.
+
+   ```sh
+   runagent -m kopia1 podman exec -e AWS_ACCESS_KEY_ID=<ACCESS_KEY> -e AWS_SECRET_ACCESS_KEY=<SECRET_KEY> \
+       kopia-server kopia repository sync-to s3 --bucket=kopia-backups --prefix=kopia1/ \
+       --endpoint=s3.example.org --parallel=8
+   ```
+
+2. Stop the server and the timers.
+
+   ```sh
+   runagent -m kopia1 systemctl --user stop kopia-check.timer kopia-verify.timer kopia-server.service
+   ```
+
+3. Copy what changed since step 1. This is short. Run it in a one-off container, since the
+   server is stopped:
+
+   ```sh
+   runagent -m kopia1 sh -c 'podman run --rm --env-file secrets/kopia.env \
+       -e AWS_ACCESS_KEY_ID=<ACCESS_KEY> -e AWS_SECRET_ACCESS_KEY=<SECRET_KEY> \
+       -v kopia-repository:/repo -v kopia-config:/app/config -v kopia-cache:/app/cache \
+       --entrypoint kopia $KOPIA_IMAGE repository sync-to s3 --bucket=kopia-backups --prefix=kopia1/ \
+       --endpoint=s3.example.org --parallel=8 --delete'
+   ```
+
+4. Connect the server to the bucket, with the same one-off container and
+   `repository connect s3 --bucket=kopia-backups --prefix=kopia1/ --endpoint=s3.example.org
+   --override-username=server --override-hostname=kopia` as the command. Then start the server:
+
+   ```sh
+   runagent -m kopia1 systemctl --user start kopia-server.service
+   ```
+
+5. Save the S3 settings, with the keys. The module checks that the running server already
+   uses the bucket and accepts the change, then starts the timers again.
+
+   ```sh
+   api-cli run module/kopia1/configure-module --data '{"repository_backend": "s3", "s3_endpoint": "s3.example.org", "s3_bucket": "kopia-backups", "s3_prefix": "kopia1/", "s3_access_key": "<ACCESS_KEY>", "s3_secret_key": "<SECRET_KEY>"}'
+   ```
+
+6. Check the snapshots, then empty the old volume only once you trust the bucket.
+
+   ```sh
+   runagent -m kopia1 systemctl --user start kopia-verify-snapshots.service
+   ```
+
+The way back follows the same steps with `sync-to filesystem --path=/repo/data` and
+`connect filesystem --path=/repo/data`, without the keys, then a save with
+`"repository_backend": "filesystem"`. Check first that the local disk has room for the whole
+repository. An instance created in S3 mode has no `data` folder in its volume yet, so create it
+before step 1:
+
+```sh
+runagent -m kopia1 podman exec kopia-server mkdir -p /repo/data
+```
 
 ## Enroll a machine
 
@@ -370,7 +494,7 @@ from there.
 ## Alerts
 
 `kopia-check` runs every hour. Without admin recipients, only the owners get the late
-mails, and nobody gets the verification failures. A machine that never backed up counts from the day its
+mails, and nobody gets the verification failures or the S3 storage mails. A machine that never backed up counts from the day its
 account was created. A desktop without folders backs up nothing, so it gets the late mails
 too. One mail goes out when a threshold is crossed, never one per run.
 
@@ -382,6 +506,8 @@ too. One mail goes out when a threshold is crossed, never one per run.
 | Backup with errors | `Backup with errors: <machine>` | owner and admin recipients | the newest backup of a folder could not read some files |
 | Errors cleared | `No backup errors anymore: <machine>` | owner and admin recipients | no enabled folder has errors in its newest backup anymore: a clean backup, or the folder was disabled or removed |
 | Verification failed | `Backup verification failed on <host>` | admin recipients | the weekly integrity check finds errors |
+| S3 storage unreachable | `S3 storage unreachable on <host>` | admin recipients | in S3 mode, the hourly check cannot read the bucket |
+| S3 storage back | `S3 storage back on <host>` | admin recipients | the bucket answers again |
 | Test | `Kopia test mail from <host>` | the address typed on the Alerts page | the admin clicks "Send test mail" |
 
 A machine that comes back from the admin level to the owner level gets no mail: it backed up
@@ -423,6 +549,11 @@ then has no copy off the node: if its disk dies, the history of every machine is
 The backup does not protect against an attacker who is root on the node: restic needs to
 delete in the destination to prune, so the same access can wipe it.
 
+In S3 mode the cluster backup never holds the repository, whatever the setting: the bucket is
+the repository. It holds the settings, the secrets with the S3 keys, the machine accounts and
+the policies, a few kilobytes. Kopia maintenance is not paused. Send the cluster backup to
+another provider than the bucket, so one outage or one stolen account does not take both.
+
 ### Restore
 
 Restore on the same or another node gives the same certificate, the same passwords and the
@@ -450,6 +581,11 @@ interval of the policy, 4 hours by default. To back up at once, the user clicks 
 button of the **Snapshots** tab, then **Snapshot Now** next to each folder. Expect a heavy load
 on the network and the server while every machine sends all its data again.
 
+In S3 mode the restored instance always stays stopped, on any node, because the original one
+may still use the bucket. Remove the original instance if it still runs, then save the
+settings of the restored one: it connects to the bucket and the machines come back with
+their history.
+
 The restore keeps the client port. On a node where another instance holds it, the restored
 instance stays stopped. Remove the other instance, save the settings of the restored one to
 start it, then run the snapshot check by hand:
@@ -465,7 +601,16 @@ backup setting. A clone is a full copy: same host, same client port, same certif
 machine accounts. On another node it starts at once. On the same node the source still holds
 the port and the route, so the clone stays stopped. Remove the old instance, then save the settings of the clone to
 start it. This is the way to move the repository to a bigger additional disk. The machines
-keep working without any change. A move keeps everything.
+keep working without any change.
+
+A move to another node keeps everything in local mode. The machines reach the server by its
+host name, so point the DNS record, or the port forward of the router, to the new node.
+
+In S3 mode the clone uses the same bucket as the source. Two servers must never write to the
+same repository, so the clone stays stopped on any node. Remove the source, then save the
+settings of the clone to start it. A move works the same way: the core removes the source at
+the end, and the new instance stays stopped. Point the DNS to the new node, then save the
+settings of the new instance to start it.
 
 ## Uninstall
 

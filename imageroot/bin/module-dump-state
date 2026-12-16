@@ -15,14 +15,18 @@ import sys
 from datetime import datetime, timezone
 import kopia_module as km
 
-backup_repository = km.read_settings()["backup_repository"]
+settings = km.read_settings()
+# In S3 mode the volume is empty: the repository lives in the bucket and nothing is paused
+backup_repository = km.repository_in_backup(settings)
 km.write_state_exclude(backup_repository)
-if not backup_repository:
+if km.is_s3(settings):
+    print("Kopia repository in the S3 bucket, out of the backup", file=sys.stderr)
+elif not backup_repository:
     print("Kopia repository left out of the backup", file=sys.stderr)
 
 if subprocess.run(["systemctl", "--user", "-q", "is-active", "kopia-server.service"]).returncode != 0:
     # No server, no maintenance and no writes: the volume is already still, and the last policies dump stays
-    if not backup_repository and not os.path.exists(km.POLICIES_DUMP):
+    if not backup_repository and not km.is_s3(settings) and not os.path.exists(km.POLICIES_DUMP):
         print("Kopia server stopped and no saved policies: a restore of this backup gives no folders",
               file=sys.stderr)
     sys.exit(0)

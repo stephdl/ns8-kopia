@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env python3
 
 #
 # Copyright (C) 2026 Nethesis S.r.l.
@@ -7,25 +7,37 @@
 
 # Create the repository once. An existing repository is only connected, never created again or wiped.
 # The fixed identity server@kopia owns the maintenance, so a host change does not stop it.
+# In S3 mode the connection is made again when the bucket settings or the keys change.
 
-set -e
-exec 1>&2
+import os
+import subprocess
+import sys
+import kopia_module as km
 
-for vol in kopia-repository kopia-config kopia-cache; do
-    podman volume exists "${vol}" || podman volume create "${vol}" >/dev/null
-done
+# km.S3_CONNECTED holds what the S3 connection was made with: kopia-config is not in the cluster
+# backup, so a restore connects again
 
-if systemctl --user -q is-active kopia-server.service; then
-    exit 0
-fi
-
-podman run --rm -i --env-file ./secrets/kopia.env \
-    --volume kopia-repository:/repo:z --volume kopia-config:/app/config:z \
-    --volume kopia-cache:/app/cache:z \
-    --entrypoint /bin/sh "${KOPIA_IMAGE}" -s <<'SCRIPT'
+SCRIPT = r'''
 set -e
 kopia() { command kopia --disable-file-logging --disable-content-log "$@"; }
 identity="--override-username=server --override-hostname=kopia"
+backend="$1"; reconnect="$2"; cache_mb="$3"; may_create="$4"; shift 4
+if [ "$backend" = s3 ]; then
+    if [ "$reconnect" != 1 ] && [ -f /app/config/repository.config ] && kopia repository status >/dev/null 2>&1; then
+        echo "Repository already connected"
+    elif out=$(kopia repository connect s3 "$@" $identity 2>&1); then
+        echo "Connected the repository in the bucket"
+    elif [ "$may_create" = 1 ] && echo "$out" | grep -q "repository not initialized"; then
+        echo "Creating the repository in the bucket"
+        kopia repository create s3 "$@" $identity
+    else
+        # Wrong keys, or a place without the repository once one exists: never start a new one there
+        echo "$out"
+        exit 1
+    fi
+    kopia cache set --content-cache-size-mb="$cache_mb"
+    exit 0
+fi
 if [ -f /app/config/repository.config ] && kopia repository status >/dev/null 2>&1; then
     echo "Repository already connected"
 elif [ -f /repo/data/kopia.repository.f ]; then
@@ -42,4 +54,51 @@ free_kb=$(df -Pk /repo | awk 'NR==2 {print $4}')
 if [ ! -f "$reserve" ] && [ "$free_kb" -gt 3145728 ]; then
     fallocate -l 1G "$reserve" || dd if=/dev/zero of="$reserve" bs=1M count=1024 status=none
 fi
-SCRIPT
+'''
+
+# The step output must stay empty: everything goes to the log, children included
+sys.stdout = sys.stderr
+
+for vol in ("kopia-repository", "kopia-config", "kopia-cache"):
+    if subprocess.run(["podman", "volume", "exists", vol], stdout=sys.stderr).returncode != 0:
+        subprocess.run(["podman", "volume", "create", vol], check=True, stdout=subprocess.DEVNULL)
+
+settings = km.read_settings()
+running = subprocess.run(["systemctl", "--user", "-q", "is-active", "kopia-server.service"]).returncode == 0
+args, fingerprint, reconnect = [], "", False
+if km.is_s3(settings):
+    args = km.s3_args(settings)
+    secrets = km.read_env()
+    ca = open(km.S3_CA).read() if os.path.exists(km.S3_CA) else ""
+    fingerprint = km.s3_fingerprint(args, [secrets.get(k, "") for k in km.S3_SECRETS], ca)
+    try:
+        reconnect = open(km.S3_CONNECTED).read().strip() != fingerprint
+    except FileNotFoundError:
+        reconnect = True
+
+if running:
+    if not reconnect:
+        if km.is_s3(settings):
+            # Saved in repository.config: kopia-restart-server restarts the server when the size changed
+            km.kopia(["cache", "set", f"--content-cache-size-mb={settings['cache_size_gb'] * 1024}"])
+        sys.exit(0)
+    # 80start_services starts it again with the new connection
+    print("S3 settings changed: stopping the Kopia server to connect again")
+    subprocess.run(["systemctl", "--user", "stop", "kopia-server.service"], check=True, stdout=sys.stderr)
+
+proc = subprocess.run(["podman", "run", "--rm", "-i", "--env-file", km.KOPIA_ENV,
+                       "--volume", "kopia-repository:/repo:z", "--volume", "kopia-config:/app/config:z",
+                       "--volume", "kopia-cache:/app/cache:z", "--volume", "./certs:/certs:ro,z",
+                       "--entrypoint", "/bin/sh", os.environ["KOPIA_IMAGE"], "-c", SCRIPT, "repository",
+                       settings["repository_backend"], "1" if reconnect else "0",
+                       str(settings["cache_size_gb"] * 1024),
+                       # 05validate_storage already refused an empty place for a repository in use
+                       "0" if km.locked_backend() else "1"] + args, stdout=sys.stderr)
+if proc.returncode != 0:
+    if running:
+        # A failed connect leaves the previous one in place: keep the backups running with it
+        subprocess.run(["systemctl", "--user", "start", "kopia-server.service"], stdout=sys.stderr)
+    sys.exit("cannot connect the Kopia repository, check the storage settings")
+if fingerprint:
+    with open(km.S3_CONNECTED, "w") as f:
+        f.write(fingerprint + "\n")

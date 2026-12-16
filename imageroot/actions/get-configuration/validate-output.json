@@ -16,6 +16,16 @@
         "route_missing": {"type": "boolean"},
         "excludes": {"type": "array", "items": {"type": "string"}},
         "default_excludes": {"type": "array", "items": {"type": "string"}},
-        "admin_recipients": {"type": "array", "items": {"type": "string"}}
+        "admin_recipients": {"type": "array", "items": {"type": "string"}},
+        "repository_backend": {"type": "string", "enum": ["filesystem", "s3"]},
+        "backend_locked": {"type": "boolean", "description": "The backend was chosen at the first configuration and cannot change from the UI."},
+        "s3_endpoint": {"type": "string"},
+        "s3_region": {"type": "string"},
+        "s3_bucket": {"type": "string"},
+        "s3_prefix": {"type": "string"},
+        "s3_tls_verify": {"type": "boolean"},
+        "s3_keys_set": {"type": "boolean", "description": "Both S3 keys are stored. The keys themselves are never returned."},
+        "s3_ca_pem": {"type": "string", "description": "Certificate authority of the S3 service, empty when none."},
+        "cache_size_gb": {"type": "integer"}
     }
 }

@@ -30,6 +30,19 @@
             "alert_language": "en",
             "verify_percent": 10,
             "backup_repository": true
+        },
+        {
+            "host": "kopia.example.org",
+            "admin_password": "Admin-pass-2026",
+            "repository_backend": "s3",
+            "s3_endpoint": "eu2.contabostorage.com",
+            "s3_region": "",
+            "s3_bucket": "kopia-backups",
+            "s3_prefix": "kopia1/",
+            "s3_access_key": "<ACCESS_KEY>",
+            "s3_secret_key": "<SECRET_KEY>",
+            "s3_tls_verify": true,
+            "cache_size_gb": 20
         }
     ],
     "type": "object",
@@ -177,6 +190,64 @@
         "backup_repository": {
             "type": "boolean",
             "description": "Copy the repository volume in the cluster backup. Off, the backup keeps the settings, the machine accounts and the folder list, and a restore starts with an empty repository."
+        },
+        "repository_backend": {
+            "type": "string",
+            "enum": [
+                "filesystem",
+                "s3"
+            ],
+            "description": "Where the repository lives: filesystem in the kopia-repository volume, s3 in a bucket. Set at the first configuration, then fixed."
+        },
+        "s3_endpoint": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^$|^(https?://)?[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$",
+            "description": "Host name of the S3 service, with an optional port. http:// turns TLS off, for a local server only."
+        },
+        "s3_region": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9-]*$"
+        },
+        "s3_bucket": {
+            "type": "string",
+            "pattern": "^$|^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+        },
+        "s3_prefix": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9._/-]*$",
+            "description": "Folder of the repository in the bucket. End it with a slash, for example kopia1/."
+        },
+        "s3_access_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\s]+$",
+            "description": "Omit to keep the current one."
+        },
+        "s3_secret_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\s]+$",
+            "description": "Omit to keep the current one. Never returned."
+        },
+        "s3_tls_verify": {
+            "type": "boolean",
+            "description": "Check the certificate of the S3 service. Off for a local server with a self-signed certificate and no CA given."
+        },
+        "s3_ca_pem": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "Certificate authority of a local S3 service, PEM. Empty removes it, omit to keep it."
+        },
+        "cache_size_gb": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Size of the local content cache in front of the bucket."
         }
     }
 }

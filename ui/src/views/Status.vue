@@ -63,14 +63,42 @@
       <cv-column>
         <NsInlineNotification
           kind="warning"
-          :title="$t('status.disk_almost_full_title')"
+          :title="
+            isS3
+              ? $t('status.cache_almost_full_title')
+              : $t('status.disk_almost_full_title')
+          "
           :description="
-            $t('status.disk_almost_full_description', {
-              percent: health.disk.percent,
+            $t(
+              isS3
+                ? 'status.cache_almost_full_description'
+                : 'status.disk_almost_full_description',
+              {
+                percent: health.disk.percent,
+              }
+            )
+          "
+          :actionLabel="
+            isS3 ? $t('status.go_to_settings') : $t('status.go_to_policies')
+          "
+          @action="goToAppPage(instanceName, isS3 ? 'settings' : 'policies')"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
+    <cv-row v-if="isStorageUnreachable">
+      <cv-column>
+        <NsInlineNotification
+          kind="error"
+          :title="$t('status.storage_unreachable_title')"
+          :description="
+            $t('status.storage_unreachable_description', {
+              bucket: health.storage.bucket,
+              endpoint: health.storage.endpoint,
             })
           "
-          :actionLabel="$t('status.go_to_policies')"
-          @action="goToAppPage(instanceName, 'policies')"
+          :actionLabel="$t('status.go_to_settings')"
+          @action="goToAppPage(instanceName, 'settings')"
           :showCloseButton="false"
         />
       </cv-column>
@@ -208,7 +236,7 @@
             v-if="isConfigured"
             light
             :title="diskTitle"
-            :description="$t('status.disk')"
+            :description="isS3 ? $t('status.cache_disk') : $t('status.disk')"
             :icon="DataBase32"
             :loading="loading.getHealth"
             class="min-height-card"
@@ -239,6 +267,28 @@
                     {{ $t("status.disk_mount", { mount: health.disk.mount }) }}
                   </div>
                 </template>
+              </div>
+            </template>
+          </NsInfoCard>
+          <NsInfoCard
+            v-if="isConfigured && isS3"
+            light
+            :title="storageTitle"
+            :description="$t('status.storage')"
+            :icon="Cloud32"
+            :loading="loading.getHealth"
+            class="min-height-card"
+          >
+            <template slot="content">
+              <div class="card-rows">
+                <div class="card-row">
+                  {{
+                    $t("status.storage_bucket", {
+                      bucket: health.storage.bucket,
+                      endpoint: health.storage.endpoint,
+                    })
+                  }}
+                </div>
               </div>
             </template>
           </NsInfoCard>
@@ -594,6 +644,7 @@ import RestartModuleModal from "@/components/RestartModuleModal.vue";
 import Restart20 from "@carbon/icons-vue/es/restart/20";
 import Devices32 from "@carbon/icons-vue/es/devices/32";
 import Checkmark32 from "@carbon/icons-vue/es/checkmark/32";
+import Cloud32 from "@carbon/icons-vue/es/cloud/32";
 import {
   QueryParamService,
   TaskService,
@@ -640,6 +691,7 @@ export default {
       health: {
         server: "",
         disk: null,
+        storage: { backend: "filesystem" },
         certificate: null,
         verify: null,
       },
@@ -652,6 +704,7 @@ export default {
       Restart20,
       Devices32,
       Checkmark32,
+      Cloud32,
       loading: {
         getConfiguration: false,
         getStatus: false,
@@ -728,6 +781,22 @@ export default {
         !!this.health.certificate &&
         this.health.certificate.days_left <= CERTIFICATE_WARNING_DAYS
       );
+    },
+    isS3() {
+      return !!this.health.storage && this.health.storage.backend === "s3";
+    },
+    // null while the server is stopped: nothing is known about the bucket then
+    isStorageUnreachable() {
+      return this.isS3 && this.health.storage.reachable === false;
+    },
+    storageTitle() {
+      if (this.health.storage.reachable === true) {
+        return this.$t("status.storage_reachable");
+      }
+      if (this.health.storage.reachable === false) {
+        return this.$t("status.storage_unreachable");
+      }
+      return "-";
     },
     diskTitle() {
       return this.health.disk

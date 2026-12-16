@@ -126,6 +126,22 @@ def check_errors(statuses):
             with_errors[name] = has_errors
 
 
+def check_storage():
+    """In S3 mode, one mail to the admins when the bucket stops answering, one when it is back."""
+    if not km.is_s3(settings) or km.server_status() != 401:
+        # Without a running server the check cannot tell a bucket problem from a stopped server
+        return
+    reachable = km.storage_reachable()
+    if reachable == alerts.get("storage_reachable", True):
+        return
+    kind = "storage_back" if reachable else "storage_unreachable"
+    if not reachable:
+        print(agent.SD_ERR + f"S3 bucket {settings['s3_bucket']} on {settings['s3_endpoint']} unreachable", file=sys.stderr)
+    # send() returns True without recipients: the state follows the bucket even with no admin set
+    if send(admins, kind, bucket=settings["s3_bucket"], endpoint=settings["s3_endpoint"]):
+        alerts["storage_reachable"] = reachable
+
+
 # Longer than any backup should take: past it, the backup failed and the core skipped the resume
 PAUSE_LIMIT_HOURS = 24
 
@@ -151,6 +167,7 @@ def resume_stale_maintenance():
 
 
 resume_stale_maintenance()
+check_storage()
 ok = check_machines()
 tmp = ALERTS + ".tmp"
 with open(tmp, "w") as f:

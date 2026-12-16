@@ -28,5 +28,12 @@ config = {
     "route_missing": bool(host) and km.own_route() == {},
 }
 config.update(km.read_settings())
+config["backend_locked"] = bool(km.locked_backend())
+config["s3_keys_set"] = all(secrets.get(key) for key in km.S3_SECRETS)
+try:
+    with open(km.S3_CA) as f:
+        config["s3_ca_pem"] = f.read()
+except FileNotFoundError:
+    config["s3_ca_pem"] = ""
 config["default_excludes"] = km.DEFAULT_EXCLUDES
 json.dump(config, fp=sys.stdout)
