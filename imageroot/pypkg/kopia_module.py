@@ -462,6 +462,14 @@ SETTINGS = {
     "alert_language": ("ALERT_LANGUAGE", "en", str),
     "verify_percent": ("VERIFY_PERCENT", 10, int),
     "backup_repository": ("BACKUP_REPOSITORY", True, bool),
+    # filesystem keeps the repository in the kopia-repository volume, s3 in a bucket. Fixed at the first configuration
+    "repository_backend": ("REPOSITORY_BACKEND", "filesystem", str),
+    "s3_endpoint": ("S3_ENDPOINT", "", str),
+    "s3_region": ("S3_REGION", "", str),
+    "s3_bucket": ("S3_BUCKET", "", str),
+    "s3_prefix": ("S3_PREFIX", "", str),
+    "s3_tls_verify": ("S3_TLS_VERIFY", True, bool),
+    "cache_size_gb": ("CACHE_SIZE_GB", 10, int),
 }
 
 
@@ -507,6 +515,105 @@ def settings_to_env(data):
     if "excludes" in data:
         data = dict(data, excludes=extra_excludes(data["excludes"]))
     return {var: _encode(data[field], kind) for field, (var, _, kind) in SETTINGS.items() if field in data}
+
+
+# Under certs/ so the cluster backup keeps it, read by the containers in /certs
+S3_CA = "certs/s3-ca.pem"
+S3_SECRETS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
+
+
+def is_s3(settings=None):
+    settings = settings or read_settings()
+    return settings.get("repository_backend") == "s3"
+
+
+# Written by 40repository and kopia-restart-server once a repository is connected, and by a restore,
+# which brings back a repository but not these files
+S3_CONNECTED = ".s3-connected"
+SERVER_STARTED = ".server-config"
+RESTORED = ".restored"
+
+
+def locked_backend():
+    """The backend of the repository already in use, or an empty string while none was connected.
+
+    A module from before the S3 mode has no REPOSITORY_BACKEND but a local repository."""
+    if not any(os.path.exists(path) for path in (S3_CONNECTED, SERVER_STARTED, RESTORED)):
+        return ""
+    return os.environ.get("REPOSITORY_BACKEND") or "filesystem"
+
+
+def repository_in_backup(settings=None):
+    """The cluster backup copies the repository volume only when it holds the repository."""
+    settings = settings or read_settings()
+    return not is_s3(settings) and settings["backup_repository"]
+
+
+def s3_args(settings=None, has_ca=None):
+    """Storage flags of kopia repository create and connect s3. The keys come from kopia.env."""
+    settings = settings or read_settings()
+    endpoint = settings["s3_endpoint"]
+    scheme, _, rest = endpoint.partition("://")
+    args = [f"--bucket={settings['s3_bucket']}", f"--endpoint={(rest if rest else endpoint).rstrip('/')}"]
+    if rest and scheme == "http":
+        args.append("--disable-tls")
+    elif not settings["s3_tls_verify"]:
+        args.append("--disable-tls-verification")
+    elif os.path.exists(S3_CA) if has_ca is None else has_ca:
+        args.append("--root-ca-pem-path=/" + S3_CA)
+    if settings["s3_region"]:
+        args.append(f"--region={settings['s3_region']}")
+    if settings["s3_prefix"]:
+        args.append(f"--prefix={settings['s3_prefix']}")
+    return args
+
+
+def connected_backend():
+    """Storage type the running server uses (filesystem or s3), None when it does not answer."""
+    try:
+        return kopia_json(["repository", "status"])["storage"]["type"]
+    except (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return None
+
+
+def s3_fingerprint(args, keys, ca_text):
+    """What an S3 connection depends on: a change means connecting again."""
+    return hashlib.sha256("\n".join(list(args) + list(keys) + [ca_text]).encode()).hexdigest()
+
+
+def s3_connect_check(args, keys, ca_text, image):
+    """Try to connect with a throwaway config: (ok, missing). missing is True when the place holds no repository."""
+    check_env = "secrets/s3-check.env"
+    check_ca = "secrets/s3-check-ca.pem"
+    _write_private(check_env, "".join(f"{name}={value}\n" for name, value in zip(S3_SECRETS, keys)))
+    _write_private(check_ca, ca_text)
+    try:
+        # The authority to try sits where s3_args expects the saved one
+        proc = subprocess.run(["podman", "run", "--rm", "--env-file", KOPIA_ENV, "--env-file", check_env,
+                               "--volume", f"./{check_ca}:/{S3_CA}:ro,z", "--entrypoint", "kopia", image,
+                               "--disable-file-logging", "--disable-content-log",
+                               "repository", "connect", "s3", "--config-file=/tmp/check.config",
+                               "--cache-directory=/tmp/cache"] + list(args),
+                              capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        log("S3 connection check timed out")
+        return False, False
+    finally:
+        os.remove(check_env)
+        os.remove(check_ca)
+    if proc.returncode == 0:
+        return True, False
+    log(proc.stderr.strip())
+    return False, "repository not initialized" in proc.stderr
+
+
+def storage_reachable(timeout=60):
+    """Read one small blob through the server: False when the bucket does not answer."""
+    try:
+        proc = kopia(["blob", "list", "--prefix=kopia.repository"], check=False, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return False
+    return proc.returncode == 0
 
 
 def effective_excludes(settings):

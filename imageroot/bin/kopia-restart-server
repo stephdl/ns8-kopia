@@ -11,7 +11,7 @@
 set -e
 exec 1>&2
 
-fingerprint=$( (grep -E '^(TRAEFIK_HOST|CLIENT_PORT|KOPIA_IMAGE)=' environment; cat secrets/kopia.env certs/client.pem) | sha256sum | cut -d' ' -f1)
+fingerprint=$( (grep -E '^(TRAEFIK_HOST|CLIENT_PORT|KOPIA_IMAGE|CACHE_SIZE_GB)=' environment; cat secrets/kopia.env certs/client.pem) | sha256sum | cut -d' ' -f1)
 if [[ "$1" == "--force" || "$(cat .server-config 2>/dev/null)" != "${fingerprint}" ]] || ! systemctl --user -q is-active kopia-server.service; then
     systemctl --user restart kopia.service kopia-server.service
 fi

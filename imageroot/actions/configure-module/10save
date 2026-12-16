@@ -19,6 +19,9 @@ if "client_port" in data:
 elif "CLIENT_PORT" not in os.environ:
     # A second instance on the node starts on the next free port
     env["CLIENT_PORT"] = str(km.free_port(agent.redis_connect()))
+if "repository_backend" not in data and "REPOSITORY_BACKEND" not in os.environ:
+    # Written once so 05validate_storage can lock it, also for an install from before the S3 mode
+    data["repository_backend"] = "filesystem"
 env.update(km.settings_to_env(data))
 for key, value in env.items():
     agent.set_env(key, value)
@@ -26,7 +29,19 @@ for key, value in env.items():
 secrets = km.read_env()
 if data.get("admin_password"):
     secrets["KOPIA_SERVER_PASSWORD"] = data["admin_password"]
+if data.get("s3_access_key"):
+    secrets["AWS_ACCESS_KEY_ID"] = data["s3_access_key"]
+if data.get("s3_secret_key"):
+    secrets["AWS_SECRET_ACCESS_KEY"] = data["s3_secret_key"]
 km.write_env(secrets)
+
+if "s3_ca_pem" in data:
+    if data["s3_ca_pem"].strip():
+        os.makedirs(os.path.dirname(km.S3_CA), exist_ok=True)
+        with open(km.S3_CA, "w") as f:
+            f.write(data["s3_ca_pem"].strip() + "\n")
+    elif os.path.exists(km.S3_CA):
+        os.remove(km.S3_CA)
 
 # The systemd units read the environment file: write it before 80start_services
 agent.dump_env()

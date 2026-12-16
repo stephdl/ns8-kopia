@@ -13,8 +13,16 @@ import kopia_module as km
 
 health = {"server": "up" if km.server_status() == 401 else "down"}
 
-disk = km.disk_usage()
-health["disk"] = disk
+settings = km.read_settings()
+if km.is_s3(settings):
+    # Only the cache sits on the node: the bucket grows on its own
+    health["disk"] = km.disk_usage("kopia-cache")
+    health["storage"] = {"backend": "s3", "endpoint": settings["s3_endpoint"], "bucket": settings["s3_bucket"],
+                         # The Status page waits for this action: a bucket that hangs must not freeze it
+                         "reachable": km.storage_reachable(timeout=10) if health["server"] == "up" else None}
+else:
+    health["disk"] = km.disk_usage()
+    health["storage"] = {"backend": "filesystem"}
 
 try:
     expiry = datetime.strptime(km.cert_expiry(), "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
