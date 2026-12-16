@@ -57,6 +57,10 @@ off **Back up the repository with the cluster backup** in Settings: the backup t
 the settings, the machine accounts and their folders, and a restore starts a new history. See
 the admin guide.
 
+The repository can also live in an S3 bucket, at a cloud provider or on a local server such as
+RustFS. The node then keeps only a cache. Choose it at the first save of Settings: it cannot
+change from the UI later. See [S3 storage](docs/admin-guide.md#s3-storage).
+
 Choose the host and the client port before the first machine: they cannot change while
 machines exist. Then install Kopia on each machine and add it on the Machines page, which gives
 the enrollment command to run there. See
