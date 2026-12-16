@@ -603,8 +603,11 @@ def s3_connect_check(args, keys, ca_text, image):
         os.remove(check_ca)
     if proc.returncode == 0:
         return True, False
-    log(proc.stderr.strip())
-    return False, "repository not initialized" in proc.stderr
+    missing = "repository not initialized" in proc.stderr
+    # An empty place is the normal answer before the first repository: not worth an error line
+    if not missing:
+        log(proc.stderr.strip())
+    return False, missing
 
 
 def storage_reachable(timeout=60):
