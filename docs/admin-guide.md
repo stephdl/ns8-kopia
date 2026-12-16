@@ -178,7 +178,9 @@ the node. The Status page shows the use of that disk instead of the repository d
 This moves a local repository to a bucket, or back. It is the same repository, with the same
 ID and password, so the history stays and the machines need no new script. It runs in two
 passes to keep the server stopped only a few minutes. Replace `kopia1`, the bucket and the
-endpoint with yours, and put the keys in the environment of the commands.
+endpoint with yours, and put the keys in the environment of the commands. Add to every Kopia
+command the flags your service needs: `--disable-tls` for an `http://` endpoint,
+`--region=...`, or `--disable-tls-verification` for a self-signed certificate.
 
 1. With the server running, copy the repository. This is the long part, backups go on.
 
@@ -226,9 +228,15 @@ endpoint with yours, and put the keys in the environment of the commands.
    runagent -m kopia1 systemctl --user start kopia-verify-snapshots.service
    ```
 
-The way back uses `sync-to filesystem --path=/repo/data` and `connect filesystem
---path=/repo/data`, then a save with `"repository_backend": "filesystem"`. Check that the
-local disk has room for the whole repository first.
+The way back follows the same steps with `sync-to filesystem --path=/repo/data` and
+`connect filesystem --path=/repo/data`, without the keys, then a save with
+`"repository_backend": "filesystem"`. Check first that the local disk has room for the whole
+repository. An instance created in S3 mode has no `data` folder in its volume yet, so create it
+before step 1:
+
+```sh
+runagent -m kopia1 podman exec kopia-server mkdir -p /repo/data
+```
 
 ## Enroll a machine
 
