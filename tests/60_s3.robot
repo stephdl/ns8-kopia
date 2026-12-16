@@ -1,13 +1,6 @@
 *** Settings ***
 Library    SSHLibrary
 Resource    kopia.resource
-Suite Teardown    Remove the S3 instance and RustFS
-
-*** Variables ***
-${S3_HOST}    kopia-s3.test.example.org
-${RUSTFS}    podman run -d --replace --name ci-rustfs -p 19000:9000 -e RUSTFS_ACCESS_KEY=ciaccess -e RUSTFS_SECRET_KEY=cisecret123 docker.io/rustfs/rustfs:latest
-${AWS}    podman run --rm --network=host -e AWS_ACCESS_KEY_ID=ciaccess -e AWS_SECRET_ACCESS_KEY=cisecret123 -e AWS_DEFAULT_REGION=us-east-1 docker.io/amazon/aws-cli --endpoint-url http://127.0.0.1:19000
-${CLIENT_S3}    podman run --rm --network=host --add-host ${S3_HOST}:127.0.0.1 -e HOME=/home/u -e KOPIA_CONFIG_PATH=/home/u/.config/kopia/repository.config -e KOPIA_PERSIST_CREDENTIALS_ON_CONNECT=true -v /root/kopia-s3-home:/home/u:Z
 
 *** Test Cases ***
 Check if a local S3 server is ready
@@ -91,12 +84,3 @@ Check if an unreachable bucket shows on the Status page
     ${rc} =    Execute Command    podman start ci-rustfs
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
-
-*** Keywords ***
-Remove the S3 instance and RustFS
-    ${installed} =    Run Keyword And Return Status    Variable Should Exist    \${s3_module_id}
-    IF    ${installed}
-        Execute Command    remove-module --no-preserve ${s3_module_id}
-    END
-    Execute Command    podman rm -f ci-rustfs
-    Execute Command    rm -rf /root/kopia-s3-home /root/kopia-s3.sh
