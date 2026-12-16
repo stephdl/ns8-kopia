@@ -306,7 +306,7 @@
         "port_locked_by_agents": "Der Port kann sich nicht ändern, solange Rechner registriert sind",
         "cannot_check_agents": "Die registrierten Rechner können nicht geprüft werden. Versuchen Sie es später erneut.",
         "password_length": "Das Passwort muss 12 bis 64 Zeichen haben",
-        "password_characters": "Verwenden Sie nur Buchstaben, Ziffern und diese Symbole: . , _ + : @ % ^ = ~ -",
+        "password_characters": "Verwenden Sie nur Buchstaben ohne Akzente, Ziffern, Leerzeichen und Symbole",
         "password_classes": "Verwenden Sie einen Großbuchstaben, einen Kleinbuchstaben, eine Ziffer und ein Symbol",
         "admin_password_required": "Das Admin-Passwort ist erforderlich",
         "mail_failed": "Die Testmail konnte nicht gesendet werden. Prüfen Sie die Smarthost-Einstellungen.",

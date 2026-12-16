@@ -32,7 +32,8 @@ DEFAULT_PORT = 51515
 # Ports handed out by the node port allocator, see node.ports_manager
 ALLOCATOR_RANGE = (20000, 45000)
 
-PASSWORD_ALLOWED = re.compile(r"^[A-Za-z0-9.,_+:@%^=~-]+$")
+# Printable ASCII: the password reaches Kopia only through the podman env file, never a shell
+PASSWORD_ALLOWED = re.compile(r"^[\x20-\x7e]+$")
 NAME_PATTERN = re.compile(r"^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$")
 
 # Same scrypt settings as Kopia internal/crypto and internal/user, so the module can compute and check hashes
@@ -84,7 +85,7 @@ def password_error(value):
         return "password_length"
     if not PASSWORD_ALLOWED.match(value):
         return "password_characters"
-    for pattern in ("[A-Z]", "[a-z]", "[0-9]", "[.,_+:@%^=~-]"):
+    for pattern in ("[A-Z]", "[a-z]", "[0-9]", "[^A-Za-z0-9 ]"):
         if not re.search(pattern, value):
             return "password_classes"
     return None
