@@ -107,7 +107,7 @@ only connect outbound, so open nothing on them. A laptop on a network that allow
 | `s3_endpoint` | Settings | | host name of the S3 service with an optional port. `http://` turns TLS off |
 | `s3_region` | Settings | empty | letters, digits and hyphens |
 | `s3_bucket` | Settings | | an existing bucket |
-| `s3_prefix` | Settings | empty | folder in the bucket, ending with `/` |
+| `s3_prefix` | Settings | empty | folder in the bucket. The module adds the final `/` when it is missing |
 | `s3_access_key`, `s3_secret_key` | Settings | | write only, omit to keep the stored ones |
 | `s3_tls_verify` | Settings | `true` | `false` skips the certificate check |
 | `s3_ca_pem` | Settings | empty | PEM of the certificate authority of a local S3 service |
@@ -152,7 +152,13 @@ region as the node: every blob of every backup goes through that link. A prefix 
 servers share one bucket. The keys are stored in the module secrets and kept in the cluster
 backup. They need read, write, list and delete rights on the bucket.
 
-For a local server with a self-signed certificate, paste its certificate authority in Settings.
+In Settings, choose **S3 bucket** and fill in one URL with the host, the bucket and the
+folder, for example `s3.example.org/kopia-backups/kopia1`, like the S3 form of the cluster
+backup. Then the two keys and the cache size. The region and the certificate options are under
+**Advanced**.
+
+For a local server with a self-signed certificate, paste its certificate authority under
+**Advanced**.
 Turning off the certificate check also works, but anyone on the path can then read the keys.
 An endpoint that starts with `http://` turns TLS off: use it only on a trusted network.
 
@@ -488,7 +494,7 @@ from there.
 ## Alerts
 
 `kopia-check` runs every hour. Without admin recipients, only the owners get the late
-mails, and nobody gets the verification failures. A machine that never backed up counts from the day its
+mails, and nobody gets the verification failures or the S3 storage mails. A machine that never backed up counts from the day its
 account was created. A desktop without folders backs up nothing, so it gets the late mails
 too. One mail goes out when a threshold is crossed, never one per run.
 
@@ -500,6 +506,8 @@ too. One mail goes out when a threshold is crossed, never one per run.
 | Backup with errors | `Backup with errors: <machine>` | owner and admin recipients | the newest backup of a folder could not read some files |
 | Errors cleared | `No backup errors anymore: <machine>` | owner and admin recipients | no enabled folder has errors in its newest backup anymore: a clean backup, or the folder was disabled or removed |
 | Verification failed | `Backup verification failed on <host>` | admin recipients | the weekly integrity check finds errors |
+| S3 storage unreachable | `S3 storage unreachable on <host>` | admin recipients | in S3 mode, the hourly check cannot read the bucket |
+| S3 storage back | `S3 storage back on <host>` | admin recipients | the bucket answers again |
 | Test | `Kopia test mail from <host>` | the address typed on the Alerts page | the admin clicks "Send test mail" |
 
 A machine that comes back from the admin level to the owner level gets no mail: it backed up

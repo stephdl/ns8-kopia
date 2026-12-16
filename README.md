@@ -86,7 +86,11 @@ desktop enrollment script in a kopia container, backs up 150M of random data and
 with a checksum. The tests also check that a machine cannot delete its snapshots, that the
 server applies the retention, that every built-in excluded pattern skips its files in a real
 snapshot, that read errors are reported, the folders of a machine, the password reset and
-the sealed enrollment output. Then they remove the module.
+the sealed enrollment output. A second instance runs in S3 mode against a local RustFS
+server: backup and restore through the bucket, the backend lock, wrong keys and an unreachable
+bucket. A last suite backs up both instances with the cluster backup, removes them and
+restores them: the local one starts on its own, the S3 one waits stopped, even after an
+update, until its settings are saved. Then they remove the modules.
 
 CI runs the suite twice. The install scenario starts from the image under test. The update
 scenario installs the release published in the stephdl forge, backs up a machine with it,

@@ -45,9 +45,9 @@ allocator never hands it to another module.
 flowchart TB
     UI["Module UI<br/>Status, Machines, Settings,<br/>Policies, Alerts"] -- actions --> ACT
     subgraph State["module state (backed up)"]
-        S1["secrets/kopia.env<br/>repository, admin, control passwords"]
+        S1["secrets/kopia.env<br/>repository, admin, control passwords,<br/>S3 keys"]
         S2["secrets/client-hashes.json<br/>scrypt hash per machine"]
-        S3["certs/client.pem<br/>client-key.pem"]
+        S3["certs/client.pem<br/>client-key.pem, s3-ca.pem"]
         S4["clients.json<br/>machine list, owner email"]
         S5["alerts.json<br/>mails already sent"]
         S6["policies.json<br/>machine and folder policies,<br/>copied at each backup"]
@@ -115,7 +115,7 @@ All units are user units of the module.
 | --- | --- |
 | `kopia.service` | the rootless pod |
 | `kopia-server.service` | the `kopia server start` container |
-| `kopia-check.timer` | hourly, runs `bin/kopia-check`: client states, late and error mails, maintenance resume |
+| `kopia-check.timer` | hourly, runs `bin/kopia-check`: client states, late and error mails, maintenance resume, S3 bucket check |
 | `kopia-verify.timer` | Sunday 03:00, runs `bin/kopia-verify`: weekly integrity check |
 | `kopia-verify-snapshots.service` | started after a restore, runs `bin/kopia-verify --snapshots` |
 
@@ -201,6 +201,11 @@ errors a policy ignores, with nothing to tell them apart, so the count comes fro
 `stats.errorCount` only. The owner and the admins get
 one mail when the machine goes into errors and one when it is clean again.
 
+In S3 mode it also reads one small blob of the bucket through the server. `storage_reachable`
+in `alerts.json` keeps the last state, so the admins get one mail when the bucket stops
+answering and one when it is back. A stopped server skips the check, since it cannot tell a
+bucket problem from a stopped server.
+
 Mails go through the cluster smarthost, from `noreply@<host>` unless a sender is set. Kopia
 native notification profiles are not used: they verify the SMTP server certificate and fail
 against a smarthost with a self-signed one.
@@ -264,10 +269,10 @@ stay stopped on any node, since the source may still write to the same bucket.
 | `list-client-folders` | folders of a machine, with the date, the size and the read errors of their last snapshot (1000 listed at most, errors ignored by a policy included) |
 | `remove-client` | remove the account, and its snapshots with `delete_snapshots` |
 | `count-snapshots` | count the snapshots left for a `user@host`, before it is added again |
-| `get-health` | server, disk use, certificate expiry, last integrity check |
+| `get-health` | server, disk use (the cache disk in S3 mode), certificate expiry, last integrity check, and the S3 bucket with whether it answers |
 | `send-test-mail` | send a test mail to `recipient` through the smarthost |
-| `restore-module` | restore the state, recreate the accounts, check the snapshots |
-| `clone-module` | start a cloned instance unless its port is taken |
+| `restore-module` | restore the state, recreate the accounts, check the snapshots. In S3 mode it waits stopped for a save |
+| `clone-module` | start a cloned instance unless its port is taken. In S3 mode it always waits stopped for a save |
 | `destroy-module` | close the client port in the firewall |
 
 Each action validates its input with a `validate-input.json` next to it. All configuration
