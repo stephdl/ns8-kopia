@@ -28,7 +28,7 @@ Check if kopia can be installed with the S3 storage
     ${rc} =    Execute Command    api-cli run module/${s3_module_id}/configure-module --data '{"host": "${S3_HOST}", "admin_password": "Admin-pass-2026", "repository_backend": "s3", "s3_endpoint": "http://host.containers.internal:19000", "s3_bucket": "kopia-ci", "s3_prefix": "ci/", "s3_access_key": "ciaccess", "s3_secret_key": "cisecret123", "cache_size_gb": 2}'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
-    ${rc} =    Execute Command    ${AWS} s3 ls s3://kopia-ci/ci/kopia.repository.f
+    ${rc} =    Execute Command    ${AWS} s3 ls s3://kopia-ci/ci/kopia.repository
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
     ${output}  ${rc} =    Execute Command    api-cli run module/${s3_module_id}/get-health | python3 -c 'import json,sys; s=json.load(sys.stdin)["storage"]; print(s["backend"], s["reachable"])'
