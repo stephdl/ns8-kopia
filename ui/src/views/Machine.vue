@@ -410,8 +410,8 @@
           />
           <div v-if="pathsToExclude.length > 1" class="exclude-all">
             <NsButton
-              kind="secondary"
-              size="small"
+              kind="tertiary"
+              size="field"
               :disabled="!!excludingPath || excludingAll"
               :loading="excludingAll"
               @click="excludeAllErrors"
@@ -1040,8 +1040,6 @@ export default {
 }
 
 .exclude-all {
-  display: flex;
-  justify-content: flex-end;
   margin-bottom: $spacing-05;
 }
 
