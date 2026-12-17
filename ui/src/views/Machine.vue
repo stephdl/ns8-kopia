@@ -624,6 +624,7 @@ import {
   excludablePath,
   pathExcluded,
   pathParts,
+  pathRule,
   plainName,
 } from "@/lib/excludes";
 import Play20 from "@carbon/icons-vue/es/play/20";
@@ -756,14 +757,21 @@ export default {
       );
     },
     // The rows found by the search: a search such as GrShaderCache then excludes just those
+    // The server refuses the whole list for one rule twice: compare the rules, not the path texts
     pathsToExclude() {
-      return [
-        ...new Set(
-          this.filteredErrorRows
-            .filter((e) => !e.excluded && e.excludable)
-            .map((e) => e.path)
-        ),
-      ];
+      if (!this.folderErrors) {
+        return [];
+      }
+      const rules = new Set(this.folderErrors.excludes.map((e) => e.rule));
+      const paths = [];
+      for (const row of this.filteredErrorRows) {
+        const rule = row.excludable && !row.excluded && pathRule(row.path);
+        if (rule && !rules.has(rule)) {
+          rules.add(rule);
+          paths.push(row.path);
+        }
+      }
+      return paths;
     },
     excludeBusy() {
       return !!this.excluding || this.loading.listFolders;
