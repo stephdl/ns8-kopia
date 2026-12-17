@@ -197,6 +197,7 @@
         "folder_error_exclude": "Exclude",
         "folder_errors_exclude_all": "Exclude all ({count})",
         "folder_errors_exclude_all_question": "Add one exclusion for each of the {count} paths listed?",
+        "folder_errors_exclude_some_question": "A folder holds at most {max} exclusions. Add {count} of the {total} paths listed?",
         "folder_errors_names_title": "Skip by name",
         "folder_errors_names_hint": "These names fail in several places. Skipping a name leaves out every file and folder with that name in this folder, in the next backups too.",
         "folder_errors_name_count": "{count} error | {count} errors",

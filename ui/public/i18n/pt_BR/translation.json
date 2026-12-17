@@ -197,6 +197,7 @@
         "folder_error_exclude": "Excluir",
         "folder_errors_exclude_all": "Excluir tudo ({count})",
         "folder_errors_exclude_all_question": "Adicionar uma exclusão para cada um dos {count} caminhos listados?",
+        "folder_errors_exclude_some_question": "Uma pasta tem no máximo {max} exclusões. Adicionar {count} dos {total} caminhos listados?",
         "folder_errors_names_title": "Ignorar por nome",
         "folder_errors_names_hint": "Esses nomes falham em vários lugares. Ignorar um nome deixa de fora todos os arquivos e pastas com esse nome nesta pasta, também nos próximos backups.",
         "folder_errors_name_count": "{count} erro | {count} erros",

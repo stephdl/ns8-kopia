@@ -197,6 +197,7 @@
         "folder_error_exclude": "Baztertu",
         "folder_errors_exclude_all": "Baztertu guztiak ({count})",
         "folder_errors_exclude_all_question": "Gehitu bazterketa bat zerrendako {count} bideetako bakoitzerako?",
+        "folder_errors_exclude_some_question": "Karpeta batek gehienez {max} bazterketa ditu. Gehitu zerrendako {total} bideetatik {count}?",
         "folder_errors_names_title": "Saltatu izenaren arabera",
         "folder_errors_names_hint": "Izen hauek hainbat lekutan huts egiten dute. Izen bat saltatzeak izen hori duten fitxategi eta karpeta guztiak kanpoan uzten ditu karpeta honetan, hurrengo babeskopietan ere bai.",
         "folder_errors_name_count": "Errore {count} | {count} errore",

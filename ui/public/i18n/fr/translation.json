@@ -197,6 +197,7 @@
         "folder_error_exclude": "Exclure",
         "folder_errors_exclude_all": "Tout exclure ({count})",
         "folder_errors_exclude_all_question": "Ajouter une exclusion pour chacun des {count} chemins listés ?",
+        "folder_errors_exclude_some_question": "Un dossier contient au plus {max} exclusions. Ajouter {count} des {total} chemins listés ?",
         "folder_errors_names_title": "Ignorer par nom",
         "folder_errors_names_hint": "Ces noms échouent à plusieurs endroits. Ignorer un nom laisse de côté tous les fichiers et dossiers de ce nom dans ce dossier, aussi pour les prochaines sauvegardes.",
         "folder_errors_name_count": "{count} erreur | {count} erreurs",

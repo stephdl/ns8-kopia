@@ -197,6 +197,7 @@
         "folder_error_exclude": "Ausschließen",
         "folder_errors_exclude_all": "Alle ausschließen ({count})",
         "folder_errors_exclude_all_question": "Für jeden der {count} aufgeführten Pfade eine Ausschließung hinzufügen?",
+        "folder_errors_exclude_some_question": "Ein Ordner hat höchstens {max} Ausschließungen. {count} der {total} aufgeführten Pfade hinzufügen?",
         "folder_errors_names_title": "Nach Name überspringen",
         "folder_errors_names_hint": "Diese Namen schlagen an mehreren Stellen fehl. Ein übersprungener Name lässt jede Datei und jeden Ordner mit diesem Namen in diesem Ordner aus, auch bei den nächsten Sicherungen.",
         "folder_errors_name_count": "{count} Fehler | {count} Fehler",

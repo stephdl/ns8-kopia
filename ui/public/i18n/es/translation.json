@@ -197,6 +197,7 @@
         "folder_error_exclude": "Excluir",
         "folder_errors_exclude_all": "Excluir todo ({count})",
         "folder_errors_exclude_all_question": "¿Añadir una exclusión para cada una de las {count} rutas de la lista?",
+        "folder_errors_exclude_some_question": "Una carpeta admite como máximo {max} exclusiones. ¿Añadir {count} de las {total} rutas de la lista?",
         "folder_errors_names_title": "Omitir por nombre",
         "folder_errors_names_hint": "Estos nombres fallan en varios lugares. Omitir un nombre deja fuera todos los archivos y carpetas con ese nombre en esta carpeta, también en las próximas copias.",
         "folder_errors_name_count": "{count} error | {count} errores",

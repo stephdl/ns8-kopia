@@ -197,6 +197,7 @@
         "folder_error_exclude": "Escludi",
         "folder_errors_exclude_all": "Escludi tutto ({count})",
         "folder_errors_exclude_all_question": "Aggiungere un'esclusione per ciascuno dei {count} percorsi elencati?",
+        "folder_errors_exclude_some_question": "Una cartella contiene al massimo {max} esclusioni. Aggiungere {count} dei {total} percorsi elencati?",
         "folder_errors_names_title": "Salta per nome",
         "folder_errors_names_hint": "Questi nomi falliscono in più punti. Saltare un nome lascia fuori ogni file e cartella con quel nome in questa cartella, anche nei prossimi backup.",
         "folder_errors_name_count": "{count} errore | {count} errori",

@@ -478,9 +478,15 @@
             <div v-if="pathsToExclude.length > 1" class="exclude-all">
               <template v-if="confirming === 'all'">
                 <span class="exclude-all-question">{{
-                  $t("clients.folder_errors_exclude_all_question", {
-                    count: pathsToExclude.length,
-                  })
+                  pathsToExclude.length < pathsToTry.length
+                    ? $t("clients.folder_errors_exclude_some_question", {
+                        count: pathsToExclude.length,
+                        total: pathsToTry.length,
+                        max: MAX_EXCLUDES,
+                      })
+                    : $t("clients.folder_errors_exclude_all_question", {
+                        count: pathsToExclude.length,
+                      })
                 }}</span>
                 <NsButton
                   kind="ghost"
@@ -638,6 +644,9 @@ import Help16 from "@carbon/icons-vue/es/help/16";
 // Kopia compares paths as text: a Windows path keeps its backslashes and drive letter
 const FOLDER_PATTERNS = [/^\/./, /^[A-Za-z]:\\/, /^\\\\[^\\]+\\[^\\]+/];
 
+// Same limit as set-client-excludes
+const MAX_EXCLUDES = 500;
+
 export default {
   name: "Machine",
   components: {
@@ -692,6 +701,7 @@ export default {
       // The exclusion waiting for a second click, with the same keys as excluding
       confirming: "",
       errorSearch: "",
+      MAX_EXCLUDES,
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
@@ -758,7 +768,14 @@ export default {
     },
     // The rows found by the search: a search such as GrShaderCache then excludes just those
     // The server refuses the whole list for one rule twice: compare the rules, not the path texts
+    // What fits under the limit of the server, with the rules already saved
     pathsToExclude() {
+      const room = this.folderErrors
+        ? MAX_EXCLUDES - this.folderErrors.excludes.length
+        : 0;
+      return this.pathsToTry.slice(0, Math.max(room, 0));
+    },
+    pathsToTry() {
       if (!this.folderErrors) {
         return [];
       }
