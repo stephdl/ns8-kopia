@@ -409,12 +409,43 @@
             :description="error.excludeError"
             :showCloseButton="false"
           />
+          <!-- A name such as the LOCK file of a running program comes back at the next backup under other paths -->
+          <div v-if="nameSuggestions.length" class="name-suggestions">
+            <p class="name-suggestions-title">
+              {{ $t("clients.folder_errors_names_title") }}
+            </p>
+            <p class="name-suggestions-hint">
+              {{ $t("clients.folder_errors_names_hint") }}
+            </p>
+            <div
+              v-for="suggestion in nameSuggestions"
+              :key="suggestion.name"
+              class="name-suggestion"
+            >
+              <span class="mono name-suggestion-name">{{
+                suggestion.name
+              }}</span>
+              <span class="name-suggestion-count">{{
+                $tc("clients.folder_errors_name_count", suggestion.count, {
+                  count: suggestion.count,
+                })
+              }}</span>
+              <NsButton
+                kind="tertiary"
+                size="small"
+                :disabled="excludeBusy"
+                :loading="excluding === 'name:' + suggestion.name"
+                @click="excludeName(suggestion.name)"
+                >{{ $t("clients.folder_errors_skip_name") }}</NsButton
+              >
+            </div>
+          </div>
           <div v-if="pathsToExclude.length > 1" class="exclude-all">
             <NsButton
-              kind="tertiary"
-              size="field"
-              :disabled="!!excludingPath || excludingAll"
-              :loading="excludingAll"
+              kind="ghost"
+              size="small"
+              :disabled="excludeBusy"
+              :loading="excluding === 'all'"
               @click="excludeAllErrors"
               >{{
                 $t("clients.folder_errors_exclude_all", {
@@ -463,8 +494,8 @@
                     v-else-if="row.excludable"
                     kind="ghost"
                     size="small"
-                    :disabled="!!excludingPath || excludingAll"
-                    :loading="excludingPath === row.path"
+                    :disabled="excludeBusy"
+                    :loading="excluding === 'path:' + row.path"
                     @click="excludeErrorPath(row.path)"
                     >{{ $t("clients.folder_error_exclude") }}</NsButton
                   >
@@ -525,7 +556,12 @@ import ClientResetModal from "@/components/ClientResetModal";
 import ClientRemoveModal from "@/components/ClientRemoveModal";
 import ClientOwnerModal from "@/components/ClientOwnerModal";
 import FolderExcludesModal from "@/components/FolderExcludesModal";
-import { excludablePath, pathExcluded } from "@/lib/excludes";
+import {
+  excludablePath,
+  pathExcluded,
+  pathParts,
+  plainName,
+} from "@/lib/excludes";
 import Play20 from "@carbon/icons-vue/es/play/20";
 import Pause20 from "@carbon/icons-vue/es/pause/20";
 import WarningAlt20 from "@carbon/icons-vue/es/warning--alt/20";
@@ -586,8 +622,8 @@ export default {
       openErrors: false,
       // Set from the Clients page: put the cursor in the add folder field
       openAdd: false,
-      excludingPath: "",
-      excludingAll: false,
+      // The button that keeps its spinner until the folders are read again
+      excluding: "",
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
@@ -650,15 +686,37 @@ export default {
         ),
       ];
     },
+    excludeBusy() {
+      return !!this.excluding || this.loading.listFolders;
+    },
+    // Names that fail more than once, most frequent first
+    nameSuggestions() {
+      const counts = {};
+      for (const row of this.errorRows) {
+        const name = pathParts(row.path).pop();
+        if (!row.excluded && row.excludable && plainName(name)) {
+          counts[name] = (counts[name] || 0) + 1;
+        }
+      }
+      return Object.entries(counts)
+        .filter(([, count]) => count > 1)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([name, count]) => ({ name, count }));
+    },
     errorRows() {
       if (!this.folderErrors) {
         return [];
       }
-      const rules = this.folderErrors.excludes
+      const excludes = this.folderErrors.excludes;
+      const rules = excludes
         .filter((e) => e.type === "path")
         .map((e) => e.rule);
+      const names = excludes
+        .filter((e) => e.type === "pattern" && plainName(e.rule))
+        .map((e) => e.rule);
       return this.folderErrors.errors.map((e) => {
-        const excluded = pathExcluded(e.path, rules);
+        const excluded = pathExcluded(e.path, rules, names);
         return {
           ...e,
           excluded,
@@ -705,8 +763,7 @@ export default {
       this.errorsPath = "";
       this.openErrors = this.getQueryParamsForApp().errors === "1";
       this.openAdd = this.getQueryParamsForApp().add === "1";
-      this.excludingPath = "";
-      this.excludingAll = false;
+      this.excluding = "";
       this.error.excludeError = "";
       this.folderToRemove = "";
       this.busyFolder = "";
@@ -727,19 +784,25 @@ export default {
       this.error.excludeError = "";
     },
     excludeErrorPath(path) {
-      this.excludingPath = path;
-      this.excludePaths([path]);
+      this.excluding = "path:" + path;
+      this.addExcludes([{ type: "path", value: path }]);
+    },
+    excludeName(name) {
+      this.excluding = "name:" + name;
+      this.addExcludes([{ type: "pattern", value: name }]);
     },
     excludeAllErrors() {
-      this.excludingAll = true;
-      this.excludePaths(this.pathsToExclude);
+      this.excluding = "all";
+      this.addExcludes(
+        this.pathsToExclude.map((path) => ({ type: "path", value: path }))
+      );
     },
     // The server gets the whole list of the folder, the stored rules go back verbatim
-    excludePaths(paths) {
+    addExcludes(added) {
       const folder = this.folderErrors;
       const excludes = folder.excludes
         .map((e) => ({ type: "raw", value: e.rule }))
-        .concat(paths.map((path) => ({ type: "path", value: path })));
+        .concat(added);
       const machine = this.name;
       this.error.excludeError = "";
       const done = (message) => {
@@ -747,8 +810,6 @@ export default {
         if (machine !== this.name) {
           return;
         }
-        this.excludingPath = "";
-        this.excludingAll = false;
         this.error.excludeError = message || "";
         this.listFolders();
       };
@@ -815,6 +876,7 @@ export default {
         }
         this.error.listFolders = message;
         this.loading.listFolders = false;
+        this.excluding = "";
       };
       this.runModuleTask({
         action: "list-client-folders",
@@ -828,6 +890,7 @@ export default {
             excludes: f.excludes || [],
           }));
           this.loading.listFolders = false;
+          this.excluding = "";
           // Wait for the folder list: it moves the field down when it shows
           if (this.openAdd) {
             this.openAdd = false;
@@ -1040,8 +1103,43 @@ export default {
   color: $text-02;
 }
 
-.exclude-all {
+.name-suggestions {
+  background-color: $ui-02;
+  border-left: 3px solid $interactive-01;
+  padding: $spacing-05;
   margin-bottom: $spacing-05;
+}
+
+.name-suggestions-title {
+  font-weight: 600;
+}
+
+.name-suggestions-hint {
+  color: $text-02;
+  margin-bottom: $spacing-04;
+}
+
+.name-suggestion {
+  display: flex;
+  align-items: center;
+  gap: $spacing-05;
+  padding: $spacing-02 0;
+}
+
+.name-suggestion-name {
+  font-weight: 600;
+}
+
+.name-suggestion-count {
+  color: $text-02;
+  flex: 1;
+}
+
+// Above the column of the Exclude links of each row
+.exclude-all {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: $spacing-03;
 }
 
 .exclude-cell {

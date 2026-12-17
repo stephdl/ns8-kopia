@@ -853,14 +853,22 @@ def snapshot_errors(snap):
     return count, ignored, errors[:MAX_LISTED_ERRORS]
 
 
-def path_excluded(path, rules):
-    """Tell if a path rule skips this path or one of its parent folders.
-    Pattern and raw rules are not matched: a wrong guess would hide a real error."""
+def plain_name(rule):
+    """Tell if a pattern rule is one exact name, with no gitignore character to interpret."""
+    return bool(rule) and "/" not in rule and rule[0] not in "#!" and rule.strip() == rule \
+        and not any(c in rule for c in GLOB_CHARS)
+
+
+def path_excluded(path, rules, names=()):
+    """Tell if a path rule skips this path or one of its parent folders, or a name rule one of its parts.
+    Other pattern and raw rules are not matched: a wrong guess would hide a real error."""
     try:
         rule = exclude_rule("path", path)
     except ExcludeError:
         return False
     parts = rule.split("/")
+    if any(p in names for p in path.replace("\\", "/").split("/")):
+        return True
     return any("/".join(parts[:i]) in rules for i in range(2, len(parts) + 1))
 
 
@@ -871,7 +879,8 @@ def errors_excluded(count, ignored, errors, excludes):
     if not count or len(errors) < count + ignored:
         return False
     rules = {r["rule"] for r in excludes if r.get("type") == "path"}
-    return all(path_excluded(e["path"], rules) for e in errors)
+    names = {r["rule"] for r in excludes if r.get("type") == "pattern" and plain_name(r["rule"])}
+    return all(path_excluded(e["path"], rules, names) for e in errors)
 
 
 def snapshot_size(snap):

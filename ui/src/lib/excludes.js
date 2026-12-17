@@ -27,13 +27,25 @@ export function excludablePath(path) {
   return parts.length > 0 && !parts.some((p) => p === "." || p === "..");
 }
 
-// A path rule skips the path and everything under it, as in the server
-export function pathExcluded(path, rules) {
+// A pattern without gitignore characters matches one exact name, so the UI can match it safely
+export function plainName(text) {
+  return (
+    !!text &&
+    text.trim() === text &&
+    !/[\\/[\]*?]/.test(text) &&
+    !/^[#!]/.test(text)
+  );
+}
+
+// A path rule skips the path and everything under it, a name skips any part of that name, as in the server
+export function pathExcluded(path, rules, names = []) {
   if (!excludablePath(path)) {
     return false;
   }
   const parts = pathParts(path);
-  return parts.some((_, i) =>
-    rules.includes(pathRule(parts.slice(0, i + 1).join("/")))
+  return parts.some(
+    (part, i) =>
+      names.includes(part) ||
+      rules.includes(pathRule(parts.slice(0, i + 1).join("/")))
   );
 }
