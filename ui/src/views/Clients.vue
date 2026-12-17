@@ -540,6 +540,9 @@ export default {
       this.error.hostname = "";
       this.error.owner_email = "";
       let focus = "";
+      // Kopia names are case-sensitive: one case avoids PC01 and pc01 being two machines
+      this.newUsername = this.newUsername.trim().toLowerCase();
+      this.newHostname = this.newHostname.trim().toLowerCase();
       for (const field of ["username", "hostname"]) {
         const value =
           field === "username" ? this.newUsername : this.newHostname;
