@@ -204,6 +204,14 @@
                 </cv-data-table-cell>
                 <cv-data-table-cell class="table-overflow-menu-cell">
                   <cv-overflow-menu flip-menu class="table-overflow-menu">
+                    <cv-overflow-menu-item
+                      @click="goToMachineAddFolder(row.name)"
+                    >
+                      <NsMenuItem
+                        :icon="Add20"
+                        :label="$t('machine.add_folder')"
+                      />
+                    </cv-overflow-menu-item>
                     <cv-overflow-menu-item @click="$refs.enrollment.show(row)">
                       <NsMenuItem
                         :icon="Document20"
@@ -671,6 +679,12 @@ export default {
       this.goToAppPage(this.instanceName, "machine", {
         machine: name,
         errors: "1",
+      });
+    },
+    goToMachineAddFolder(name) {
+      this.goToAppPage(this.instanceName, "machine", {
+        machine: name,
+        add: "1",
       });
     },
   },
