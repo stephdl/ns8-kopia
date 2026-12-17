@@ -306,7 +306,7 @@
         "port_locked_by_agents": "The port cannot change while machines are enrolled",
         "cannot_check_agents": "Cannot check the enrolled machines. Try again later.",
         "password_length": "The password must have 12 to 64 characters",
-        "password_characters": "Use only letters, digits and these symbols: . , _ + : @ % ^ = ~ -",
+        "password_characters": "Use only letters without accents, digits, spaces and symbols",
         "password_classes": "Use an uppercase letter, a lowercase letter, a digit and a symbol",
         "admin_password_required": "The admin password is required",
         "mail_failed": "The test mail could not be sent. Check the smarthost settings.",

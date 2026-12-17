@@ -306,7 +306,7 @@
         "port_locked_by_agents": "Ataka ezin da aldatu makinak izena emanda dauden bitartean",
         "cannot_check_agents": "Ezin dira izena emandako makinak egiaztatu. Saiatu berriro geroago.",
         "password_length": "Pasahitzak 12 eta 64 karaktere artean izan behar ditu",
-        "password_characters": "Erabili letrak, zifrak eta ikur hauek soilik: . , _ + : @ % ^ = ~ -",
+        "password_characters": "Erabili azentu gabeko letrak, zifrak, zuriuneak eta ikurrak soilik",
         "password_classes": "Erabili letra larri bat, letra xehe bat, zifra bat eta ikur bat",
         "admin_password_required": "Admin pasahitza beharrezkoa da",
         "mail_failed": "Ezin izan da proba-posta bidali. Begiratu smarthostaren ezarpenak.",

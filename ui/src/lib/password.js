@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 
-// Same rules as the backend: 12 to 64 characters, these characters only, one of each class
-const ALLOWED = /^[A-Za-z0-9.,_+:@%^=~-]+$/;
+// Same rules as the backend: 12 to 64 characters, printable ASCII only, one of each class
+const ALLOWED = /^[\x20-\x7e]+$/;
 
 export function passwordError(value) {
   if (value.length < 12 || value.length > 64) {
@@ -17,7 +17,7 @@ export function passwordError(value) {
     !/[A-Z]/.test(value) ||
     !/[a-z]/.test(value) ||
     !/[0-9]/.test(value) ||
-    !/[.,_+:@%^=~-]/.test(value)
+    !/[^A-Za-z0-9 ]/.test(value)
   ) {
     return "settings.password_classes";
   }

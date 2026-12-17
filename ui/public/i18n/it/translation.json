@@ -306,7 +306,7 @@
         "port_locked_by_agents": "La porta non può cambiare finché ci sono macchine registrate",
         "cannot_check_agents": "Impossibile controllare le macchine registrate. Riprova più tardi.",
         "password_length": "La password deve avere da 12 a 64 caratteri",
-        "password_characters": "Usa solo lettere, cifre e questi simboli: . , _ + : @ % ^ = ~ -",
+        "password_characters": "Usa solo lettere senza accenti, cifre, spazi e simboli",
         "password_classes": "Usa una lettera maiuscola, una minuscola, una cifra e un simbolo",
         "admin_password_required": "La password admin è obbligatoria",
         "mail_failed": "Impossibile inviare la mail di prova. Controlla le impostazioni dello smarthost.",

@@ -306,7 +306,7 @@
         "port_locked_by_agents": "El puerto no puede cambiar mientras haya equipos registrados",
         "cannot_check_agents": "No se pueden comprobar los equipos registrados. Inténtelo más tarde.",
         "password_length": "La contraseña debe tener de 12 a 64 caracteres",
-        "password_characters": "Use solo letras, dígitos y estos símbolos: . , _ + : @ % ^ = ~ -",
+        "password_characters": "Use solo letras sin acentos, dígitos, espacios y símbolos",
         "password_classes": "Use una mayúscula, una minúscula, un dígito y un símbolo",
         "admin_password_required": "La contraseña admin es obligatoria",
         "mail_failed": "No se pudo enviar el correo de prueba. Revise los ajustes del smarthost.",
