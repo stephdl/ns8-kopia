@@ -195,7 +195,6 @@
         "col_error_reason": "Motivo",
         "search_errors": "Pesquisar erros",
         "folder_error_exclude": "Excluir",
-        "folder_error_exclude_confirm": "Confirmar",
         "folder_errors_exclude_all": "Excluir tudo ({count})",
         "folder_errors_exclude_all_question": "Adicionar uma exclusão para cada um dos {count} caminhos listados?",
         "folder_errors_names_title": "Ignorar por nome",

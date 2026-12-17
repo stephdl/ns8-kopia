@@ -554,33 +554,13 @@
                 <cv-data-table-cell class="exclude-cell">
                   <NsTag v-if="row.excluded" kind="blue" :label="row.status" />
                   <!-- An empty path is the folder itself: removing the folder is the way out -->
-                  <template
-                    v-else-if="
-                      row.excludable && confirming === 'path:' + row.path
-                    "
-                  >
-                    <NsButton
-                      kind="ghost"
-                      size="small"
-                      :disabled="excludeBusy"
-                      @click="confirming = ''"
-                      >{{ core.$t("common.cancel") }}</NsButton
-                    >
-                    <NsButton
-                      kind="primary"
-                      size="small"
-                      :disabled="excludeBusy"
-                      :loading="excluding === 'path:' + row.path"
-                      @click="excludeErrorPath(row.path)"
-                      >{{ $t("clients.folder_error_exclude_confirm") }}</NsButton
-                    >
-                  </template>
                   <NsButton
                     v-else-if="row.excludable"
                     kind="ghost"
                     size="small"
                     :disabled="excludeBusy"
-                    @click="confirming = 'path:' + row.path"
+                    :loading="excluding === 'path:' + row.path"
+                    @click="excludeErrorPath(row.path)"
                     >{{ $t("clients.folder_error_exclude") }}</NsButton
                   >
                 </cv-data-table-cell>

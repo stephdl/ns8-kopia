@@ -195,7 +195,6 @@
         "col_error_reason": "Arrazoia",
         "search_errors": "Bilatu erroreetan",
         "folder_error_exclude": "Baztertu",
-        "folder_error_exclude_confirm": "Berretsi",
         "folder_errors_exclude_all": "Baztertu guztiak ({count})",
         "folder_errors_exclude_all_question": "Gehitu bazterketa bat zerrendako {count} bideetako bakoitzerako?",
         "folder_errors_names_title": "Saltatu izenaren arabera",

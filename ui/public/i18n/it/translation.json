@@ -195,7 +195,6 @@
         "col_error_reason": "Motivo",
         "search_errors": "Cerca negli errori",
         "folder_error_exclude": "Escludi",
-        "folder_error_exclude_confirm": "Conferma",
         "folder_errors_exclude_all": "Escludi tutto ({count})",
         "folder_errors_exclude_all_question": "Aggiungere un'esclusione per ciascuno dei {count} percorsi elencati?",
         "folder_errors_names_title": "Salta per nome",
