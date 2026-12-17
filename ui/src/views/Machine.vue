@@ -903,7 +903,7 @@ export default {
             !e.excluded && e.excludable && pathParts(e.path).pop() === name
         )
         .map((e) => e.path)
-        .slice(0, 100);
+        .slice(0, 20);
       this.addExcludes([{ type: "pattern", value: name, paths }]);
     },
     excludeAllErrors() {
