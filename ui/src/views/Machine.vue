@@ -569,6 +569,8 @@ export default {
       errorsPath: "",
       // Set from the Clients page: open the errors once the folders are known
       openErrors: false,
+      // Set from the Clients page: put the cursor in the add folder field
+      openAdd: false,
       excludingPath: "",
       folderToRemove: "",
       busyFolder: "",
@@ -651,6 +653,7 @@ export default {
     const params = this.getQueryParamsForApp();
     this.name = params.machine || "";
     this.openErrors = params.errors === "1";
+    this.openAdd = params.add === "1";
     this.q.machine = this.name;
     this.getConfiguration();
     this.listClient();
@@ -675,6 +678,7 @@ export default {
       this.excludesPath = "";
       this.errorsPath = "";
       this.openErrors = this.getQueryParamsForApp().errors === "1";
+      this.openAdd = this.getQueryParamsForApp().add === "1";
       this.excludingPath = "";
       this.error.excludeError = "";
       this.folderToRemove = "";
@@ -789,6 +793,11 @@ export default {
             excludes: f.excludes || [],
           }));
           this.loading.listFolders = false;
+          // Wait for the folder list: it moves the field down when it shows
+          if (this.openAdd) {
+            this.openAdd = false;
+            this.$nextTick(() => this.focusElement("newFolder"));
+          }
           if (this.openErrors) {
             this.openErrors = false;
             // Disabled folders do not count in the errors tag of the clients list
