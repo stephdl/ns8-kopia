@@ -921,8 +921,10 @@ export default {
       const machine = this.name;
       this.error.excludeError = "";
       const done = (message) => {
-        // The admin moved to another machine meanwhile
+        // The admin moved to another machine meanwhile: free the buttons, the list is not this one
         if (machine !== this.name) {
+          this.excluding = "";
+          this.confirming = "";
           return;
         }
         this.error.excludeError = message || "";
