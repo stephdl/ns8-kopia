@@ -258,6 +258,7 @@
         "remove_item": "Rimuovi {text}",
         "remove_all": "Rimuovi tutto",
         "remove_all_question": "Rimuovere le {count} esclusioni di questa cartella?",
+        "rule_files": "Aggiunto per {count} errore di lettura | Aggiunto per {count} errori di lettura",
         "nothing_left_out": "Per ora nulla è escluso da questa cartella.",
         "modal_policies": "Si applicano anche i pattern integrati e quelli di tutte le macchine. Vedili in {policies}.",
         "policies_link": "Policy",

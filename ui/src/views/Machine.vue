@@ -860,7 +860,14 @@ export default {
     },
     excludeName(name) {
       this.excluding = "name:" + name;
-      this.addExcludes([{ type: "pattern", value: name }]);
+      const paths = this.errorRows
+        .filter(
+          (e) =>
+            !e.excluded && e.excludable && pathParts(e.path).pop() === name
+        )
+        .map((e) => e.path)
+        .slice(0, 100);
+      this.addExcludes([{ type: "pattern", value: name, paths }]);
     },
     excludeAllErrors() {
       this.excluding = "all";

@@ -46,6 +46,9 @@ with km.clients_lock():
                 fail(item["value"], str(ex))
                 continue
             entry = {"type": item["type"], "rule": rule}
+            # A name skips files the server never sees: keep the ones that made the admin add it
+            if item["type"] == "pattern" and item.get("paths"):
+                entry["paths"] = list(dict.fromkeys(item["paths"]))
         if any(r["rule"] == entry["rule"] for r in rules):
             fail(item["value"], "exclude_exists")
         else:

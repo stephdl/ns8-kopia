@@ -258,6 +258,7 @@
         "remove_item": "Kendu {text}",
         "remove_all": "Kendu guztiak",
         "remove_all_question": "Kendu karpeta honen {count} bazterketak?",
+        "rule_files": "Irakurketa-errore {count}engatik gehitua | {count} irakurketa-errorerengatik gehitua",
         "nothing_left_out": "Oraindik ez da ezer uzten kanpoan karpeta honetatik.",
         "modal_policies": "Eredu integratuak eta makina guztien ereduak ere aplikatzen dira. Ikusi {policies} atalean.",
         "policies_link": "Politikak",

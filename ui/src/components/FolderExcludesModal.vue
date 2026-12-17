@@ -114,7 +114,33 @@
               :label="$t('machine.type_' + item.type)"
               :title="item.type === 'raw' ? $t('machine.raw_hint') : ''"
             />
-            <span class="mono break-word item-text">{{ item.text }}</span>
+            <div class="item-body">
+              <span class="mono break-word">{{ item.text }}</span>
+              <template v-if="item.paths.length">
+                <cv-link
+                  href="#"
+                  class="item-files-toggle"
+                  :aria-expanded="openRule === item.rule ? 'true' : 'false'"
+                  @click.prevent="
+                    openRule = openRule === item.rule ? '' : item.rule
+                  "
+                  >{{
+                    $tc("machine.rule_files", item.paths.length, {
+                      count: item.paths.length,
+                    })
+                  }}</cv-link
+                >
+                <ul v-if="openRule === item.rule" class="item-files">
+                  <li
+                    v-for="path in item.paths"
+                    :key="path"
+                    class="mono break-word"
+                  >
+                    {{ fullPath(path) }}
+                  </li>
+                </ul>
+              </template>
+            </div>
             <NsButton
               kind="danger--ghost"
               size="small"
@@ -167,6 +193,8 @@ export default {
       error: "",
       serverError: "",
       confirmRemoveAll: false,
+      // The rule whose files are shown
+      openRule: "",
       // Which button keeps its spinner until the list is read again
       pending: "",
     };
@@ -198,16 +226,12 @@ export default {
         return [];
       }
       return this.folder.excludes.map((e) => {
+        const paths = e.paths || [];
         if (e.type !== "path") {
-          return { ...e, text: e.rule };
+          return { ...e, paths, text: e.rule };
         }
         const rule = e.rule.replace(/\\(.)/g, "$1");
-        return {
-          ...e,
-          text:
-            this.prefix.slice(0, -1) +
-            (this.isWindows ? rule.replace(/\//g, "\\") : rule),
-        };
+        return { ...e, paths, text: this.fullPath(rule) };
       });
     },
     // What the admin typed, without separators around it
@@ -360,6 +384,13 @@ export default {
         }
       );
     },
+    // A path below the folder, written as the machine writes it
+    fullPath(path) {
+      const rel = path.replace(/^[\\/]+/, "");
+      return (
+        this.prefix + (this.isWindows ? rel.replace(/\//g, "\\") : rel)
+      );
+    },
     removeAll() {
       this.pending = "all";
       this.save(
@@ -464,9 +495,24 @@ export default {
   border-bottom: 1px solid $ui-03;
 }
 
-.item-text {
+.item-body {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.item-files-toggle {
+  display: block;
+  margin-top: $spacing-01;
+}
+
+// A long list scrolls inside the rule, so the other rules stay in sight
+.item-files {
+  margin-top: $spacing-02;
+  max-height: 12rem;
+  overflow-y: auto;
+  color: $text-02;
+  font-size: 0.75rem;
+  user-select: text;
 }
 
 .policies {

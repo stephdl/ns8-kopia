@@ -258,6 +258,7 @@
         "remove_item": "Quitar {text}",
         "remove_all": "Quitar todo",
         "remove_all_question": "¿Quitar las {count} exclusiones de esta carpeta?",
+        "rule_files": "Añadido por {count} error de lectura | Añadido por {count} errores de lectura",
         "nothing_left_out": "Aún no se deja nada fuera de esta carpeta.",
         "modal_policies": "También se aplican los patrones integrados y los de todos los equipos. Véalos en {policies}.",
         "policies_link": "Políticas",

@@ -258,6 +258,7 @@
         "remove_item": "{text} entfernen",
         "remove_all": "Alle entfernen",
         "remove_all_question": "Die {count} Ausschließungen dieses Ordners entfernen?",
+        "rule_files": "Für {count} Lesefehler hinzugefügt | Für {count} Lesefehler hinzugefügt",
         "nothing_left_out": "Aus diesem Ordner wird noch nichts ausgelassen.",
         "modal_policies": "Die integrierten Muster und die Muster aller Rechner gelten ebenfalls. Sehen Sie sie unter {policies}.",
         "policies_link": "Richtlinien",
