@@ -430,23 +430,70 @@
                   count: suggestion.count,
                 })
               }}</span>
+              <template v-if="confirming === 'name:' + suggestion.name">
+                <NsButton
+                  kind="ghost"
+                  size="small"
+                  :disabled="excludeBusy"
+                  @click="confirming = ''"
+                  >{{ core.$t("common.cancel") }}</NsButton
+                >
+                <NsButton
+                  kind="primary"
+                  size="small"
+                  :disabled="excludeBusy"
+                  :loading="excluding === 'name:' + suggestion.name"
+                  @click="excludeName(suggestion.name)"
+                  >{{
+                    $t("clients.folder_errors_skip_name_confirm", {
+                      name: suggestion.name,
+                    })
+                  }}</NsButton
+                >
+              </template>
               <NsButton
+                v-else
                 kind="tertiary"
                 size="small"
                 :disabled="excludeBusy"
-                :loading="excluding === 'name:' + suggestion.name"
-                @click="excludeName(suggestion.name)"
+                @click="confirming = 'name:' + suggestion.name"
                 >{{ $t("clients.folder_errors_skip_name") }}</NsButton
               >
             </div>
           </div>
           <div v-if="pathsToExclude.length > 1" class="exclude-all">
+            <template v-if="confirming === 'all'">
+              <span class="exclude-all-question">{{
+                $t("clients.folder_errors_exclude_all_question", {
+                  count: pathsToExclude.length,
+                })
+              }}</span>
+              <NsButton
+                kind="ghost"
+                size="small"
+                :disabled="excludeBusy"
+                @click="confirming = ''"
+                >{{ core.$t("common.cancel") }}</NsButton
+              >
+              <NsButton
+                kind="primary"
+                size="small"
+                :disabled="excludeBusy"
+                :loading="excluding === 'all'"
+                @click="excludeAllErrors"
+                >{{
+                  $t("clients.folder_errors_exclude_all", {
+                    count: pathsToExclude.length,
+                  })
+                }}</NsButton
+              >
+            </template>
             <NsButton
+              v-else
               kind="ghost"
               size="small"
               :disabled="excludeBusy"
-              :loading="excluding === 'all'"
-              @click="excludeAllErrors"
+              @click="confirming = 'all'"
               >{{
                 $t("clients.folder_errors_exclude_all", {
                   count: pathsToExclude.length,
@@ -490,13 +537,33 @@
                 <cv-data-table-cell class="exclude-cell">
                   <NsTag v-if="row.excluded" kind="blue" :label="row.status" />
                   <!-- An empty path is the folder itself: removing the folder is the way out -->
+                  <template
+                    v-else-if="
+                      row.excludable && confirming === 'path:' + row.path
+                    "
+                  >
+                    <NsButton
+                      kind="ghost"
+                      size="small"
+                      :disabled="excludeBusy"
+                      @click="confirming = ''"
+                      >{{ core.$t("common.cancel") }}</NsButton
+                    >
+                    <NsButton
+                      kind="primary"
+                      size="small"
+                      :disabled="excludeBusy"
+                      :loading="excluding === 'path:' + row.path"
+                      @click="excludeErrorPath(row.path)"
+                      >{{ $t("clients.folder_error_exclude_confirm") }}</NsButton
+                    >
+                  </template>
                   <NsButton
                     v-else-if="row.excludable"
                     kind="ghost"
                     size="small"
                     :disabled="excludeBusy"
-                    :loading="excluding === 'path:' + row.path"
-                    @click="excludeErrorPath(row.path)"
+                    @click="confirming = 'path:' + row.path"
                     >{{ $t("clients.folder_error_exclude") }}</NsButton
                   >
                 </cv-data-table-cell>
@@ -624,6 +691,8 @@ export default {
       openAdd: false,
       // The button that keeps its spinner until the folders are read again
       excluding: "",
+      // The exclusion waiting for a second click, with the same keys as excluding
+      confirming: "",
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
@@ -764,6 +833,7 @@ export default {
       this.openErrors = this.getQueryParamsForApp().errors === "1";
       this.openAdd = this.getQueryParamsForApp().add === "1";
       this.excluding = "";
+      this.confirming = "";
       this.error.excludeError = "";
       this.folderToRemove = "";
       this.busyFolder = "";
@@ -780,6 +850,7 @@ export default {
       return Help16;
     },
     closeErrors() {
+      this.confirming = "";
       this.errorsPath = "";
       this.error.excludeError = "";
     },
@@ -877,6 +948,7 @@ export default {
         this.error.listFolders = message;
         this.loading.listFolders = false;
         this.excluding = "";
+        this.confirming = "";
       };
       this.runModuleTask({
         action: "list-client-folders",
@@ -891,6 +963,7 @@ export default {
           }));
           this.loading.listFolders = false;
           this.excluding = "";
+          this.confirming = "";
           // Wait for the folder list: it moves the field down when it shows
           if (this.openAdd) {
             this.openAdd = false;
@@ -1135,10 +1208,16 @@ export default {
   flex: 1;
 }
 
+.exclude-all-question {
+  color: $text-02;
+}
+
 // Above the column of the Exclude links of each row
 .exclude-all {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: $spacing-03;
   margin-bottom: $spacing-03;
 }
 
