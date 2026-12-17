@@ -762,6 +762,8 @@ def adopt_client_excludes(clients, settings=None):
     for client in todo:
         name = client["name"]
         pols = policies.get(name, [])
+        # The paths saved with a name rule must survive the rebuild below
+        stored = {}
         if "folder_excludes" not in client:
             machine = []
             per_folder = {}
@@ -774,6 +776,7 @@ def adopt_client_excludes(clients, settings=None):
         else:
             machine = list(client.get("excludes") or [])
             per_folder = {f: [r["rule"] for r in rules] for f, rules in client["folder_excludes"].items()}
+            stored = {f: {r["rule"]: r for r in rules} for f, rules in client["folder_excludes"].items()}
         if machine:
             for folder in machine_folders(name, pols, snapshots.get(name, [])):
                 per_folder.setdefault(folder, [])
@@ -781,7 +784,14 @@ def adopt_client_excludes(clients, settings=None):
         for folder, rules in per_folder.items():
             merged = list(dict.fromkeys(rules + machine))
             if merged:
-                folders[folder] = [{"type": exclude_kind(r), "rule": r} for r in merged]
+                kept = stored.get(folder, {})
+                folders[folder] = []
+                for r in merged:
+                    entry = {"type": exclude_kind(r), "rule": r}
+                    # Only the paths go on: an old key such as label is what this migration drops
+                    if (kept.get(r) or {}).get("paths"):
+                        entry["paths"] = kept[r]["paths"]
+                    folders[folder].append(entry)
         client["folder_excludes"] = folders
         client.pop("excludes", None)
     return [c["name"] for c in todo]
