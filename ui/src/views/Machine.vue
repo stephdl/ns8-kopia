@@ -408,6 +408,20 @@
             :description="error.excludeError"
             :showCloseButton="false"
           />
+          <div v-if="pathsToExclude.length > 1" class="exclude-all">
+            <NsButton
+              kind="secondary"
+              size="small"
+              :disabled="!!excludingPath || excludingAll"
+              :loading="excludingAll"
+              @click="excludeAllErrors"
+              >{{
+                $t("clients.folder_errors_exclude_all", {
+                  count: pathsToExclude.length,
+                })
+              }}</NsButton
+            >
+          </div>
           <NsDataTable
             :allRows="errorRows"
             :columns="[
@@ -448,7 +462,7 @@
                     v-else-if="row.excludable"
                     kind="ghost"
                     size="small"
-                    :disabled="!!excludingPath"
+                    :disabled="!!excludingPath || excludingAll"
                     :loading="excludingPath === row.path"
                     @click="excludeErrorPath(row.path)"
                     >{{ $t("clients.folder_error_exclude") }}</NsButton
@@ -572,6 +586,7 @@ export default {
       // Set from the Clients page: put the cursor in the add folder field
       openAdd: false,
       excludingPath: "",
+      excludingAll: false,
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
@@ -623,6 +638,16 @@ export default {
     // Read from the list so a new exclusion shows at once after the refresh
     folderErrors() {
       return this.folders.find((f) => f.path === this.errorsPath) || null;
+    },
+    // Only the errors shown: a partial list leaves the others for the next backup
+    pathsToExclude() {
+      return [
+        ...new Set(
+          this.errorRows
+            .filter((e) => !e.excluded && e.excludable)
+            .map((e) => e.path)
+        ),
+      ];
     },
     errorRows() {
       if (!this.folderErrors) {
@@ -680,6 +705,7 @@ export default {
       this.openErrors = this.getQueryParamsForApp().errors === "1";
       this.openAdd = this.getQueryParamsForApp().add === "1";
       this.excludingPath = "";
+      this.excludingAll = false;
       this.error.excludeError = "";
       this.folderToRemove = "";
       this.busyFolder = "";
@@ -699,14 +725,21 @@ export default {
       this.errorsPath = "";
       this.error.excludeError = "";
     },
-    // The server gets the whole list of the folder, the stored rules go back verbatim
     excludeErrorPath(path) {
+      this.excludingPath = path;
+      this.excludePaths([path]);
+    },
+    excludeAllErrors() {
+      this.excludingAll = true;
+      this.excludePaths(this.pathsToExclude);
+    },
+    // The server gets the whole list of the folder, the stored rules go back verbatim
+    excludePaths(paths) {
       const folder = this.folderErrors;
       const excludes = folder.excludes
         .map((e) => ({ type: "raw", value: e.rule }))
-        .concat({ type: "path", value: path });
+        .concat(paths.map((path) => ({ type: "path", value: path })));
       const machine = this.name;
-      this.excludingPath = path;
       this.error.excludeError = "";
       const done = (message) => {
         // The admin moved to another machine meanwhile
@@ -714,6 +747,7 @@ export default {
           return;
         }
         this.excludingPath = "";
+        this.excludingAll = false;
         this.error.excludeError = message || "";
         this.listFolders();
       };
@@ -1003,6 +1037,12 @@ export default {
 
 .excluded-row .break-word {
   color: $text-02;
+}
+
+.exclude-all {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: $spacing-05;
 }
 
 .exclude-cell {
