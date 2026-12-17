@@ -369,7 +369,12 @@
       }}</template>
       <template slot="content">
         <div v-if="folderErrors">
-          <p class="mg-bottom-sm">
+          <!-- Carbon focuses the Close button otherwise, and a long list scrolls the top out of sight -->
+          <p
+            class="mg-bottom-sm errors-intro"
+            tabindex="-1"
+            data-modal-primary-focus
+          >
             {{ $t("clients.folder_errors_description") }}
           </p>
           <p
@@ -1213,6 +1218,10 @@ export default {
 .name-suggestion-count {
   color: $text-02;
   flex: 1;
+}
+
+.errors-intro:focus {
+  outline: none;
 }
 
 .exclude-all-question {

@@ -41,9 +41,11 @@
               <span v-if="mode === 'path'" class="prefix mono" :title="prefix"
                 ><bdi>{{ prefix }}</bdi></span
               >
+              <!-- Focused on open instead of the Close button, which scrolls a long list to its end -->
               <input
                 id="exclude-value"
                 ref="value"
+                data-modal-primary-focus
                 v-model.trim="value"
                 type="text"
                 class="bx--text-input mono"
