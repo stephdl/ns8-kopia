@@ -249,6 +249,8 @@
         "type_path": "Path",
         "type_pattern": "Pattern",
         "remove_item": "Remove {text}",
+        "remove_all": "Remove all",
+        "remove_all_question": "Remove the {count} exclusions of this folder?",
         "nothing_left_out": "Nothing is left out of this folder yet.",
         "modal_policies": "The built-in patterns and the patterns of every machine also apply. See them in {policies}.",
         "policies_link": "Policies",

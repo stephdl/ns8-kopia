@@ -76,6 +76,37 @@
           :description="error"
           :showCloseButton="false"
         />
+        <div v-if="items.length > 1" class="remove-all">
+          <template v-if="confirmRemoveAll">
+            <span class="remove-all-question">{{
+              $t("machine.remove_all_question", { count: items.length })
+            }}</span>
+            <NsButton
+              kind="ghost"
+              size="small"
+              :disabled="loading"
+              @click="confirmRemoveAll = false"
+              >{{ core.$t("common.cancel") }}</NsButton
+            >
+            <NsButton
+              kind="danger"
+              size="small"
+              :loading="loading"
+              :disabled="loading"
+              @click="removeAll"
+              >{{ $t("machine.remove_all") }}</NsButton
+            >
+          </template>
+          <NsButton
+            v-else
+            kind="danger--ghost"
+            size="small"
+            :icon="TrashCan20"
+            :disabled="loading"
+            @click="confirmRemoveAll = true"
+            >{{ $t("machine.remove_all") }}</NsButton
+          >
+        </div>
         <ul v-if="items.length" class="items">
           <li v-for="item in items" :key="item.type + item.rule" class="item">
             <NsTag
@@ -133,6 +164,7 @@ export default {
       loading: false,
       error: "",
       serverError: "",
+      confirmRemoveAll: false,
     };
   },
   computed: {
@@ -241,6 +273,7 @@ export default {
         this.value = "";
         this.error = "";
         this.mode = "path";
+        this.confirmRemoveAll = false;
       }
     },
     value() {
@@ -308,6 +341,17 @@ export default {
         },
         (message) => {
           this.serverError = message;
+        }
+      );
+    },
+    removeAll() {
+      this.save(
+        [],
+        () => {
+          this.confirmRemoveAll = false;
+        },
+        (message) => {
+          this.error = message;
         }
       );
     },
@@ -383,6 +427,18 @@ export default {
 
 .items {
   margin: $spacing-05 0;
+}
+
+.remove-all {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $spacing-03;
+  margin-top: $spacing-05;
+}
+
+.remove-all-question {
+  color: $text-02;
 }
 
 .item {
