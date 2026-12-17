@@ -454,9 +454,7 @@ export default {
     // A path below the folder, written as the machine writes it
     fullPath(path) {
       const rel = path.replace(/^[\\/]+/, "");
-      return (
-        this.prefix + (this.isWindows ? rel.replace(/\//g, "\\") : rel)
-      );
+      return this.prefix + (this.isWindows ? rel.replace(/\//g, "\\") : rel);
     },
     removeAll() {
       this.pending = "all";

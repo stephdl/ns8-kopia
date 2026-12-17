@@ -478,15 +478,7 @@
             <div v-if="pathsToExclude.length > 1" class="exclude-all">
               <template v-if="confirming === 'all'">
                 <span class="exclude-all-question">{{
-                  pathsToExclude.length < pathsToTry.length
-                    ? $t("clients.folder_errors_exclude_some_question", {
-                        count: pathsToExclude.length,
-                        total: pathsToTry.length,
-                        max: MAX_EXCLUDES,
-                      })
-                    : $t("clients.folder_errors_exclude_all_question", {
-                        count: pathsToExclude.length,
-                      })
+                  excludeAllQuestion
                 }}</span>
                 <NsButton
                   kind="ghost"
@@ -701,7 +693,6 @@ export default {
       // The exclusion waiting for a second click, with the same keys as excluding
       confirming: "",
       errorSearch: "",
-      MAX_EXCLUDES,
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
@@ -774,6 +765,17 @@ export default {
         ? MAX_EXCLUDES - this.folderErrors.excludes.length
         : 0;
       return this.pathsToTry.slice(0, Math.max(room, 0));
+    },
+    excludeAllQuestion() {
+      const count = this.pathsToExclude.length;
+      const total = this.pathsToTry.length;
+      return count < total
+        ? this.$t("clients.folder_errors_exclude_some_question", {
+            count,
+            total,
+            max: MAX_EXCLUDES,
+          })
+        : this.$t("clients.folder_errors_exclude_all_question", { count });
     },
     pathsToTry() {
       if (!this.folderErrors) {
@@ -899,8 +901,7 @@ export default {
       this.excluding = "name:" + name;
       const paths = this.errorRows
         .filter(
-          (e) =>
-            !e.excluded && e.excludable && pathParts(e.path).pop() === name
+          (e) => !e.excluded && e.excludable && pathParts(e.path).pop() === name
         )
         .map((e) => e.path)
         .slice(0, 20);
