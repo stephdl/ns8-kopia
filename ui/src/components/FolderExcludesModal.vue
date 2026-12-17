@@ -109,24 +109,35 @@
             >{{ $t("machine.remove_all") }}</NsButton
           >
         </div>
+        <!-- The built-in search of NsDataTable never filtered in this window: it filters itself, as in Machines -->
+        <cv-search
+          v-if="items.length"
+          v-model="search"
+          :label="$t('machine.search_exclusions')"
+          :placeholder="$t('machine.search_exclusions')"
+          :clear-aria-label="core.$t('common.clear_search')"
+          class="items-search"
+        />
         <NsDataTable
           v-if="items.length"
-          :allRows="items"
+          :allRows="filteredItems"
           :columns="[$t('machine.col_type'), $t('machine.col_exclusion'), '']"
           :rawColumns="['typeLabel', 'text', 'actions']"
           :sortable="true"
-          isSearchable
-          :searchPlaceholder="$t('machine.search_exclusions')"
-          :searchClearLabel="core.$t('common.clear_search')"
-          :noSearchResultsLabel="core.$t('common.no_search_results')"
-          :noSearchResultsDescription="
-            core.$t('common.no_search_results_description')
-          "
           :isLoading="false"
           v-bind="tableLabels"
           class="items"
           @updatePage="itemsPage = $event"
         >
+          <template slot="empty-state">
+            <NsEmptyState :title="core.$t('common.no_search_results')">
+              <template #description>
+                <div>
+                  {{ core.$t("common.no_search_results_description") }}
+                </div>
+              </template>
+            </NsEmptyState>
+          </template>
           <template slot="data">
             <cv-data-table-row
               v-for="item in itemsPage"
@@ -225,12 +236,26 @@ export default {
       // The rule whose files are shown
       openRule: "",
       itemsPage: [],
+      search: "",
       // Which button keeps its spinner until the list is read again
       pending: "",
     };
   },
   computed: {
     ...mapState(["instanceName", "core"]),
+    // The files kept with a name rule count too, so a file name finds its rule
+    filteredItems() {
+      const search = this.search.trim().toLowerCase();
+      if (!search) {
+        return this.items;
+      }
+      return this.items.filter(
+        (item) =>
+          item.text.toLowerCase().includes(search) ||
+          item.typeLabel.toLowerCase().includes(search) ||
+          item.paths.some((p) => p.toLowerCase().includes(search))
+      );
+    },
     tableLabels() {
       return {
         itemsPerPageLabel: this.core.$t("pagination.items_per_page"),
@@ -346,6 +371,7 @@ export default {
         this.error = "";
         this.mode = "path";
         this.confirmRemoveAll = false;
+        this.search = "";
       }
     },
     value() {
@@ -514,6 +540,10 @@ export default {
 
 .items {
   margin: $spacing-05 0;
+}
+
+.items-search {
+  margin-top: $spacing-05;
 }
 
 .remove-all {

@@ -466,48 +466,58 @@
               >
             </div>
           </div>
-          <div v-if="pathsToExclude.length > 1" class="exclude-all">
-            <template v-if="confirming === 'all'">
-              <span class="exclude-all-question">{{
-                $t("clients.folder_errors_exclude_all_question", {
-                  count: pathsToExclude.length,
-                })
-              }}</span>
+          <!-- The built-in search of NsDataTable never filtered in this window: the page filters, as in Machines -->
+          <div class="errors-toolbar">
+            <cv-search
+              v-model="errorSearch"
+              :label="$t('clients.search_errors')"
+              :placeholder="$t('clients.search_errors')"
+              :clear-aria-label="core.$t('common.clear_search')"
+              class="errors-search"
+            />
+            <div v-if="pathsToExclude.length > 1" class="exclude-all">
+              <template v-if="confirming === 'all'">
+                <span class="exclude-all-question">{{
+                  $t("clients.folder_errors_exclude_all_question", {
+                    count: pathsToExclude.length,
+                  })
+                }}</span>
+                <NsButton
+                  kind="ghost"
+                  size="small"
+                  :disabled="excludeBusy"
+                  @click="confirming = ''"
+                  >{{ core.$t("common.cancel") }}</NsButton
+                >
+                <NsButton
+                  kind="primary"
+                  size="small"
+                  :disabled="excludeBusy"
+                  :loading="excluding === 'all'"
+                  @click="excludeAllErrors"
+                  >{{
+                    $t("clients.folder_errors_exclude_all", {
+                      count: pathsToExclude.length,
+                    })
+                  }}</NsButton
+                >
+              </template>
               <NsButton
+                v-else
                 kind="ghost"
                 size="small"
                 :disabled="excludeBusy"
-                @click="confirming = ''"
-                >{{ core.$t("common.cancel") }}</NsButton
-              >
-              <NsButton
-                kind="primary"
-                size="small"
-                :disabled="excludeBusy"
-                :loading="excluding === 'all'"
-                @click="excludeAllErrors"
+                @click="confirming = 'all'"
                 >{{
                   $t("clients.folder_errors_exclude_all", {
                     count: pathsToExclude.length,
                   })
                 }}</NsButton
               >
-            </template>
-            <NsButton
-              v-else
-              kind="ghost"
-              size="small"
-              :disabled="excludeBusy"
-              @click="confirming = 'all'"
-              >{{
-                $t("clients.folder_errors_exclude_all", {
-                  count: pathsToExclude.length,
-                })
-              }}</NsButton
-            >
+            </div>
           </div>
           <NsDataTable
-            :allRows="errorRows"
+            :allRows="filteredErrorRows"
             :columns="[
               $t('clients.col_error_path'),
               $t('clients.col_error_reason'),
@@ -515,17 +525,19 @@
             ]"
             :rawColumns="['path', 'error', 'status']"
             :sortable="true"
-            isSearchable
-            :searchPlaceholder="$t('clients.search_errors')"
-            :searchClearLabel="core.$t('common.clear_search')"
-            :noSearchResultsLabel="core.$t('common.no_search_results')"
-            :noSearchResultsDescription="
-              core.$t('common.no_search_results_description')
-            "
             :isLoading="false"
             v-bind="tableLabels"
             @updatePage="errorsPage = $event"
           >
+            <template slot="empty-state">
+              <NsEmptyState :title="core.$t('common.no_search_results')">
+                <template #description>
+                  <div>
+                    {{ core.$t("common.no_search_results_description") }}
+                  </div>
+                </template>
+              </NsEmptyState>
+            </template>
             <template slot="data">
               <cv-data-table-row
                 v-for="(row, rowIndex) in errorsPage"
@@ -698,6 +710,7 @@ export default {
       excluding: "",
       // The exclusion waiting for a second click, with the same keys as excluding
       confirming: "",
+      errorSearch: "",
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
@@ -751,10 +764,22 @@ export default {
       return this.folders.find((f) => f.path === this.errorsPath) || null;
     },
     // Only the errors shown: a partial list leaves the others for the next backup
+    filteredErrorRows() {
+      const search = this.errorSearch.trim().toLowerCase();
+      if (!search) {
+        return this.errorRows;
+      }
+      return this.errorRows.filter(
+        (e) =>
+          e.path.toLowerCase().includes(search) ||
+          e.error.toLowerCase().includes(search)
+      );
+    },
+    // The rows found by the search: a search such as GrShaderCache then excludes just those
     pathsToExclude() {
       return [
         ...new Set(
-          this.errorRows
+          this.filteredErrorRows
             .filter((e) => !e.excluded && e.excludable)
             .map((e) => e.path)
         ),
@@ -837,6 +862,7 @@ export default {
       this.errorsPath = "";
       this.openErrors = this.getQueryParamsForApp().errors === "1";
       this.openAdd = this.getQueryParamsForApp().add === "1";
+      this.errorSearch = "";
       this.excluding = "";
       this.confirming = "";
       this.error.excludeError = "";
@@ -855,6 +881,7 @@ export default {
       return Help16;
     },
     closeErrors() {
+      this.errorSearch = "";
       this.confirming = "";
       this.errorsPath = "";
       this.error.excludeError = "";
@@ -1229,12 +1256,23 @@ export default {
 }
 
 // Above the column of the Exclude links of each row
+.errors-toolbar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-05;
+  margin-bottom: $spacing-03;
+}
+
+.errors-search {
+  flex: 1 1 auto;
+  min-width: 11.25rem;
+}
+
 .exclude-all {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: $spacing-03;
-  margin-bottom: $spacing-03;
 }
 
 .exclude-cell {
