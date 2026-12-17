@@ -356,6 +356,7 @@
     <FolderExcludesModal
       :machine="name"
       :folder="excludesFolder"
+      :refreshing="loading.listFolders"
       @close="excludesPath = ''"
       @changed="listFolders"
     />

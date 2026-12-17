@@ -19,14 +19,14 @@
               name="exclude-mode"
               value="path"
               :label="$t('machine.mode_path')"
-              :disabled="loading"
+              :disabled="busy"
             />
             <cv-radio-button
               v-model="mode"
               name="exclude-mode"
               value="pattern"
               :label="$t('machine.mode_pattern')"
-              :disabled="loading"
+              :disabled="busy"
             />
           </cv-radio-group>
         </fieldset>
@@ -49,7 +49,7 @@
                 class="bx--text-input mono"
                 :class="{ 'bx--text-input--invalid': !!invalidMessage }"
                 :placeholder="mode === 'path' ? 'Videos' : '*.iso'"
-                :disabled="loading"
+                :disabled="busy"
                 :data-invalid="!!invalidMessage"
                 autocomplete="off"
               />
@@ -58,7 +58,7 @@
                 size="field"
                 :icon="Add20"
                 type="submit"
-                :loading="loading"
+                :loading="busy && pending === 'add'"
                 :disabled="!canAdd"
                 >{{ $t("machine.add_exclusion") }}</NsButton
               >
@@ -84,15 +84,15 @@
             <NsButton
               kind="ghost"
               size="small"
-              :disabled="loading"
+              :disabled="busy"
               @click="confirmRemoveAll = false"
               >{{ core.$t("common.cancel") }}</NsButton
             >
             <NsButton
               kind="danger"
               size="small"
-              :loading="loading"
-              :disabled="loading"
+              :loading="busy && pending === 'all'"
+              :disabled="busy"
               @click="removeAll"
               >{{ $t("machine.remove_all") }}</NsButton
             >
@@ -102,7 +102,7 @@
             kind="danger--ghost"
             size="small"
             :icon="TrashCan20"
-            :disabled="loading"
+            :disabled="busy"
             @click="confirmRemoveAll = true"
             >{{ $t("machine.remove_all") }}</NsButton
           >
@@ -119,7 +119,7 @@
               kind="danger--ghost"
               size="small"
               :icon="TrashCan20"
-              :disabled="loading"
+              :disabled="busy"
               :aria-label="$t('machine.remove_item', { text: item.text })"
               :title="$t('machine.remove_item', { text: item.text })"
               @click="remove(item)"
@@ -156,6 +156,8 @@ export default {
   props: {
     machine: { type: String, default: "" },
     folder: { type: Object, default: null },
+    // The list changes only once the page has read the folders again
+    refreshing: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -165,10 +167,15 @@ export default {
       error: "",
       serverError: "",
       confirmRemoveAll: false,
+      // Which button keeps its spinner until the list is read again
+      pending: "",
     };
   },
   computed: {
     ...mapState(["instanceName", "core"]),
+    busy() {
+      return this.loading || this.refreshing;
+    },
     tagKinds() {
       return TAG_KINDS;
     },
@@ -264,7 +271,7 @@ export default {
       return this.$t(key, { pattern: v, folder: this.folder.path });
     },
     canAdd() {
-      return !this.loading && this.check.kind === "ok";
+      return !this.busy && this.check.kind === "ok";
     },
   },
   watch: {
@@ -278,6 +285,12 @@ export default {
     },
     value() {
       this.serverError = "";
+    },
+    refreshing(now) {
+      if (!now) {
+        this.confirmRemoveAll = false;
+        this.pending = "";
+      }
     },
     mode() {
       this.value = "";
@@ -301,6 +314,7 @@ export default {
       const fail = (message) => {
         this.error = message;
         this.loading = false;
+        this.pending = "";
       };
       this.runModuleTask({
         action: "set-client-excludes",
@@ -312,6 +326,7 @@ export default {
         },
         validationFailed: (errors) => {
           this.loading = false;
+          this.pending = "";
           const key = "machine." + errors[0].error;
           const message = this.$te(key)
             ? this.$t(key)
@@ -334,6 +349,7 @@ export default {
         type: this.mode,
         value: this.cleaned,
       });
+      this.pending = "add";
       this.save(
         excludes,
         () => {
@@ -345,11 +361,10 @@ export default {
       );
     },
     removeAll() {
+      this.pending = "all";
       this.save(
         [],
-        () => {
-          this.confirmRemoveAll = false;
-        },
+        () => {},
         (message) => {
           this.error = message;
         }
