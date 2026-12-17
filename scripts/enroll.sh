@@ -131,6 +131,10 @@ stop_ui() {
         pgrep -x kopia-ui >/dev/null || pgrep -x KopiaUI >/dev/null || return 0
         sleep 1
     done
+    # A KopiaUI still quitting would show a second icon next to the one started after
+    pkill -KILL -x kopia-ui || pkill -KILL -x KopiaUI || true
+    pkill -KILL -f 'esources/server/kopia server' || true
+    sleep 1
 }
 
 connect() {
