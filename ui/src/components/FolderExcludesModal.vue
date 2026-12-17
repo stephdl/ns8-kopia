@@ -109,51 +109,78 @@
             >{{ $t("machine.remove_all") }}</NsButton
           >
         </div>
-        <ul v-if="items.length" class="items">
-          <li v-for="item in items" :key="item.type + item.rule" class="item">
-            <NsTag
-              :kind="tagKinds[item.type]"
-              :label="$t('machine.type_' + item.type)"
-              :title="item.type === 'raw' ? $t('machine.raw_hint') : ''"
-            />
-            <div class="item-body">
-              <span class="mono break-word">{{ item.text }}</span>
-              <template v-if="item.paths.length">
-                <cv-link
-                  href="#"
-                  class="item-files-toggle"
-                  :aria-expanded="openRule === item.rule ? 'true' : 'false'"
-                  @click.prevent="
-                    openRule = openRule === item.rule ? '' : item.rule
-                  "
-                  >{{
-                    $tc("machine.rule_files", item.paths.length, {
-                      count: item.paths.length,
-                    })
-                  }}</cv-link
-                >
-                <ul v-if="openRule === item.rule" class="item-files">
-                  <li
-                    v-for="path in item.paths"
-                    :key="path"
-                    class="mono break-word"
+        <NsDataTable
+          v-if="items.length"
+          :allRows="items"
+          :columns="[$t('machine.col_type'), $t('machine.col_exclusion'), '']"
+          :rawColumns="['typeLabel', 'text', 'actions']"
+          :sortable="true"
+          isSearchable
+          :searchPlaceholder="$t('machine.search_exclusions')"
+          :searchClearLabel="core.$t('common.clear_search')"
+          :noSearchResultsLabel="core.$t('common.no_search_results')"
+          :noSearchResultsDescription="
+            core.$t('common.no_search_results_description')
+          "
+          :isLoading="false"
+          v-bind="tableLabels"
+          class="items"
+          @updatePage="itemsPage = $event"
+        >
+          <template slot="data">
+            <cv-data-table-row
+              v-for="item in itemsPage"
+              :key="item.type + item.rule"
+              :value="item.type + item.rule"
+            >
+              <cv-data-table-cell class="type-cell">
+                <NsTag
+                  :kind="tagKinds[item.type]"
+                  :label="item.typeLabel"
+                  :title="item.type === 'raw' ? $t('machine.raw_hint') : ''"
+                />
+              </cv-data-table-cell>
+              <cv-data-table-cell>
+                <span class="mono break-word">{{ item.text }}</span>
+                <template v-if="item.paths.length">
+                  <cv-link
+                    href="#"
+                    class="item-files-toggle"
+                    :aria-expanded="openRule === item.rule ? 'true' : 'false'"
+                    @click.prevent="
+                      openRule = openRule === item.rule ? '' : item.rule
+                    "
+                    >{{
+                      $tc("machine.rule_files", item.paths.length, {
+                        count: item.paths.length,
+                      })
+                    }}</cv-link
                   >
-                    {{ fullPath(path) }}
-                  </li>
-                </ul>
-              </template>
-            </div>
-            <NsButton
-              kind="danger--ghost"
-              size="small"
-              :icon="TrashCan20"
-              :disabled="busy"
-              :aria-label="$t('machine.remove_item', { text: item.text })"
-              :title="$t('machine.remove_item', { text: item.text })"
-              @click="remove(item)"
-            />
-          </li>
-        </ul>
+                  <ul v-if="openRule === item.rule" class="item-files">
+                    <li
+                      v-for="path in item.paths"
+                      :key="path"
+                      class="mono break-word"
+                    >
+                      {{ fullPath(path) }}
+                    </li>
+                  </ul>
+                </template>
+              </cv-data-table-cell>
+              <cv-data-table-cell class="remove-cell">
+                <NsButton
+                  kind="danger--ghost"
+                  size="small"
+                  :icon="TrashCan20"
+                  :disabled="busy"
+                  :aria-label="$t('machine.remove_item', { text: item.text })"
+                  :title="$t('machine.remove_item', { text: item.text })"
+                  @click="remove(item)"
+                />
+              </cv-data-table-cell>
+            </cv-data-table-row>
+          </template>
+        </NsDataTable>
         <p v-else class="muted">{{ $t("machine.nothing_left_out") }}</p>
         <i18n path="machine.modal_policies" tag="p" class="muted policies">
           <template #policies>
@@ -197,12 +224,23 @@ export default {
       confirmRemoveAll: false,
       // The rule whose files are shown
       openRule: "",
+      itemsPage: [],
       // Which button keeps its spinner until the list is read again
       pending: "",
     };
   },
   computed: {
     ...mapState(["instanceName", "core"]),
+    tableLabels() {
+      return {
+        itemsPerPageLabel: this.core.$t("pagination.items_per_page"),
+        rangeOfTotalItemsLabel: this.core.$t("pagination.range_of_total_items"),
+        ofTotalPagesLabel: this.core.$t("pagination.of_total_pages"),
+        backwardText: this.core.$t("pagination.previous_page"),
+        forwardText: this.core.$t("pagination.next_page"),
+        pageNumberLabel: this.core.$t("pagination.page_number"),
+      };
+    },
     busy() {
       return this.loading || this.refreshing;
     },
@@ -229,11 +267,12 @@ export default {
       }
       return this.folder.excludes.map((e) => {
         const paths = e.paths || [];
+        const typeLabel = this.$t("machine.type_" + e.type);
         if (e.type !== "path") {
-          return { ...e, paths, text: e.rule };
+          return { ...e, paths, typeLabel, text: e.rule };
         }
         const rule = e.rule.replace(/\\(.)/g, "$1");
-        return { ...e, paths, text: this.fullPath(rule) };
+        return { ...e, paths, typeLabel, text: this.fullPath(rule) };
       });
     },
     // What the admin typed, without separators around it
@@ -489,17 +528,14 @@ export default {
   color: $text-02;
 }
 
-.item {
-  display: flex;
-  align-items: center;
-  gap: $spacing-03;
-  padding: $spacing-02 0;
-  border-bottom: 1px solid $ui-03;
+.type-cell {
+  width: 1%;
+  white-space: nowrap;
 }
 
-.item-body {
-  flex: 1 1 auto;
-  min-width: 0;
+.remove-cell {
+  width: 1%;
+  text-align: right;
 }
 
 .item-files-toggle {
