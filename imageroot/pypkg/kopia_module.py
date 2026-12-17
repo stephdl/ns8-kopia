@@ -762,6 +762,8 @@ def adopt_client_excludes(clients, settings=None):
     for client in todo:
         name = client["name"]
         pols = policies.get(name, [])
+        # The paths saved with a name rule must survive the rebuild below
+        stored = {}
         if "folder_excludes" not in client:
             machine = []
             per_folder = {}
@@ -774,6 +776,7 @@ def adopt_client_excludes(clients, settings=None):
         else:
             machine = list(client.get("excludes") or [])
             per_folder = {f: [r["rule"] for r in rules] for f, rules in client["folder_excludes"].items()}
+            stored = {f: {r["rule"]: r for r in rules} for f, rules in client["folder_excludes"].items()}
         if machine:
             for folder in machine_folders(name, pols, snapshots.get(name, [])):
                 per_folder.setdefault(folder, [])
@@ -781,7 +784,16 @@ def adopt_client_excludes(clients, settings=None):
         for folder, rules in per_folder.items():
             merged = list(dict.fromkeys(rules + machine))
             if merged:
-                folders[folder] = [{"type": exclude_kind(r), "rule": r} for r in merged]
+                kept = stored.get(folder, {})
+                folders[folder] = []
+                for r in merged:
+                    entry = {"type": exclude_kind(r), "rule": r}
+                    # Only the paths and their count go on: an old key such as label is what this migration drops
+                    old = kept.get(r) or {}
+                    if old.get("paths"):
+                        entry["paths"] = old["paths"]
+                        entry["error_count"] = old.get("error_count", len(old["paths"]))
+                    folders[folder].append(entry)
         client["folder_excludes"] = folders
         client.pop("excludes", None)
     return [c["name"] for c in todo]
@@ -853,14 +865,22 @@ def snapshot_errors(snap):
     return count, ignored, errors[:MAX_LISTED_ERRORS]
 
 
-def path_excluded(path, rules):
-    """Tell if a path rule skips this path or one of its parent folders.
-    Pattern and raw rules are not matched: a wrong guess would hide a real error."""
+def plain_name(rule):
+    """Tell if a pattern rule is one exact name, with no gitignore character to interpret."""
+    return bool(rule) and "/" not in rule and rule[0] not in "#!" and rule.strip() == rule \
+        and not any(c in rule for c in GLOB_CHARS)
+
+
+def path_excluded(path, rules, names=()):
+    """Tell if a path rule skips this path or one of its parent folders, or a name rule one of its parts.
+    Other pattern and raw rules are not matched: a wrong guess would hide a real error."""
     try:
         rule = exclude_rule("path", path)
     except ExcludeError:
         return False
     parts = rule.split("/")
+    if any(p in names for p in path.replace("\\", "/").split("/")):
+        return True
     return any("/".join(parts[:i]) in rules for i in range(2, len(parts) + 1))
 
 
@@ -871,7 +891,8 @@ def errors_excluded(count, ignored, errors, excludes):
     if not count or len(errors) < count + ignored:
         return False
     rules = {r["rule"] for r in excludes if r.get("type") == "path"}
-    return all(path_excluded(e["path"], rules) for e in errors)
+    names = {r["rule"] for r in excludes if r.get("type") == "pattern" and plain_name(r["rule"])}
+    return all(path_excluded(e["path"], rules, names) for e in errors)
 
 
 def snapshot_size(snap):

@@ -356,6 +356,7 @@
     <FolderExcludesModal
       :machine="name"
       :folder="excludesFolder"
+      :refreshing="loading.listFolders"
       @close="excludesPath = ''"
       @changed="listFolders"
     />
@@ -368,7 +369,12 @@
       }}</template>
       <template slot="content">
         <div v-if="folderErrors">
-          <p class="mg-bottom-sm">
+          <!-- Carbon focuses the Close button otherwise, and a long list scrolls the top out of sight -->
+          <p
+            class="mg-bottom-sm errors-intro"
+            tabindex="-1"
+            data-modal-primary-focus
+          >
             {{ $t("clients.folder_errors_description") }}
           </p>
           <p
@@ -408,8 +414,108 @@
             :description="error.excludeError"
             :showCloseButton="false"
           />
+          <!-- A name such as the LOCK file of a running program comes back at the next backup under other paths -->
+          <div v-if="nameSuggestions.length" class="name-suggestions">
+            <p class="name-suggestions-title">
+              {{ $t("clients.folder_errors_names_title") }}
+            </p>
+            <p class="name-suggestions-hint">
+              {{ $t("clients.folder_errors_names_hint") }}
+            </p>
+            <div
+              v-for="suggestion in nameSuggestions"
+              :key="suggestion.name"
+              class="name-suggestion"
+            >
+              <span class="mono name-suggestion-name">{{
+                suggestion.name
+              }}</span>
+              <span class="name-suggestion-count">{{
+                $tc("clients.folder_errors_name_count", suggestion.count, {
+                  count: suggestion.count,
+                })
+              }}</span>
+              <template v-if="confirming === 'name:' + suggestion.name">
+                <NsButton
+                  kind="ghost"
+                  size="small"
+                  :disabled="excludeBusy"
+                  @click="confirming = ''"
+                  >{{ core.$t("common.cancel") }}</NsButton
+                >
+                <NsButton
+                  kind="primary"
+                  size="small"
+                  :disabled="excludeBusy"
+                  :loading="excluding === 'name:' + suggestion.name"
+                  @click="excludeName(suggestion.name)"
+                  >{{
+                    $t("clients.folder_errors_skip_name_confirm", {
+                      name: suggestion.name,
+                    })
+                  }}</NsButton
+                >
+              </template>
+              <NsButton
+                v-else
+                kind="tertiary"
+                size="small"
+                :disabled="excludeBusy"
+                @click="confirming = 'name:' + suggestion.name"
+                >{{ $t("clients.folder_errors_skip_name") }}</NsButton
+              >
+            </div>
+          </div>
+          <!-- The built-in search of NsDataTable never filtered in this window: the page filters, as in Machines -->
+          <div class="errors-toolbar">
+            <cv-search
+              v-model="errorSearch"
+              :label="$t('clients.search_errors')"
+              :placeholder="$t('clients.search_errors')"
+              :clear-aria-label="core.$t('common.clear_search')"
+              class="errors-search"
+            />
+            <div v-if="pathsToExclude.length > 1" class="exclude-all">
+              <template v-if="confirming === 'all'">
+                <span class="exclude-all-question">{{
+                  excludeAllQuestion
+                }}</span>
+                <NsButton
+                  kind="ghost"
+                  size="small"
+                  :disabled="excludeBusy"
+                  @click="confirming = ''"
+                  >{{ core.$t("common.cancel") }}</NsButton
+                >
+                <NsButton
+                  kind="primary"
+                  size="small"
+                  :disabled="excludeBusy"
+                  :loading="excluding === 'all'"
+                  @click="excludeAllErrors"
+                  >{{
+                    $t("clients.folder_errors_exclude_all", {
+                      count: pathsToExclude.length,
+                    })
+                  }}</NsButton
+                >
+              </template>
+              <NsButton
+                v-else
+                kind="ghost"
+                size="small"
+                :disabled="excludeBusy"
+                @click="confirming = 'all'"
+                >{{
+                  $t("clients.folder_errors_exclude_all", {
+                    count: pathsToExclude.length,
+                  })
+                }}</NsButton
+              >
+            </div>
+          </div>
           <NsDataTable
-            :allRows="errorRows"
+            :allRows="filteredErrorRows"
             :columns="[
               $t('clients.col_error_path'),
               $t('clients.col_error_reason'),
@@ -417,17 +523,19 @@
             ]"
             :rawColumns="['path', 'error', 'status']"
             :sortable="true"
-            isSearchable
-            :searchPlaceholder="$t('clients.search_errors')"
-            :searchClearLabel="core.$t('common.clear_search')"
-            :noSearchResultsLabel="core.$t('common.no_search_results')"
-            :noSearchResultsDescription="
-              core.$t('common.no_search_results_description')
-            "
             :isLoading="false"
             v-bind="tableLabels"
             @updatePage="errorsPage = $event"
           >
+            <template slot="empty-state">
+              <NsEmptyState :title="core.$t('common.no_search_results')">
+                <template #description>
+                  <div>
+                    {{ core.$t("common.no_search_results_description") }}
+                  </div>
+                </template>
+              </NsEmptyState>
+            </template>
             <template slot="data">
               <cv-data-table-row
                 v-for="(row, rowIndex) in errorsPage"
@@ -448,8 +556,8 @@
                     v-else-if="row.excludable"
                     kind="ghost"
                     size="small"
-                    :disabled="!!excludingPath"
-                    :loading="excludingPath === row.path"
+                    :disabled="excludeBusy"
+                    :loading="excluding === 'path:' + row.path"
                     @click="excludeErrorPath(row.path)"
                     >{{ $t("clients.folder_error_exclude") }}</NsButton
                   >
@@ -510,7 +618,13 @@ import ClientResetModal from "@/components/ClientResetModal";
 import ClientRemoveModal from "@/components/ClientRemoveModal";
 import ClientOwnerModal from "@/components/ClientOwnerModal";
 import FolderExcludesModal from "@/components/FolderExcludesModal";
-import { excludablePath, pathExcluded } from "@/lib/excludes";
+import {
+  excludablePath,
+  pathExcluded,
+  pathParts,
+  pathRule,
+  plainName,
+} from "@/lib/excludes";
 import Play20 from "@carbon/icons-vue/es/play/20";
 import Pause20 from "@carbon/icons-vue/es/pause/20";
 import WarningAlt20 from "@carbon/icons-vue/es/warning--alt/20";
@@ -521,6 +635,9 @@ import Help16 from "@carbon/icons-vue/es/help/16";
 
 // Kopia compares paths as text: a Windows path keeps its backslashes and drive letter
 const FOLDER_PATTERNS = [/^\/./, /^[A-Za-z]:\\/, /^\\\\[^\\]+\\[^\\]+/];
+
+// Same limit as set-client-excludes
+const MAX_EXCLUDES = 500;
 
 export default {
   name: "Machine",
@@ -571,7 +688,11 @@ export default {
       openErrors: false,
       // Set from the Clients page: put the cursor in the add folder field
       openAdd: false,
-      excludingPath: "",
+      // The button that keeps its spinner until the folders are read again
+      excluding: "",
+      // The exclusion waiting for a second click, with the same keys as excluding
+      confirming: "",
+      errorSearch: "",
       folderToRemove: "",
       busyFolder: "",
       newFolder: "",
@@ -624,15 +745,84 @@ export default {
     folderErrors() {
       return this.folders.find((f) => f.path === this.errorsPath) || null;
     },
+    // Only the errors shown: a partial list leaves the others for the next backup
+    filteredErrorRows() {
+      const search = this.errorSearch.trim().toLowerCase();
+      if (!search) {
+        return this.errorRows;
+      }
+      return this.errorRows.filter(
+        (e) =>
+          e.path.toLowerCase().includes(search) ||
+          e.error.toLowerCase().includes(search)
+      );
+    },
+    // The rows found by the search: a search such as GrShaderCache then excludes just those
+    // The server refuses the whole list for one rule twice: compare the rules, not the path texts
+    // What fits under the limit of the server, with the rules already saved
+    pathsToExclude() {
+      const room = this.folderErrors
+        ? MAX_EXCLUDES - this.folderErrors.excludes.length
+        : 0;
+      return this.pathsToTry.slice(0, Math.max(room, 0));
+    },
+    excludeAllQuestion() {
+      const count = this.pathsToExclude.length;
+      const total = this.pathsToTry.length;
+      return count < total
+        ? this.$t("clients.folder_errors_exclude_some_question", {
+            count,
+            total,
+            max: MAX_EXCLUDES,
+          })
+        : this.$t("clients.folder_errors_exclude_all_question", { count });
+    },
+    pathsToTry() {
+      if (!this.folderErrors) {
+        return [];
+      }
+      const rules = new Set(this.folderErrors.excludes.map((e) => e.rule));
+      const paths = [];
+      for (const row of this.filteredErrorRows) {
+        const rule = row.excludable && !row.excluded && pathRule(row.path);
+        if (rule && !rules.has(rule)) {
+          rules.add(rule);
+          paths.push(row.path);
+        }
+      }
+      return paths;
+    },
+    excludeBusy() {
+      return !!this.excluding || this.loading.listFolders;
+    },
+    // Names that fail more than once, most frequent first
+    nameSuggestions() {
+      const counts = {};
+      for (const row of this.errorRows) {
+        const name = pathParts(row.path).pop();
+        if (!row.excluded && row.excludable && plainName(name)) {
+          counts[name] = (counts[name] || 0) + 1;
+        }
+      }
+      return Object.entries(counts)
+        .filter(([, count]) => count > 1)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([name, count]) => ({ name, count }));
+    },
     errorRows() {
       if (!this.folderErrors) {
         return [];
       }
-      const rules = this.folderErrors.excludes
+      const excludes = this.folderErrors.excludes;
+      const rules = excludes
         .filter((e) => e.type === "path")
         .map((e) => e.rule);
+      const names = excludes
+        .filter((e) => e.type === "pattern" && plainName(e.rule))
+        .map((e) => e.rule);
       return this.folderErrors.errors.map((e) => {
-        const excluded = pathExcluded(e.path, rules);
+        const excluded = pathExcluded(e.path, rules, names);
         return {
           ...e,
           excluded,
@@ -679,7 +869,9 @@ export default {
       this.errorsPath = "";
       this.openErrors = this.getQueryParamsForApp().errors === "1";
       this.openAdd = this.getQueryParamsForApp().add === "1";
-      this.excludingPath = "";
+      this.errorSearch = "";
+      this.excluding = "";
+      this.confirming = "";
       this.error.excludeError = "";
       this.folderToRemove = "";
       this.busyFolder = "";
@@ -696,24 +888,52 @@ export default {
       return Help16;
     },
     closeErrors() {
+      this.errorSearch = "";
+      this.confirming = "";
       this.errorsPath = "";
       this.error.excludeError = "";
     },
-    // The server gets the whole list of the folder, the stored rules go back verbatim
     excludeErrorPath(path) {
+      this.excluding = "path:" + path;
+      this.addExcludes([{ type: "path", value: path }]);
+    },
+    excludeName(name) {
+      this.excluding = "name:" + name;
+      const paths = this.errorRows
+        .filter(
+          (e) => !e.excluded && e.excludable && pathParts(e.path).pop() === name
+        )
+        .map((e) => e.path);
+      this.addExcludes([
+        {
+          type: "pattern",
+          value: name,
+          paths: paths.slice(0, 20),
+          error_count: paths.length,
+        },
+      ]);
+    },
+    excludeAllErrors() {
+      this.excluding = "all";
+      this.addExcludes(
+        this.pathsToExclude.map((path) => ({ type: "path", value: path }))
+      );
+    },
+    // The server gets the whole list of the folder, the stored rules go back verbatim
+    addExcludes(added) {
       const folder = this.folderErrors;
       const excludes = folder.excludes
         .map((e) => ({ type: "raw", value: e.rule }))
-        .concat({ type: "path", value: path });
+        .concat(added);
       const machine = this.name;
-      this.excludingPath = path;
       this.error.excludeError = "";
       const done = (message) => {
-        // The admin moved to another machine meanwhile
+        // The admin moved to another machine meanwhile: free the buttons, the list is not this one
         if (machine !== this.name) {
+          this.excluding = "";
+          this.confirming = "";
           return;
         }
-        this.excludingPath = "";
         this.error.excludeError = message || "";
         this.listFolders();
       };
@@ -780,6 +1000,8 @@ export default {
         }
         this.error.listFolders = message;
         this.loading.listFolders = false;
+        this.excluding = "";
+        this.confirming = "";
       };
       this.runModuleTask({
         action: "list-client-folders",
@@ -793,6 +1015,8 @@ export default {
             excludes: f.excludes || [],
           }));
           this.loading.listFolders = false;
+          this.excluding = "";
+          this.confirming = "";
           // Wait for the folder list: it moves the field down when it shows
           if (this.openAdd) {
             this.openAdd = false;
@@ -1003,6 +1227,66 @@ export default {
 
 .excluded-row .break-word {
   color: $text-02;
+}
+
+.name-suggestions {
+  background-color: $ui-02;
+  border-left: 3px solid $interactive-01;
+  padding: $spacing-05;
+  margin-bottom: $spacing-05;
+}
+
+.name-suggestions-title {
+  font-weight: 600;
+}
+
+.name-suggestions-hint {
+  color: $text-02;
+  margin-bottom: $spacing-04;
+}
+
+.name-suggestion {
+  display: flex;
+  align-items: center;
+  gap: $spacing-05;
+  padding: $spacing-02 0;
+}
+
+.name-suggestion-name {
+  font-weight: 600;
+}
+
+.name-suggestion-count {
+  color: $text-02;
+  flex: 1;
+}
+
+.errors-intro:focus {
+  outline: none;
+}
+
+.exclude-all-question {
+  color: $text-02;
+}
+
+// Above the column of the Exclude links of each row
+.errors-toolbar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-05;
+  margin-bottom: $spacing-03;
+}
+
+.errors-search {
+  flex: 1 1 auto;
+  min-width: 11.25rem;
+}
+
+.exclude-all {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $spacing-03;
 }
 
 .exclude-cell {

@@ -3,7 +3,7 @@
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
 <template>
-  <NsModal size="default" :visible="!!folder" @modal-hidden="close">
+  <NsModal size="large" :visible="!!folder" @modal-hidden="close">
     <template slot="label">{{ $t("machine.modal_label") }}</template>
     <template slot="title"
       ><span class="mono break-word">{{ folder ? folder.path : "" }}</span>
@@ -19,14 +19,14 @@
               name="exclude-mode"
               value="path"
               :label="$t('machine.mode_path')"
-              :disabled="loading"
+              :disabled="busy"
             />
             <cv-radio-button
               v-model="mode"
               name="exclude-mode"
               value="pattern"
               :label="$t('machine.mode_pattern')"
-              :disabled="loading"
+              :disabled="busy"
             />
           </cv-radio-group>
         </fieldset>
@@ -41,15 +41,17 @@
               <span v-if="mode === 'path'" class="prefix mono" :title="prefix"
                 ><bdi>{{ prefix }}</bdi></span
               >
+              <!-- Focused on open instead of the Close button, which scrolls a long list to its end -->
               <input
                 id="exclude-value"
                 ref="value"
+                data-modal-primary-focus
                 v-model.trim="value"
                 type="text"
                 class="bx--text-input mono"
                 :class="{ 'bx--text-input--invalid': !!invalidMessage }"
                 :placeholder="mode === 'path' ? 'Videos' : '*.iso'"
-                :disabled="loading"
+                :disabled="busy"
                 :data-invalid="!!invalidMessage"
                 autocomplete="off"
               />
@@ -58,7 +60,7 @@
                 size="field"
                 :icon="Add20"
                 type="submit"
-                :loading="loading"
+                :loading="busy && pending === 'add'"
                 :disabled="!canAdd"
                 >{{ $t("machine.add_exclusion") }}</NsButton
               >
@@ -76,25 +78,127 @@
           :description="error"
           :showCloseButton="false"
         />
-        <ul v-if="items.length" class="items">
-          <li v-for="item in items" :key="item.type + item.rule" class="item">
-            <NsTag
-              :kind="tagKinds[item.type]"
-              :label="$t('machine.type_' + item.type)"
-              :title="item.type === 'raw' ? $t('machine.raw_hint') : ''"
-            />
-            <span class="mono break-word item-text">{{ item.text }}</span>
+        <div v-if="items.length > 1" class="remove-all">
+          <template v-if="confirmRemoveAll">
+            <span class="remove-all-question">{{
+              $t("machine.remove_all_question", { count: items.length })
+            }}</span>
             <NsButton
-              kind="danger--ghost"
+              kind="ghost"
               size="small"
-              :icon="TrashCan20"
-              :disabled="loading"
-              :aria-label="$t('machine.remove_item', { text: item.text })"
-              :title="$t('machine.remove_item', { text: item.text })"
-              @click="remove(item)"
-            />
-          </li>
-        </ul>
+              :disabled="busy"
+              @click="confirmRemoveAll = false"
+              >{{ core.$t("common.cancel") }}</NsButton
+            >
+            <NsButton
+              kind="danger"
+              size="small"
+              :loading="busy && pending === 'all'"
+              :disabled="busy"
+              @click="removeAll"
+              >{{ $t("machine.remove_all") }}</NsButton
+            >
+          </template>
+          <NsButton
+            v-else
+            kind="danger--ghost"
+            size="small"
+            :icon="TrashCan20"
+            :disabled="busy"
+            @click="confirmRemoveAll = true"
+            >{{ $t("machine.remove_all") }}</NsButton
+          >
+        </div>
+        <!-- The built-in search of NsDataTable never filtered in this window: it filters itself, as in Machines -->
+        <cv-search
+          v-if="items.length"
+          v-model="search"
+          :label="$t('machine.search_exclusions')"
+          :placeholder="$t('machine.search_exclusions')"
+          :clear-aria-label="core.$t('common.clear_search')"
+          class="items-search"
+        />
+        <NsDataTable
+          v-if="items.length"
+          :allRows="filteredItems"
+          :columns="[$t('machine.col_type'), $t('machine.col_exclusion'), '']"
+          :rawColumns="['typeLabel', 'text', 'actions']"
+          :sortable="true"
+          :isLoading="false"
+          v-bind="tableLabels"
+          class="items"
+          @updatePage="itemsPage = $event"
+        >
+          <template slot="empty-state">
+            <NsEmptyState :title="core.$t('common.no_search_results')">
+              <template #description>
+                <div>
+                  {{ core.$t("common.no_search_results_description") }}
+                </div>
+              </template>
+            </NsEmptyState>
+          </template>
+          <template slot="data">
+            <cv-data-table-row
+              v-for="item in itemsPage"
+              :key="item.type + item.rule"
+              :value="item.type + item.rule"
+            >
+              <cv-data-table-cell class="type-cell">
+                <NsTag
+                  :kind="tagKinds[item.type]"
+                  :label="item.typeLabel"
+                  :title="item.type === 'raw' ? $t('machine.raw_hint') : ''"
+                />
+              </cv-data-table-cell>
+              <cv-data-table-cell>
+                <span class="mono break-word">{{ item.text }}</span>
+                <template v-if="item.paths.length">
+                  <cv-link
+                    href="#"
+                    class="item-files-toggle"
+                    :aria-expanded="openRule === item.rule ? 'true' : 'false'"
+                    @click.prevent="
+                      openRule = openRule === item.rule ? '' : item.rule
+                    "
+                    >{{
+                      $tc("machine.rule_files", item.errorCount, {
+                        count: item.errorCount,
+                      })
+                    }}</cv-link
+                  >
+                  <ul v-if="openRule === item.rule" class="item-files">
+                    <li
+                      v-for="path in item.paths"
+                      :key="path"
+                      class="mono break-word"
+                    >
+                      {{ fullPath(path) }}
+                    </li>
+                    <li v-if="item.errorCount > item.paths.length">
+                      {{
+                        $t("machine.rule_files_more", {
+                          count: item.errorCount - item.paths.length,
+                        })
+                      }}
+                    </li>
+                  </ul>
+                </template>
+              </cv-data-table-cell>
+              <cv-data-table-cell class="remove-cell">
+                <NsButton
+                  kind="danger--ghost"
+                  size="small"
+                  :icon="TrashCan20"
+                  :disabled="busy"
+                  :aria-label="$t('machine.remove_item', { text: item.text })"
+                  :title="$t('machine.remove_item', { text: item.text })"
+                  @click="remove(item)"
+                />
+              </cv-data-table-cell>
+            </cv-data-table-row>
+          </template>
+        </NsDataTable>
         <p v-else class="muted">{{ $t("machine.nothing_left_out") }}</p>
         <i18n path="machine.modal_policies" tag="p" class="muted policies">
           <template #policies>
@@ -125,6 +229,8 @@ export default {
   props: {
     machine: { type: String, default: "" },
     folder: { type: Object, default: null },
+    // The list changes only once the page has read the folders again
+    refreshing: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -133,10 +239,43 @@ export default {
       loading: false,
       error: "",
       serverError: "",
+      confirmRemoveAll: false,
+      // The rule whose files are shown
+      openRule: "",
+      itemsPage: [],
+      search: "",
+      // Which button keeps its spinner until the list is read again
+      pending: "",
     };
   },
   computed: {
     ...mapState(["instanceName", "core"]),
+    // The files kept with a name rule count too, so a file name finds its rule
+    filteredItems() {
+      const search = this.search.trim().toLowerCase();
+      if (!search) {
+        return this.items;
+      }
+      return this.items.filter(
+        (item) =>
+          item.text.toLowerCase().includes(search) ||
+          item.typeLabel.toLowerCase().includes(search) ||
+          item.paths.some((p) => p.toLowerCase().includes(search))
+      );
+    },
+    tableLabels() {
+      return {
+        itemsPerPageLabel: this.core.$t("pagination.items_per_page"),
+        rangeOfTotalItemsLabel: this.core.$t("pagination.range_of_total_items"),
+        ofTotalPagesLabel: this.core.$t("pagination.of_total_pages"),
+        backwardText: this.core.$t("pagination.previous_page"),
+        forwardText: this.core.$t("pagination.next_page"),
+        pageNumberLabel: this.core.$t("pagination.page_number"),
+      };
+    },
+    busy() {
+      return this.loading || this.refreshing;
+    },
     tagKinds() {
       return TAG_KINDS;
     },
@@ -159,15 +298,19 @@ export default {
         return [];
       }
       return this.folder.excludes.map((e) => {
+        const paths = e.paths || [];
+        const errorCount = Math.max(e.error_count || 0, paths.length);
+        const typeLabel = this.$t("machine.type_" + e.type);
         if (e.type !== "path") {
-          return { ...e, text: e.rule };
+          return { ...e, paths, errorCount, typeLabel, text: e.rule };
         }
         const rule = e.rule.replace(/\\(.)/g, "$1");
         return {
           ...e,
-          text:
-            this.prefix.slice(0, -1) +
-            (this.isWindows ? rule.replace(/\//g, "\\") : rule),
+          paths,
+          errorCount,
+          typeLabel,
+          text: this.fullPath(rule),
         };
       });
     },
@@ -232,7 +375,7 @@ export default {
       return this.$t(key, { pattern: v, folder: this.folder.path });
     },
     canAdd() {
-      return !this.loading && this.check.kind === "ok";
+      return !this.busy && this.check.kind === "ok";
     },
   },
   watch: {
@@ -241,10 +384,18 @@ export default {
         this.value = "";
         this.error = "";
         this.mode = "path";
+        this.confirmRemoveAll = false;
+        this.search = "";
       }
     },
     value() {
       this.serverError = "";
+    },
+    refreshing(now) {
+      if (!now) {
+        this.confirmRemoveAll = false;
+        this.pending = "";
+      }
     },
     mode() {
       this.value = "";
@@ -268,6 +419,7 @@ export default {
       const fail = (message) => {
         this.error = message;
         this.loading = false;
+        this.pending = "";
       };
       this.runModuleTask({
         action: "set-client-excludes",
@@ -279,6 +431,7 @@ export default {
         },
         validationFailed: (errors) => {
           this.loading = false;
+          this.pending = "";
           const key = "machine." + errors[0].error;
           const message = this.$te(key)
             ? this.$t(key)
@@ -301,6 +454,7 @@ export default {
         type: this.mode,
         value: this.cleaned,
       });
+      this.pending = "add";
       this.save(
         excludes,
         () => {
@@ -308,6 +462,21 @@ export default {
         },
         (message) => {
           this.serverError = message;
+        }
+      );
+    },
+    // A path below the folder, written as the machine writes it
+    fullPath(path) {
+      const rel = path.replace(/^[\\/]+/, "");
+      return this.prefix + (this.isWindows ? rel.replace(/\//g, "\\") : rel);
+    },
+    removeAll() {
+      this.pending = "all";
+      this.save(
+        [],
+        () => {},
+        (message) => {
+          this.error = message;
         }
       );
     },
@@ -385,17 +554,45 @@ export default {
   margin: $spacing-05 0;
 }
 
-.item {
-  display: flex;
-  align-items: center;
-  gap: $spacing-03;
-  padding: $spacing-02 0;
-  border-bottom: 1px solid $ui-03;
+.items-search {
+  margin-top: $spacing-05;
 }
 
-.item-text {
-  flex: 1 1 auto;
-  min-width: 0;
+.remove-all {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $spacing-03;
+  margin-top: $spacing-05;
+}
+
+.remove-all-question {
+  color: $text-02;
+}
+
+.type-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.remove-cell {
+  width: 1%;
+  text-align: right;
+}
+
+.item-files-toggle {
+  display: block;
+  margin-top: $spacing-01;
+}
+
+// A long list scrolls inside the rule, so the other rules stay in sight
+.item-files {
+  margin-top: $spacing-02;
+  max-height: 12rem;
+  overflow-y: auto;
+  color: $text-02;
+  font-size: 0.75rem;
+  user-select: text;
 }
 
 .policies {
