@@ -3,7 +3,7 @@
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
 <template>
-  <NsModal size="default" :visible="!!folder" @modal-hidden="close">
+  <NsModal size="large" :visible="!!folder" @modal-hidden="close">
     <template slot="label">{{ $t("machine.modal_label") }}</template>
     <template slot="title"
       ><span class="mono break-word">{{ folder ? folder.path : "" }}</span>
