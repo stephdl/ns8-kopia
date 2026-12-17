@@ -259,6 +259,7 @@
         "remove_all": "Tout retirer",
         "remove_all_question": "Retirer les {count} exclusions de ce dossier ?",
         "rule_files": "Ajouté pour {count} erreur de lecture | Ajouté pour {count} erreurs de lecture",
+        "rule_files_more": "Et {count} de plus",
         "col_type": "Type",
         "col_exclusion": "Exclusion",
         "search_exclusions": "Rechercher dans les exclusions",

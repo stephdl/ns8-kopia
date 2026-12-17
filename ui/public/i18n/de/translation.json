@@ -259,6 +259,7 @@
         "remove_all": "Alle entfernen",
         "remove_all_question": "Die {count} Ausschließungen dieses Ordners entfernen?",
         "rule_files": "Für {count} Lesefehler hinzugefügt | Für {count} Lesefehler hinzugefügt",
+        "rule_files_more": "Und {count} weitere",
         "col_type": "Typ",
         "col_exclusion": "Ausschließung",
         "search_exclusions": "Ausschließungen suchen",

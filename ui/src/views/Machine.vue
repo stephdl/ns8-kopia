@@ -903,9 +903,15 @@ export default {
         .filter(
           (e) => !e.excluded && e.excludable && pathParts(e.path).pop() === name
         )
-        .map((e) => e.path)
-        .slice(0, 20);
-      this.addExcludes([{ type: "pattern", value: name, paths }]);
+        .map((e) => e.path);
+      this.addExcludes([
+        {
+          type: "pattern",
+          value: name,
+          paths: paths.slice(0, 20),
+          error_count: paths.length,
+        },
+      ]);
     },
     excludeAllErrors() {
       this.excluding = "all";

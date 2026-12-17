@@ -788,9 +788,11 @@ def adopt_client_excludes(clients, settings=None):
                 folders[folder] = []
                 for r in merged:
                     entry = {"type": exclude_kind(r), "rule": r}
-                    # Only the paths go on: an old key such as label is what this migration drops
-                    if (kept.get(r) or {}).get("paths"):
-                        entry["paths"] = kept[r]["paths"]
+                    # Only the paths and their count go on: an old key such as label is what this migration drops
+                    old = kept.get(r) or {}
+                    if old.get("paths"):
+                        entry["paths"] = old["paths"]
+                        entry["error_count"] = old.get("error_count", len(old["paths"]))
                     folders[folder].append(entry)
         client["folder_excludes"] = folders
         client.pop("excludes", None)

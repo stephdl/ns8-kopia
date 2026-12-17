@@ -162,8 +162,8 @@
                       openRule = openRule === item.rule ? '' : item.rule
                     "
                     >{{
-                      $tc("machine.rule_files", item.paths.length, {
-                        count: item.paths.length,
+                      $tc("machine.rule_files", item.errorCount, {
+                        count: item.errorCount,
                       })
                     }}</cv-link
                   >
@@ -174,6 +174,13 @@
                       class="mono break-word"
                     >
                       {{ fullPath(path) }}
+                    </li>
+                    <li v-if="item.errorCount > item.paths.length">
+                      {{
+                        $t("machine.rule_files_more", {
+                          count: item.errorCount - item.paths.length,
+                        })
+                      }}
                     </li>
                   </ul>
                 </template>
@@ -292,12 +299,19 @@ export default {
       }
       return this.folder.excludes.map((e) => {
         const paths = e.paths || [];
+        const errorCount = Math.max(e.error_count || 0, paths.length);
         const typeLabel = this.$t("machine.type_" + e.type);
         if (e.type !== "path") {
-          return { ...e, paths, typeLabel, text: e.rule };
+          return { ...e, paths, errorCount, typeLabel, text: e.rule };
         }
         const rule = e.rule.replace(/\\(.)/g, "$1");
-        return { ...e, paths, typeLabel, text: this.fullPath(rule) };
+        return {
+          ...e,
+          paths,
+          errorCount,
+          typeLabel,
+          text: this.fullPath(rule),
+        };
       });
     },
     // What the admin typed, without separators around it

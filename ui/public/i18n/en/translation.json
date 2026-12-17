@@ -259,6 +259,7 @@
         "remove_all": "Remove all",
         "remove_all_question": "Remove the {count} exclusions of this folder?",
         "rule_files": "Added for {count} read error | Added for {count} read errors",
+        "rule_files_more": "And {count} more",
         "col_type": "Type",
         "col_exclusion": "Exclusion",
         "search_exclusions": "Search exclusions",

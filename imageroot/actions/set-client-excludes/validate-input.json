@@ -35,7 +35,8 @@
                 "properties": {
                     "type": {"type": "string", "enum": ["path", "pattern", "raw"], "description": "path: one path below the folder. pattern: a name or gitignore pattern matched at any depth. raw: a rule already stored for this folder, kept as it is."},
                     "value": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^\\n\\r]+$", "description": "For a path, the part after the folder, with / or \\ separators. For raw, the stored rule."},
-                    "paths": {"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 4096}, "description": "For a pattern, the read errors it was added for, kept so the admin knows later what it skips."}
+                    "paths": {"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 4096}, "description": "For a pattern, the read errors it was added for, kept so the admin knows later what it skips."},
+                    "error_count": {"type": "integer", "minimum": 1, "maximum": 1000000, "description": "For a pattern, how many read errors it was added for. Only the first paths are kept."}
                 }
             }
         }

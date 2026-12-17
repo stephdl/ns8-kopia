@@ -50,7 +50,9 @@ with km.clients_lock():
             entry = {"type": item["type"], "rule": rule}
             # A name skips files the server never sees: keep the ones that made the admin add it
             if item["type"] == "pattern" and item.get("paths"):
-                entry["paths"] = list(dict.fromkeys(item["paths"]))[:MAX_RULE_PATHS]
+                paths = list(dict.fromkeys(item["paths"]))
+                entry["paths"] = paths[:MAX_RULE_PATHS]
+                entry["error_count"] = max(item.get("error_count", 0), len(paths))
         if any(r["rule"] == entry["rule"] for r in rules):
             fail(item["value"], "exclude_exists")
         else:

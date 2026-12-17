@@ -259,6 +259,7 @@
         "remove_all": "Remover tudo",
         "remove_all_question": "Remover as {count} exclusões desta pasta?",
         "rule_files": "Adicionado por {count} erro de leitura | Adicionado por {count} erros de leitura",
+        "rule_files_more": "E mais {count}",
         "col_type": "Tipo",
         "col_exclusion": "Exclusão",
         "search_exclusions": "Procurar exclusões",

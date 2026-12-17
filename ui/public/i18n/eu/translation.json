@@ -259,6 +259,7 @@
         "remove_all": "Kendu guztiak",
         "remove_all_question": "Kendu karpeta honen {count} bazterketak?",
         "rule_files": "Irakurketa-errore {count}engatik gehitua | {count} irakurketa-errorerengatik gehitua",
+        "rule_files_more": "Eta beste {count}",
         "col_type": "Mota",
         "col_exclusion": "Bazterketa",
         "search_exclusions": "Bilatu bazterketak",

@@ -259,6 +259,7 @@
         "remove_all": "Rimuovi tutto",
         "remove_all_question": "Rimuovere le {count} esclusioni di questa cartella?",
         "rule_files": "Aggiunto per {count} errore di lettura | Aggiunto per {count} errori di lettura",
+        "rule_files_more": "E altri {count}",
         "col_type": "Tipo",
         "col_exclusion": "Esclusione",
         "search_exclusions": "Cerca esclusioni",
