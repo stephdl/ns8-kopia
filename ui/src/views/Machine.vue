@@ -422,49 +422,70 @@
             <p class="name-suggestions-hint">
               {{ $t("clients.folder_errors_names_hint") }}
             </p>
-            <div
-              v-for="suggestion in nameSuggestions"
-              :key="suggestion.name"
-              class="name-suggestion"
-            >
-              <span class="mono name-suggestion-name">{{
-                suggestion.name
-              }}</span>
-              <span class="name-suggestion-count">{{
-                $tc("clients.folder_errors_name_count", suggestion.count, {
-                  count: suggestion.count,
-                })
-              }}</span>
-              <template v-if="confirming === 'name:' + suggestion.name">
+            <template v-for="suggestion in nameSuggestions">
+              <div :key="suggestion.name" class="name-suggestion">
+                <span class="mono name-suggestion-name">{{
+                  suggestion.name
+                }}</span>
+                <span class="name-suggestion-count">
+                  <cv-link
+                    href="#"
+                    :aria-expanded="
+                      openName === suggestion.name ? 'true' : 'false'
+                    "
+                    @click.prevent="
+                      openName =
+                        openName === suggestion.name ? '' : suggestion.name
+                    "
+                    >{{
+                      $tc(
+                        "clients.folder_errors_name_count",
+                        suggestion.count,
+                        {
+                          count: suggestion.count,
+                        }
+                      )
+                    }}</cv-link
+                  >
+                </span>
+                <template v-if="confirming === 'name:' + suggestion.name">
+                  <NsButton
+                    kind="ghost"
+                    size="small"
+                    :disabled="excludeBusy"
+                    @click="confirming = ''"
+                    >{{ core.$t("common.cancel") }}</NsButton
+                  >
+                  <NsButton
+                    kind="primary"
+                    size="small"
+                    :disabled="excludeBusy"
+                    :loading="excluding === 'name:' + suggestion.name"
+                    @click="excludeName(suggestion.name)"
+                    >{{
+                      $t("clients.folder_errors_skip_name_confirm", {
+                        name: suggestion.name,
+                      })
+                    }}</NsButton
+                  >
+                </template>
                 <NsButton
-                  kind="ghost"
+                  v-else
+                  kind="tertiary"
                   size="small"
                   :disabled="excludeBusy"
-                  @click="confirming = ''"
-                  >{{ core.$t("common.cancel") }}</NsButton
+                  @click="confirming = 'name:' + suggestion.name"
+                  >{{ $t("clients.folder_errors_skip_name") }}</NsButton
                 >
-                <NsButton
-                  kind="primary"
-                  size="small"
-                  :disabled="excludeBusy"
-                  :loading="excluding === 'name:' + suggestion.name"
-                  @click="excludeName(suggestion.name)"
-                  >{{
-                    $t("clients.folder_errors_skip_name_confirm", {
-                      name: suggestion.name,
-                    })
-                  }}</NsButton
-                >
-              </template>
-              <NsButton
-                v-else
-                kind="tertiary"
-                size="small"
-                :disabled="excludeBusy"
-                @click="confirming = 'name:' + suggestion.name"
-                >{{ $t("clients.folder_errors_skip_name") }}</NsButton
-              >
-            </div>
+              </div>
+              <GroupedPaths
+                v-if="openName === suggestion.name"
+                :key="suggestion.name + '-paths'"
+                :paths="suggestion.paths"
+                :folder="folderErrors.path"
+                class="name-suggestion-paths"
+              />
+            </template>
           </div>
           <!-- The built-in search of NsDataTable never filtered in this window: the page filters, as in Machines -->
           <div class="errors-toolbar">
@@ -618,6 +639,7 @@ import ClientResetModal from "@/components/ClientResetModal";
 import ClientRemoveModal from "@/components/ClientRemoveModal";
 import ClientOwnerModal from "@/components/ClientOwnerModal";
 import FolderExcludesModal from "@/components/FolderExcludesModal";
+import GroupedPaths from "@/components/GroupedPaths";
 import {
   excludablePath,
   pathExcluded,
@@ -647,6 +669,7 @@ export default {
     ClientRemoveModal,
     ClientOwnerModal,
     FolderExcludesModal,
+    GroupedPaths,
   },
   mixins: [
     TaskService,
@@ -692,6 +715,8 @@ export default {
       excluding: "",
       // The exclusion waiting for a second click, with the same keys as excluding
       confirming: "",
+      // The name to skip whose files are shown
+      openName: "",
       errorSearch: "",
       folderToRemove: "",
       busyFolder: "",
@@ -797,18 +822,18 @@ export default {
     },
     // Names that fail more than once, most frequent first
     nameSuggestions() {
-      const counts = {};
+      const paths = {};
       for (const row of this.errorRows) {
         const name = pathParts(row.path).pop();
         if (!row.excluded && row.excludable && plainName(name)) {
-          counts[name] = (counts[name] || 0) + 1;
+          (paths[name] = paths[name] || []).push(row.path);
         }
       }
-      return Object.entries(counts)
-        .filter(([, count]) => count > 1)
-        .sort((a, b) => b[1] - a[1])
+      return Object.entries(paths)
+        .filter(([, list]) => list.length > 1)
+        .sort((a, b) => b[1].length - a[1].length)
         .slice(0, 3)
-        .map(([name, count]) => ({ name, count }));
+        .map(([name, list]) => ({ name, count: list.length, paths: list }));
     },
     errorRows() {
       if (!this.folderErrors) {
@@ -890,6 +915,7 @@ export default {
     closeErrors() {
       this.errorSearch = "";
       this.confirming = "";
+      this.openName = "";
       this.errorsPath = "";
       this.error.excludeError = "";
     },
@@ -1259,6 +1285,10 @@ export default {
 .name-suggestion-count {
   color: $text-02;
   flex: 1;
+}
+
+.name-suggestion-paths {
+  margin-bottom: $spacing-03;
 }
 
 .errors-intro:focus {
