@@ -523,7 +523,7 @@
               </template>
               <NsButton
                 v-else
-                kind="ghost"
+                kind="tertiary"
                 size="small"
                 :disabled="excludeBusy"
                 @click="confirming = 'all'"
