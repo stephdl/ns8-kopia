@@ -415,66 +415,84 @@
             :showCloseButton="false"
           />
           <!-- A name such as the LOCK file of a running program comes back at the next backup under other paths -->
-          <div v-if="nameSuggestions.length" class="name-suggestions">
-            <p class="name-suggestions-title">
+          <!-- Without names to skip, Exclude all stands alone above the search -->
+          <div
+            v-if="nameSuggestions.length || pathsToExclude.length > 1"
+            :class="{ 'name-suggestions': nameSuggestions.length }"
+          >
+            <p v-if="nameSuggestions.length" class="name-suggestions-title">
               {{ $t("clients.folder_errors_names_title") }}
             </p>
-            <p class="name-suggestions-hint">
+            <p v-if="nameSuggestions.length" class="name-suggestions-hint">
               {{ $t("clients.folder_errors_names_hint") }}
             </p>
-            <div
-              v-for="suggestion in nameSuggestions"
-              :key="suggestion.name"
-              class="name-suggestion"
-            >
-              <span class="mono name-suggestion-name">{{
-                suggestion.name
-              }}</span>
-              <span class="name-suggestion-count">{{
-                $tc("clients.folder_errors_name_count", suggestion.count, {
-                  count: suggestion.count,
-                })
-              }}</span>
-              <template v-if="confirming === 'name:' + suggestion.name">
+            <template v-for="suggestion in nameSuggestions">
+              <div :key="suggestion.name" class="name-suggestion">
+                <span class="mono name-suggestion-name">{{
+                  suggestion.name
+                }}</span>
+                <span class="name-suggestion-count">
+                  <cv-link
+                    href="#"
+                    :aria-expanded="
+                      openName === suggestion.name ? 'true' : 'false'
+                    "
+                    @click.prevent="
+                      openName =
+                        openName === suggestion.name ? '' : suggestion.name
+                    "
+                    >{{
+                      $tc(
+                        "clients.folder_errors_name_count",
+                        suggestion.count,
+                        {
+                          count: suggestion.count,
+                        }
+                      )
+                    }}</cv-link
+                  >
+                </span>
+                <template v-if="confirming === 'name:' + suggestion.name">
+                  <NsButton
+                    kind="ghost"
+                    class="block-cancel"
+                    size="small"
+                    :disabled="excludeBusy"
+                    @click="confirming = ''"
+                    >{{ core.$t("common.cancel") }}</NsButton
+                  >
+                  <NsButton
+                    kind="primary"
+                    class="block-button"
+                    size="small"
+                    :disabled="excludeBusy"
+                    :loading="excluding === 'name:' + suggestion.name"
+                    @click="excludeName(suggestion.name)"
+                    >{{
+                      $t("clients.folder_errors_skip_name_confirm", {
+                        name: suggestion.name,
+                      })
+                    }}</NsButton
+                  >
+                </template>
                 <NsButton
-                  kind="ghost"
+                  v-else
+                  kind="tertiary"
+                  class="block-button"
                   size="small"
                   :disabled="excludeBusy"
-                  @click="confirming = ''"
-                  >{{ core.$t("common.cancel") }}</NsButton
+                  @click="confirming = 'name:' + suggestion.name"
+                  >{{ $t("clients.folder_errors_skip_name") }}</NsButton
                 >
-                <NsButton
-                  kind="primary"
-                  size="small"
-                  :disabled="excludeBusy"
-                  :loading="excluding === 'name:' + suggestion.name"
-                  @click="excludeName(suggestion.name)"
-                  >{{
-                    $t("clients.folder_errors_skip_name_confirm", {
-                      name: suggestion.name,
-                    })
-                  }}</NsButton
-                >
-              </template>
-              <NsButton
-                v-else
-                kind="tertiary"
-                size="small"
-                :disabled="excludeBusy"
-                @click="confirming = 'name:' + suggestion.name"
-                >{{ $t("clients.folder_errors_skip_name") }}</NsButton
-              >
-            </div>
-          </div>
-          <!-- The built-in search of NsDataTable never filtered in this window: the page filters, as in Machines -->
-          <div class="errors-toolbar">
-            <cv-search
-              v-model="errorSearch"
-              :label="$t('clients.search_errors')"
-              :placeholder="$t('clients.search_errors')"
-              :clear-aria-label="core.$t('common.clear_search')"
-              class="errors-search"
-            />
+              </div>
+              <GroupedPaths
+                v-if="openName === suggestion.name"
+                :key="suggestion.name + '-paths'"
+                :paths="suggestion.paths"
+                :folder="folderErrors.path"
+                class="name-suggestion-paths"
+              />
+            </template>
             <div v-if="pathsToExclude.length > 1" class="exclude-all">
               <template v-if="confirming === 'all'">
                 <span class="exclude-all-question">{{
@@ -482,6 +500,7 @@
                 }}</span>
                 <NsButton
                   kind="ghost"
+                  class="block-cancel"
                   size="small"
                   :disabled="excludeBusy"
                   @click="confirming = ''"
@@ -489,6 +508,7 @@
                 >
                 <NsButton
                   kind="primary"
+                  class="block-button"
                   size="small"
                   :disabled="excludeBusy"
                   :loading="excluding === 'all'"
@@ -502,7 +522,8 @@
               </template>
               <NsButton
                 v-else
-                kind="ghost"
+                kind="tertiary"
+                class="block-button"
                 size="small"
                 :disabled="excludeBusy"
                 @click="confirming = 'all'"
@@ -513,6 +534,16 @@
                 }}</NsButton
               >
             </div>
+          </div>
+          <!-- The built-in search of NsDataTable never filtered in this window: the page filters, as in Machines -->
+          <div class="errors-toolbar">
+            <cv-search
+              v-model="errorSearch"
+              :label="$t('clients.search_errors')"
+              :placeholder="$t('clients.search_errors')"
+              :clear-aria-label="core.$t('common.clear_search')"
+              class="errors-search"
+            />
           </div>
           <NsDataTable
             :allRows="filteredErrorRows"
@@ -618,6 +649,7 @@ import ClientResetModal from "@/components/ClientResetModal";
 import ClientRemoveModal from "@/components/ClientRemoveModal";
 import ClientOwnerModal from "@/components/ClientOwnerModal";
 import FolderExcludesModal from "@/components/FolderExcludesModal";
+import GroupedPaths from "@/components/GroupedPaths";
 import {
   excludablePath,
   pathExcluded,
@@ -647,6 +679,7 @@ export default {
     ClientRemoveModal,
     ClientOwnerModal,
     FolderExcludesModal,
+    GroupedPaths,
   },
   mixins: [
     TaskService,
@@ -692,6 +725,8 @@ export default {
       excluding: "",
       // The exclusion waiting for a second click, with the same keys as excluding
       confirming: "",
+      // The name to skip whose files are shown
+      openName: "",
       errorSearch: "",
       folderToRemove: "",
       busyFolder: "",
@@ -797,18 +832,18 @@ export default {
     },
     // Names that fail more than once, most frequent first
     nameSuggestions() {
-      const counts = {};
+      const paths = {};
       for (const row of this.errorRows) {
         const name = pathParts(row.path).pop();
         if (!row.excluded && row.excludable && plainName(name)) {
-          counts[name] = (counts[name] || 0) + 1;
+          (paths[name] = paths[name] || []).push(row.path);
         }
       }
-      return Object.entries(counts)
-        .filter(([, count]) => count > 1)
-        .sort((a, b) => b[1] - a[1])
+      return Object.entries(paths)
+        .filter(([, list]) => list.length > 1)
+        .sort((a, b) => b[1].length - a[1].length)
         .slice(0, 3)
-        .map(([name, count]) => ({ name, count }));
+        .map(([name, list]) => ({ name, count: list.length, paths: list }));
     },
     errorRows() {
       if (!this.folderErrors) {
@@ -890,6 +925,7 @@ export default {
     closeErrors() {
       this.errorSearch = "";
       this.confirming = "";
+      this.openName = "";
       this.errorsPath = "";
       this.error.excludeError = "";
     },
@@ -1229,11 +1265,42 @@ export default {
   color: $text-02;
 }
 
+// One grid for all rows, so every button takes the width of the widest one, confirm text included
 .name-suggestions {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: $spacing-03 $spacing-05;
   background-color: $ui-02;
   border-left: 3px solid $interactive-01;
   padding: $spacing-05;
   margin-bottom: $spacing-05;
+
+  .name-suggestions-title,
+  .name-suggestions-hint,
+  .name-suggestion-paths {
+    grid-column: 1 / -1;
+  }
+
+  .name-suggestion,
+  .exclude-all {
+    display: contents;
+  }
+
+  .exclude-all-question {
+    grid-column: 1 / 3;
+    text-align: right;
+  }
+
+  .block-cancel {
+    grid-column: 3;
+  }
+
+  .block-button {
+    grid-column: 4;
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .name-suggestions-title {
@@ -1242,14 +1309,6 @@ export default {
 
 .name-suggestions-hint {
   color: $text-02;
-  margin-bottom: $spacing-04;
-}
-
-.name-suggestion {
-  display: flex;
-  align-items: center;
-  gap: $spacing-05;
-  padding: $spacing-02 0;
 }
 
 .name-suggestion-name {
@@ -1258,7 +1317,6 @@ export default {
 
 .name-suggestion-count {
   color: $text-02;
-  flex: 1;
 }
 
 .errors-intro:focus {
@@ -1269,7 +1327,6 @@ export default {
   color: $text-02;
 }
 
-// Above the column of the Exclude links of each row
 .errors-toolbar {
   display: flex;
   align-items: center;
@@ -1287,6 +1344,11 @@ export default {
   align-items: center;
   justify-content: flex-end;
   gap: $spacing-03;
+  margin-bottom: $spacing-03;
+}
+
+.block-button {
+  min-width: 11.25rem;
 }
 
 .exclude-cell {
