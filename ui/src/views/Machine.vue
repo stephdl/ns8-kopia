@@ -476,6 +476,7 @@
                 <NsButton
                   v-else
                   kind="tertiary"
+                  class="block-button"
                   size="small"
                   :disabled="excludeBusy"
                   @click="confirming = 'name:' + suggestion.name"
@@ -518,6 +519,7 @@
               <NsButton
                 v-else
                 kind="tertiary"
+                class="block-button"
                 size="small"
                 :disabled="excludeBusy"
                 @click="confirming = 'all'"
@@ -1322,6 +1324,11 @@ export default {
   gap: $spacing-03;
   padding: $spacing-02 0;
   margin-bottom: $spacing-03;
+}
+
+// Skip everywhere and Exclude all line up as one column
+.block-button {
+  min-width: 11.25rem;
 }
 
 .name-suggestions .exclude-all {
