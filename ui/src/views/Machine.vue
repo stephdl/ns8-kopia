@@ -462,6 +462,7 @@
                   >
                   <NsButton
                     kind="primary"
+                    class="block-button"
                     size="small"
                     :disabled="excludeBusy"
                     :loading="excluding === 'name:' + suggestion.name"
@@ -505,6 +506,7 @@
                 >
                 <NsButton
                   kind="primary"
+                  class="block-button"
                   size="small"
                   :disabled="excludeBusy"
                   :loading="excluding === 'all'"
@@ -1326,7 +1328,7 @@ export default {
   margin-bottom: $spacing-03;
 }
 
-// Skip everywhere and Exclude all line up as one column
+// Skip everywhere, Exclude all and their confirm buttons line up as one column
 .block-button {
   min-width: 11.25rem;
 }
