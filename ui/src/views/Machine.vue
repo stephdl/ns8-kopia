@@ -455,6 +455,7 @@
                 <template v-if="confirming === 'name:' + suggestion.name">
                   <NsButton
                     kind="ghost"
+                    class="block-cancel"
                     size="small"
                     :disabled="excludeBusy"
                     @click="confirming = ''"
@@ -499,6 +500,7 @@
                 }}</span>
                 <NsButton
                   kind="ghost"
+                  class="block-cancel"
                   size="small"
                   :disabled="excludeBusy"
                   @click="confirming = ''"
@@ -1263,11 +1265,42 @@ export default {
   color: $text-02;
 }
 
+// One grid for all rows, so every button takes the width of the widest one, confirm text included
 .name-suggestions {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: $spacing-03 $spacing-05;
   background-color: $ui-02;
   border-left: 3px solid $interactive-01;
   padding: $spacing-05;
   margin-bottom: $spacing-05;
+
+  .name-suggestions-title,
+  .name-suggestions-hint,
+  .name-suggestion-paths {
+    grid-column: 1 / -1;
+  }
+
+  .name-suggestion,
+  .exclude-all {
+    display: contents;
+  }
+
+  .exclude-all-question {
+    grid-column: 1 / 3;
+    text-align: right;
+  }
+
+  .block-cancel {
+    grid-column: 3;
+  }
+
+  .block-button {
+    grid-column: 4;
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .name-suggestions-title {
@@ -1276,14 +1309,6 @@ export default {
 
 .name-suggestions-hint {
   color: $text-02;
-  margin-bottom: $spacing-04;
-}
-
-.name-suggestion {
-  display: flex;
-  align-items: center;
-  gap: $spacing-05;
-  padding: $spacing-02 0;
 }
 
 .name-suggestion-name {
@@ -1292,11 +1317,6 @@ export default {
 
 .name-suggestion-count {
   color: $text-02;
-  flex: 1;
-}
-
-.name-suggestion-paths {
-  margin-bottom: $spacing-03;
 }
 
 .errors-intro:focus {
@@ -1324,17 +1344,11 @@ export default {
   align-items: center;
   justify-content: flex-end;
   gap: $spacing-03;
-  padding: $spacing-02 0;
   margin-bottom: $spacing-03;
 }
 
-// Skip everywhere, Exclude all and their confirm buttons line up as one column
 .block-button {
   min-width: 11.25rem;
-}
-
-.name-suggestions .exclude-all {
-  margin-bottom: 0;
 }
 
 .exclude-cell {
