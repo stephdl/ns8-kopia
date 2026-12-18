@@ -169,21 +169,11 @@
                   >
                   <ul v-if="openRule === item.rule" class="item-files">
                     <li
-                      v-for="group in item.groups"
-                      :key="group.dir + '|' + group.rest.join('|')"
+                      v-for="path in item.paths"
+                      :key="path"
                       class="mono break-word"
                     >
-                      <template v-if="group.rest.length === 1">{{
-                        group.dir + group.rest[0]
-                      }}</template>
-                      <template v-else>
-                        <span class="group-dir">{{ group.dir }}</span>
-                        <ul class="group-files">
-                          <li v-for="rest in group.rest" :key="rest">
-                            {{ rest }}
-                          </li>
-                        </ul>
-                      </template>
+                      {{ fullPath(path) }}
                     </li>
                     <li v-if="item.errorCount > item.paths.length">
                       {{
@@ -312,20 +302,12 @@ export default {
         const errorCount = Math.max(e.error_count || 0, paths.length);
         const typeLabel = this.$t("machine.type_" + e.type);
         if (e.type !== "path") {
-          return {
-            ...e,
-            paths,
-            groups: this.groupPaths(paths),
-            errorCount,
-            typeLabel,
-            text: e.rule,
-          };
+          return { ...e, paths, errorCount, typeLabel, text: e.rule };
         }
         const rule = e.rule.replace(/\\(.)/g, "$1");
         return {
           ...e,
           paths,
-          groups: this.groupPaths(paths),
           errorCount,
           typeLabel,
           text: this.fullPath(rule),
@@ -488,36 +470,6 @@ export default {
       const rel = path.replace(/^[\\/]+/, "");
       return this.prefix + (this.isWindows ? rel.replace(/\//g, "\\") : rel);
     },
-    // One group per top folder, written once with the parts all its paths share
-    groupPaths(paths) {
-      const byTop = new Map();
-      for (const path of paths) {
-        const parts = path.split(/[\\/]+/).filter(Boolean);
-        const top = parts.length > 1 ? parts[0] : "";
-        if (!byTop.has(top)) {
-          byTop.set(top, []);
-        }
-        byTop.get(top).push(parts);
-      }
-      return [...byTop.values()].map((list) => {
-        // Keep the file name out of the shared part, so a single path still shows it
-        let shared = list[0].length - 1;
-        for (const parts of list.slice(1)) {
-          shared = Math.min(shared, parts.length - 1);
-          for (let i = 0; i < shared; i++) {
-            if (parts[i] !== list[0][i]) {
-              shared = i;
-              break;
-            }
-          }
-        }
-        const dir = this.fullPath(list[0].slice(0, shared).join("/"));
-        return {
-          dir: shared && !dir.endsWith(this.sep) ? dir + this.sep : dir,
-          rest: list.map((parts) => parts.slice(shared).join(this.sep)),
-        };
-      });
-    },
     removeAll() {
       this.pending = "all";
       this.save(
@@ -641,14 +593,6 @@ export default {
   color: $text-02;
   font-size: 0.75rem;
   user-select: text;
-}
-
-.group-dir {
-  font-weight: 600;
-}
-
-.group-files {
-  padding-left: $spacing-05;
 }
 
 .policies {
