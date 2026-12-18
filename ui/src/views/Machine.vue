@@ -415,11 +415,15 @@
             :showCloseButton="false"
           />
           <!-- A name such as the LOCK file of a running program comes back at the next backup under other paths -->
-          <div v-if="nameSuggestions.length" class="name-suggestions">
-            <p class="name-suggestions-title">
+          <!-- Without names to skip, Exclude all stands alone above the search -->
+          <div
+            v-if="nameSuggestions.length || pathsToExclude.length > 1"
+            :class="{ 'name-suggestions': nameSuggestions.length }"
+          >
+            <p v-if="nameSuggestions.length" class="name-suggestions-title">
               {{ $t("clients.folder_errors_names_title") }}
             </p>
-            <p class="name-suggestions-hint">
+            <p v-if="nameSuggestions.length" class="name-suggestions-hint">
               {{ $t("clients.folder_errors_names_hint") }}
             </p>
             <template v-for="suggestion in nameSuggestions">
@@ -486,16 +490,6 @@
                 class="name-suggestion-paths"
               />
             </template>
-          </div>
-          <!-- The built-in search of NsDataTable never filtered in this window: the page filters, as in Machines -->
-          <div class="errors-toolbar">
-            <cv-search
-              v-model="errorSearch"
-              :label="$t('clients.search_errors')"
-              :placeholder="$t('clients.search_errors')"
-              :clear-aria-label="core.$t('common.clear_search')"
-              class="errors-search"
-            />
             <div v-if="pathsToExclude.length > 1" class="exclude-all">
               <template v-if="confirming === 'all'">
                 <span class="exclude-all-question">{{
@@ -534,6 +528,16 @@
                 }}</NsButton
               >
             </div>
+          </div>
+          <!-- The built-in search of NsDataTable never filtered in this window: the page filters, as in Machines -->
+          <div class="errors-toolbar">
+            <cv-search
+              v-model="errorSearch"
+              :label="$t('clients.search_errors')"
+              :placeholder="$t('clients.search_errors')"
+              :clear-aria-label="core.$t('common.clear_search')"
+              class="errors-search"
+            />
           </div>
           <NsDataTable
             :allRows="filteredErrorRows"
@@ -1299,7 +1303,6 @@ export default {
   color: $text-02;
 }
 
-// Above the column of the Exclude links of each row
 .errors-toolbar {
   display: flex;
   align-items: center;
@@ -1317,6 +1320,12 @@ export default {
   align-items: center;
   justify-content: flex-end;
   gap: $spacing-03;
+  padding: $spacing-02 0;
+  margin-bottom: $spacing-03;
+}
+
+.name-suggestions .exclude-all {
+  margin-bottom: 0;
 }
 
 .exclude-cell {
