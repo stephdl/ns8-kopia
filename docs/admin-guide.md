@@ -168,8 +168,8 @@ cannot tell the bucket from the host there.
 
 - OVHcloud: take the **Endpoint** of the bucket, `s3.rbx.io.cloud.ovh.net` for Roubaix, and
   write `s3.rbx.io.cloud.ovh.net/kopia-backups`.
-- Contabo: take the S3 URL of the region, `eu2.contabo.com` for Europe, and write
-  `eu2.contabo.com/kopia-backups`.
+- Contabo: the **Bucket URL** column already has the right form, like
+  `https://eu2.contabostorage.com/kopia-backups` for Europe. Copy it as it is.
 
 For a local server with a self-signed certificate, paste its certificate authority under
 **Advanced**.
