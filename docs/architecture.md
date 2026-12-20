@@ -30,9 +30,8 @@ Machines connect straight to Kopia on its own public port, 51515 by default. The
 through Traefik: its 60 second read timeout cuts any backup longer than one minute, because
 Kopia keeps one gRPC stream for the whole backup.
 
-On that port Kopia serves TLS with a module certificate, self-signed, valid 100 years (10 years on
-older instances). Machines pin its SHA256 fingerprint and ignore its dates, so
-its expiry does not stop the backups, and a host name change or a Let's Encrypt renewal never
+On that port Kopia serves TLS with a module certificate, self-signed, valid 10 years. Machines pin
+its SHA256 fingerprint and ignore its dates, so its expiry does not stop the backups, and a host name change or a Let's Encrypt renewal never
 breaks them. Traefik serves only the admin web UI on 443, with Let's Encrypt if you ask for it. The
 same web UI also answers on the client port, behind the same admin login.
 

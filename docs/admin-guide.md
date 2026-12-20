@@ -326,9 +326,8 @@ The script connects to `https://<host>:<client port>`, pins the module certifica
 fingerprint, and stores the password in the OS keyring (or in the Kopia config folder on
 Linux without a keyring).
 
-The module certificate is self-signed for 100 years (10 years for instances installed before
-this change). Machines pin its fingerprint and ignore its dates, so its expiry does not stop
-the backups.
+The module certificate is self-signed for 10 years. Machines pin its fingerprint and
+ignore its dates, so its expiry does not stop the backups.
 
 On a desktop it takes no snapshot, and only a running KopiaUI takes them. The script stops
 KopiaUI before it connects, because KopiaUI reads its settings only when it starts. Then it
