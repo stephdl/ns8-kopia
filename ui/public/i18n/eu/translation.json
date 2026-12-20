@@ -338,6 +338,7 @@
         "storage_locked_helper": "Lehen konfigurazioan finkatua. Biltegia mugitzeko, jarraitu administrazio gidako eskuzko prozedura.",
         "s3_url": "S3 URLa",
         "s3_url_helper": "S3 zerbitzuaren ostalaria, bucketa eta aukerako karpeta, adibidez s3.example.org/bucket/kopia1. Hasi http:// erabiliz TLS gabeko zerbitzari lokal baterako soilik. Sortu lehenik bucketa, nodoaren eskualde berean.",
+        "s3_url_locked_helper": "Lehen konfigurazioan finkatua. Beste bucket bat erabiltzeko, jarraitu administrazio gidako eskuzko prozedura.",
         "s3_url_invalid": "Idatzi ostalaria[:ataka]/bucketa, behar bada /karpeta jarraian",
         "advanced": "Aurreratua",
         "s3_region": "Eskualdea",
