@@ -20,11 +20,10 @@ password, disk and port.
 
 ## Pages of the module
 
-**Status** shows the services, the repository disk with a usage bar, the server certificate,
-the last integrity check and the machine states. Click a state count to open the machines in
-that state. A warning appears when the disk is 85 % full, when the certificate expires within
-30 days, and when the last integrity check failed or did not finish. The disk and unfinished
-check warnings link to the Policies page.
+**Status** shows the services, the repository disk with a usage bar, the last integrity
+check and the machine states. Click a state count to open the machines in that state. A
+warning appears when the disk is 85 % full, and when the last integrity check failed or did
+not finish. The disk and unfinished check warnings link to the Policies page.
 
 **Machines** lists the machines with their last backup and their state. Search by name or
 owner, and filter by state. From there you add a machine, reset its password, see its
@@ -326,6 +325,10 @@ leaked, reset the password of the machine.
 The script connects to `https://<host>:<client port>`, pins the module certificate
 fingerprint, and stores the password in the OS keyring (or in the Kopia config folder on
 Linux without a keyring).
+
+The module certificate is self-signed for 100 years (10 years for instances installed before
+this change). Machines pin its fingerprint and ignore its dates, so its expiry does not stop
+the backups.
 
 On a desktop it takes no snapshot, and only a running KopiaUI takes them. The script stops
 KopiaUI before it connects, because KopiaUI reads its settings only when it starts. Then it
