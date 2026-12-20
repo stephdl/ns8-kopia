@@ -338,6 +338,7 @@
         "storage_locked_helper": "Definido na primeira configuração. Para mover o repositório, siga o procedimento manual do guia de administração.",
         "s3_url": "URL S3",
         "s3_url_helper": "Host do serviço S3, bucket e pasta opcional, por exemplo s3.example.org/bucket/kopia1. Comece com http:// apenas para um servidor local sem TLS. Crie o bucket antes, na mesma região do nó.",
+        "s3_url_locked_helper": "Definido na primeira configuração. Para usar outro bucket, siga o procedimento manual do guia de administração.",
         "s3_url_invalid": "Digite host[:porta]/bucket, seguido se preciso de /pasta",
         "advanced": "Avançado",
         "s3_region": "Região",

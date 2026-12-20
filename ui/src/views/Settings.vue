@@ -176,9 +176,13 @@
                 :label="$t('settings.s3_url')"
                 placeholder="s3.example.org/bucket/kopia1"
                 v-model.trim="s3Url"
-                :helper-text="$t('settings.s3_url_helper')"
+                :helper-text="
+                  backendLocked
+                    ? $t('settings.s3_url_locked_helper')
+                    : $t('settings.s3_url_helper')
+                "
                 :invalid-message="$t(error.s3_url)"
-                :disabled="stillLoading"
+                :disabled="stillLoading || backendLocked"
                 class="mg-bottom maxwidth"
                 ref="s3_url"
               />

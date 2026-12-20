@@ -139,7 +139,12 @@ Choose it when the disk of the node is small or expensive to grow, for example o
 when a local S3 server already holds the storage, such as RustFS, Garage, Ceph or a NAS.
 
 The storage is chosen at the first save of Settings and cannot change from the UI after that.
+The S3 URL is greyed out too, only the keys stay editable. A new bucket or prefix holds no
+repository, and saving it would leave the machines with an empty server while their snapshots
+stay behind in the old place. The module refuses an empty place once a repository exists. The
+data has to move first, with the server stopped for the last pass.
 To move an existing repository, follow [Move the repository by hand](#move-the-repository-by-hand).
+The same steps move it from one bucket to another: run `sync-to s3` towards the new bucket.
 
 From the command line:
 
@@ -156,6 +161,15 @@ In Settings, choose **S3 bucket** and fill in one URL with the host, the bucket 
 folder, for example `s3.example.org/kopia-backups/kopia1`, like the S3 form of the cluster
 backup. Then the two keys and the cache size. The region and the certificate options are under
 **Advanced**.
+
+Write the endpoint of the provider, then the bucket. Some consoles also show a host that starts
+with the bucket name, like `kopia-backups.s3.rbx.io.cloud.ovh.net`: do not use it, the module
+cannot tell the bucket from the host there.
+
+- OVHcloud: take the **Endpoint** of the bucket, `s3.rbx.io.cloud.ovh.net` for Roubaix, and
+  write `s3.rbx.io.cloud.ovh.net/kopia-backups`.
+- Contabo: the **Bucket URL** column already has the right form, like
+  `https://eu2.contabostorage.com/kopia-backups` for Europe. Copy it as it is.
 
 For a local server with a self-signed certificate, paste its certificate authority under
 **Advanced**.
