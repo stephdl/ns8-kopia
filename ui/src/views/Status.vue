@@ -103,16 +103,6 @@
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="isCertificateNear">
-      <cv-column>
-        <NsInlineNotification
-          kind="warning"
-          :title="$t('status.certificate_near_title')"
-          :description="$t('status.certificate_near_description')"
-          :showCloseButton="false"
-        />
-      </cv-column>
-    </cv-row>
     <cv-row v-if="health.verify && health.verify.unfinished">
       <cv-column>
         <NsInlineNotification
@@ -289,23 +279,6 @@
                     })
                   }}
                 </div>
-              </div>
-            </template>
-          </NsInfoCard>
-          <NsInfoCard
-            v-if="isConfigured"
-            light
-            :title="certificateTitle"
-            :description="$t('status.certificate')"
-            :icon="Certificate32"
-            :loading="loading.getHealth"
-            class="min-height-card"
-          >
-            <template slot="content">
-              <div>
-                <span v-if="health.certificate">
-                  {{ formatDateTime(health.certificate.expires) }}
-                </span>
               </div>
             </template>
           </NsInfoCard>
@@ -654,7 +627,6 @@ import {
 } from "@nethserver/ns8-ui-lib";
 
 const LONG_RUNNING_SERVICES = ["kopia", "kopia-server"];
-const CERTIFICATE_WARNING_DAYS = 30;
 const DISK_WARNING_PERCENT = 85;
 
 export default {
@@ -692,7 +664,6 @@ export default {
         server: "",
         disk: null,
         storage: { backend: "filesystem" },
-        certificate: null,
         verify: null,
       },
       clients: [],
@@ -776,12 +747,6 @@ export default {
         !!this.health.disk && this.health.disk.percent >= DISK_WARNING_PERCENT
       );
     },
-    isCertificateNear() {
-      return (
-        !!this.health.certificate &&
-        this.health.certificate.days_left <= CERTIFICATE_WARNING_DAYS
-      );
-    },
     isS3() {
       return !!this.health.storage && this.health.storage.backend === "s3";
     },
@@ -802,14 +767,6 @@ export default {
       return this.health.disk
         ? this.$t("status.disk_used", { percent: this.health.disk.percent })
         : "-";
-    },
-    certificateTitle() {
-      if (!this.health.certificate) {
-        return "-";
-      }
-      return this.$tc("status.days_left", this.health.certificate.days_left, {
-        count: this.health.certificate.days_left,
-      });
     },
     verifyTitle() {
       if (!this.health.verify) {

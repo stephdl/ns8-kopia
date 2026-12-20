@@ -200,12 +200,6 @@ def cert_fingerprint(path=CERT):
     return out.strip().split("=", 1)[1].replace(":", "").lower()
 
 
-def cert_expiry(path=CERT):
-    out = subprocess.run(["openssl", "x509", "-in", path, "-noout", "-enddate"],
-                         check=True, capture_output=True, text=True).stdout
-    return out.strip().split("=", 1)[1]
-
-
 
 # The journal gets the console output: the debug log files only filled the container
 KOPIA = "kopia --disable-file-logging --disable-content-log"

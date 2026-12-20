@@ -30,9 +30,9 @@ Machines connect straight to Kopia on its own public port, 51515 by default. The
 through Traefik: its 60 second read timeout cuts any backup longer than one minute, because
 Kopia keeps one gRPC stream for the whole backup.
 
-On that port Kopia serves TLS with a module certificate, self-signed, valid 10 years. Machines
-pin its SHA256 fingerprint, so a host name change or a Let's Encrypt renewal never breaks
-them. Traefik serves only the admin web UI on 443, with Let's Encrypt if you ask for it. The
+On that port Kopia serves TLS with a module certificate, self-signed, valid 10 years. Machines pin
+its SHA256 fingerprint and ignore its dates, so its expiry does not stop the backups, and a host name change or a Let's Encrypt renewal never
+breaks them. Traefik serves only the admin web UI on 443, with Let's Encrypt if you ask for it. The
 same web UI also answers on the client port, behind the same admin login.
 
 Clients only connect outbound. On the NS8 side, the module opens the client port in the
@@ -269,7 +269,7 @@ stay stopped on any node, since the source may still write to the same bucket.
 | `list-client-folders` | folders of a machine, with the date, the size and the read errors of their last snapshot (1000 listed at most, errors ignored by a policy included) |
 | `remove-client` | remove the account, and its snapshots with `delete_snapshots` |
 | `count-snapshots` | count the snapshots left for a `user@host`, before it is added again |
-| `get-health` | server, disk use (the cache disk in S3 mode), certificate expiry, last integrity check, and the S3 bucket with whether it answers |
+| `get-health` | server, disk use (the cache disk in S3 mode), last integrity check, and the S3 bucket with whether it answers |
 | `send-test-mail` | send a test mail to `recipient` through the smarthost |
 | `restore-module` | restore the state, recreate the accounts, check the snapshots. In S3 mode it waits stopped for a save |
 | `clone-module` | start a cloned instance unless its port is taken. In S3 mode it always waits stopped for a save |

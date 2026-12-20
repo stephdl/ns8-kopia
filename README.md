@@ -68,7 +68,6 @@ the enrollment command to run there. See
 
 ## Known limits
 
-- The module certificate expires after 10 years. Every machine must be enrolled again then.
 - Kopia native notification profiles verify the SMTP server certificate and have no option
   to skip it. They fail against a smarthost with a self-signed certificate. The module alerts
   do not depend on them.
