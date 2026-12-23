@@ -6,7 +6,7 @@ Suite Setup    Settle the server
 Suite Teardown    Restore the instance
 
 *** Variables ***
-${UNITS}    kopia.service    kopia-server.service
+@{UNITS}    kopia.service    kopia-server.service
 ${clone_id}    ${EMPTY}
 
 *** Test Cases ***
