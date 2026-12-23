@@ -536,7 +536,9 @@ from there.
 ## Alerts
 
 `kopia-check` runs every hour. Without admin recipients, only the owners get the late
-mails, and nobody gets the verification failures or the S3 storage mails.
+mails, and nobody gets the verification failures, the server mails or the S3 storage mails.
+The server and S3 storage mails then wait: they go out at the first check after an admin
+recipient is set, if the problem is still there.
 
 Each folder is checked on its own. A folder counts from its last backup, or from the first
 check that saw it enabled if that is later. So a new folder, or one enabled again, gets the
@@ -555,6 +557,8 @@ whose folders are all disabled is never late.
 | Verification failed | `Backup verification failed on <host>` | admin recipients | the weekly integrity check finds errors |
 | S3 storage unreachable | `S3 storage unreachable on <host>` | admin recipients | in S3 mode, the hourly check cannot read the bucket |
 | S3 storage back | `S3 storage back on <host>` | admin recipients | the bucket answers again |
+| Server down | `Kopia server down on <host>` | admin recipients | the Kopia server does not answer |
+| Server back | `Kopia server back on <host>` | admin recipients | the server answers again |
 | Test | `Kopia test mail from <host>` | the address typed on the Alerts page | the admin clicks "Send test mail" |
 
 A late mail lists the late folders with their last backup, the new ones first, then the
@@ -599,8 +603,27 @@ of a folder lists each file and the reason, with a search box. Only the newest b
 disabled folder does not count. A file that fails at every backup keeps the machine in errors
 until it is excluded or fixed. See [Exclude files and folders](#exclude-files-and-folders).
 
+When the Kopia server does not answer, the check first waits for it, about 2 minutes, so a
+normal restart gives no mail. If it still does not answer, the admins get one mail. The check then
+looks at nothing else: the machines, the folders and the S3 bucket keep their state until the
+server answers again. A server that runs but does not answer counts as down too. The server
+and S3 storage mails are tried again at each check until one leaves. If all admin recipients
+are removed after such a mail, the module forgets it was sent, and no back mail goes out.
+
 Mails go through the cluster smarthost, in the language chosen on the Alerts page. Without a
 smarthost no mail leaves, and the states stay visible on the Machines and Status pages.
+
+### Stop a server on purpose
+
+A server stopped by hand with `systemctl --user stop` still gets its down mail, since backups
+fail. To stop it for a long time without mails, disable it:
+
+```sh
+runagent -m kopia1 systemctl --user disable --now kopia.service
+```
+
+The hourly check then sends nothing for this instance, late mails included. A module update
+leaves it stopped. Saving the settings of the instance enables and starts it again.
 
 ## Backup, restore, clone and move
 
@@ -722,6 +745,18 @@ Policies page.
 `kopia-repository` volume to give Kopia room, then lower the retention or move the
 repository to a bigger disk (see [Clone and move](#clone-and-move)). A full disk can damage a
 filesystem repository.
+
+**The server is down.** The admins got `Kopia server down on <host>`. Check the Status page,
+then the log of the hourly check and of the server:
+
+```sh
+runagent -m kopia1 systemctl --user status kopia.service kopia-server.service
+journalctl _UID=$(id -u kopia1) SYSLOG_IDENTIFIER=kopia-check
+journalctl _UID=$(id -u kopia1) CONTAINER_NAME=kopia-server
+```
+
+The check logs `the Kopia server does not answer, kopia-server.service is <state>` each hour
+while it lasts. `active` means the server runs but does not answer.
 
 **The instance is stopped after a restore or a clone.** Another instance on the node holds the
 client port. See [Restore](#restore).

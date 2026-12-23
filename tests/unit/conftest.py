@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import sys
 import smtplib
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -41,13 +42,27 @@ class FakeKopia:
         self.crash_at = None
         self.alerts_at_crash = None
         # What the server root answers over HTTPS, None when nothing listens: 401 means running
-        self.server_http = None
+        self.server_http = 401
+        # Answers given before server_http, one per request: a server that comes back during the wait
+        self.server_next = []
+        # "blob" or "policy": the server stops while that command runs, which then fails
+        self.stop_server_during = None
+        # What systemctl --user answers for kopia.service and kopia-server.service
+        self.enabled = True
+        self.unit_state = "active"
+        # Seconds of each time.sleep call, which returns at once
+        self.sleeps = []
+        # Every command run, systemctl included
+        self.commands = []
+        # Arguments of each maintenance set
+        self.maintenance = []
         # Whether the S3 bucket answers the blob list run through the server
         self.bucket_up = True
         # None, "fail" or "timeout": how policy list answers
         self.policy_error = None
         # Commands the fake knows. A new one must be added here on purpose
-        self.known = {("snapshot", "list"): self.snapshot_list, ("policy", "list"): self.policy_list}
+        self.known = {("snapshot", "list"): self.snapshot_list, ("policy", "list"): self.policy_list,
+                      ("maintenance", "set"): self.maintenance_set}
 
     def add_machine(self, user, host, owner="owner@example.org"):
         self.clients.append({"name": f"{user}@{host}", "owner_email": owner,
@@ -95,14 +110,18 @@ class FakeKopia:
         monkeypatch.setenv("REPOSITORY_BACKEND", "s3")
         monkeypatch.setenv("S3_BUCKET", "backups")
         monkeypatch.setenv("S3_ENDPOINT", "s3.test.example.org")
-        self.server_http = 401
 
     def open_url(self, url, timeout=None):
-        if self.server_http is None:
+        answer = self.server_next.pop(0) if self.server_next else self.server_http
+        if answer is None:
             raise urllib.error.URLError("connection refused")
-        if self.server_http >= 400:
-            raise urllib.error.HTTPError(url, self.server_http, "", {}, None)
-        return type("Response", (), {"status": self.server_http})()
+        if answer >= 400:
+            raise urllib.error.HTTPError(url, answer, "", {}, None)
+        return type("Response", (), {"status": answer})()
+
+    def stop_server(self):
+        self.server_http = None
+        self.unit_state = "inactive"
 
     def set_owner(self, name, owner):
         next(c for c in self.clients if c["name"] == name)["owner_email"] = owner
@@ -125,15 +144,39 @@ class FakeKopia:
         return [s for s in self.snapshots if not s.get("incomplete")]
 
     def policy_list(self, args):
+        if self.stop_server_during == "policy":
+            self.stop_server()
+            return None
         if self.policy_error == "timeout":
             raise subprocess.TimeoutExpired(["kopia", "policy", "list"], 600)
         if self.policy_error == "fail":
             return None
         return self.policies
 
+    def maintenance_set(self, args):
+        self.maintenance.append(args[2:])
+        return {}
+
+    def systemctl(self, cmd):
+        unit = cmd[-1]
+        if "is-enabled" in cmd and unit == "kopia.service":
+            word = "enabled" if self.enabled else "disabled"
+        elif "is-active" in cmd and unit == "kopia-server.service":
+            word = self.unit_state
+        else:
+            raise AssertionError(f"unexpected command: {cmd}")
+        code = 0 if word in ("enabled", "active") else 1
+        return subprocess.CompletedProcess(cmd, code, "" if "-q" in cmd else word + "\n", "")
+
     def run(self, cmd, **kwargs):
+        self.commands.append(cmd)
+        if cmd[:2] == ["systemctl", "--user"]:
+            return self.systemctl(cmd)
         # The bucket check is a shell snippet: podman exec ... sh -c "timeout N kopia ... blob list ..."
         if cmd[:2] == ["podman", "exec"] and cmd[-3:-1] == ["sh", "-c"] and " blob list " in cmd[-1]:
+            if self.stop_server_during == "blob":
+                self.stop_server()
+                return subprocess.CompletedProcess(cmd, 1, "", "connection refused")
             return subprocess.CompletedProcess(cmd, 0 if self.bucket_up else 1, "", "")
         # kopia runs in the server container: podman exec ... kopia <flags> <command> ...
         if cmd[:2] == ["podman", "exec"] and "kopia" in cmd:
@@ -198,6 +241,7 @@ def world(tmp_path, monkeypatch):
     FakeSMTP.server = fake
     monkeypatch.setattr(subprocess, "run", fake.run)
     monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(time, "sleep", fake.sleeps.append)
     # Only the opener the server status check builds: it reads .status or the HTTP error code
     opener = type("Opener", (), {"open": lambda self, url, timeout=None: fake.open_url(url, timeout)})()
     monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: opener)

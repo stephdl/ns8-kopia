@@ -115,7 +115,7 @@ All units are user units of the module.
 | --- | --- |
 | `kopia.service` | the rootless pod |
 | `kopia-server.service` | the `kopia server start` container |
-| `kopia-check.timer` | hourly, runs `bin/kopia-check`: folder states, late and error mails, maintenance resume, S3 bucket check |
+| `kopia-check.timer` | hourly, runs `bin/kopia-check`: server check, folder states, late and error mails, maintenance resume, S3 bucket check. Starts without the server |
 | `kopia-verify.timer` | Sunday 03:00, runs `bin/kopia-verify`: weekly integrity check |
 | `kopia-verify-snapshots.service` | started after a restore, runs `bin/kopia-verify --snapshots` |
 
@@ -247,10 +247,39 @@ errors a policy ignores, with nothing to tell them apart, so the count comes fro
 `stats.errorCount` only. The owner and the admins get
 one mail when the machine goes into errors and one when it is clean again.
 
-In S3 mode it also reads one small blob of the bucket through the server. `storage_reachable`
-in `alerts.json` keeps the last state, so the admins get one mail when the bucket stops
-answering and one when it is back. A stopped server skips the check, since it cannot tell a
-bucket problem from a stopped server.
+`kopia-check` runs in this order:
+
+1. If `kopia.service` is not enabled, it stops there and writes nothing. This covers an
+   instance never configured, a waiting clone and a waiting restore. The test comes before
+   any port test: on a waiting clone the port answers 401, but for the source instance. A
+   warning asks to save the settings when `kopia-server.service` runs anyway.
+   `update-module.d/20restart` stops at the same test, so a module update starts no such instance.
+2. If the server root does not answer 401, it waits with `wait_server()`: 60 tries 2 seconds
+   apart, about 2 minutes when the port refuses, longer when the connection hangs. A normal
+   restart fits in it.
+3. It reads `alerts.json` and the settings, after the wait.
+4. It sends the server down or back mail.
+5. With the server down it stops there, exit 0, and saves nothing but `server_up`. An old file is not
+   converted, and no `folders` key is created, so the next run with the server is still the
+   first one. The stale maintenance pause also waits for the server.
+6. With the server up: maintenance resume, S3 bucket check, machines, then a full save.
+
+`kopia-check.service` has `After=kopia-server.service` and no `Requisite=`, so it runs without
+the server. Both verify units keep `Requisite=`: they need the server, and a failed command
+there would send a false "verification failed" mail.
+
+`server_up` and `storage_reachable` follow one rule, `admin_mail_due()` in `kopia_alerts.py`.
+`false` means the admins were told. A missing key is `true`. Without admin recipients the key
+goes back to `true`, "not told", and no mail goes out, so the mail leaves once an admin is set.
+Otherwise a mail goes out when the state differs from the stored one, and the new state is
+saved only once a mail was accepted. A refused mail is tried again at the next run. A back
+mail never waits for admins: nobody was told about the problem. A `storage_reachable: false`
+written by an older version, which saved it with or without a mail, counts as told when admins
+are set.
+
+In S3 mode the check also reads one small blob of the bucket through the server. When that
+read fails, it asks the server status again: if the server stopped meanwhile, the bucket state
+stays as it is and no mail goes out.
 
 Mails go through the cluster smarthost, from `noreply@<host>` unless a sender is set. Kopia
 native notification profiles are not used: they verify the SMTP server certificate and fail

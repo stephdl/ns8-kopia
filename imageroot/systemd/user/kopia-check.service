@@ -5,7 +5,6 @@
 
 [Unit]
 Description=Check stale backups
-Requisite=kopia-server.service
 After=kopia-server.service
 
 [Service]

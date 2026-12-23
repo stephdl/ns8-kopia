@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from conftest import Crash
@@ -69,7 +71,8 @@ def sent(world):
         if subject.startswith(prefix("owner_late")):
             # Both late mails share the subject: only the admin one names the owner
             return "admin_late" if "\nOwner: " in msg.get_content() else "owner_late"
-        return next(k for k in ("back_ok", "snapshot_errors", "storage_unreachable") if subject.startswith(prefix(k)))
+        return next(k for k in ("back_ok", "snapshot_errors", "storage_unreachable", "storage_back",
+                                "server_down", "server_back") if subject.startswith(prefix(k)))
     return [(kind(m), m["To"]) for m in world.mails]
 
 
@@ -377,3 +380,251 @@ def test_crash_after_a_storage_mail(world, run_check, monkeypatch):
     world.crash_at = None
     assert run_check() == 0
     assert sent(world) == [("storage_unreachable", A1), ("owner_late", OWNER)]
+
+
+# Server down and back
+
+def server_down(world):
+    world.server_http = None
+    world.unit_state = "inactive"
+
+
+def server_up(world):
+    world.server_http = 401
+    world.unit_state = "active"
+
+
+def alerts(world):
+    return world.read_alerts() if os.path.exists("alerts.json") else {}
+
+
+def test_server_down_mails_the_admins_after_the_wait(world, run_check, monkeypatch, capsys):
+    world.set_admins(monkeypatch, A1)
+    server_down(world)
+
+    assert run_check() == 0
+    assert sent(world) == [("server_down", A1)]
+    assert world.read_alerts()["server_up"] is False
+    # One status before the wait, then 60 tries 2 seconds apart
+    assert world.sleeps == [2] * 60
+    assert "kopia-server.service is inactive" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("admins, refused", [((), False), ((A1,), True)])
+def test_server_down_not_told_stays_pending(world, run_check, monkeypatch, admins, refused):
+    world.set_admins(monkeypatch, *admins)
+    if refused:
+        world.refused[A1] = REFUSED
+    server_down(world)
+
+    assert run_check() == 0
+    assert world.attempts == ([[A1]] if refused else [])
+    assert alerts(world).get("server_up", True) is True
+
+
+def test_server_down_one_mail_then_one_back_mail(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1, A2)
+    machine(world, NORMAL)
+    server_down(world)
+    assert run_check() == 0
+    assert run_check() == 0
+    assert sent(world) == [("server_down", f"{A1}, {A2}")]
+
+    server_up(world)
+    assert run_check() == 0
+    assert run_check() == 0
+    assert sent(world)[1:] == [("server_back", f"{A1}, {A2}")]
+    assert world.read_alerts()["server_up"] is True
+
+
+def test_refused_back_mail_is_retried_and_late_mails_go_out(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    machine(world, LATE)
+    server_down(world)
+    assert run_check() == 0
+
+    server_up(world)
+    world.refused[A1] = REFUSED
+    assert run_check() == 0
+    assert sent(world) == [("server_down", A1), ("owner_late", OWNER)]
+    assert world.read_alerts()["server_up"] is False
+
+    world.refused = {}
+    assert run_check() == 0
+    assert sent(world)[2:] == [("server_back", A1)]
+
+
+@pytest.mark.parametrize("http", [401, None])
+def test_disabled_instance_checks_nothing(world, run_check, monkeypatch, capsys, http):
+    # A waiting clone answers 401 for its source, a waiting restore has nothing on the port
+    world.set_admins(monkeypatch, A1)
+    machine(world, LATE)
+    world.enabled = False
+    world.server_http = http
+    world.unit_state = "active" if http else "inactive"
+    world.write_alerts({"server_up": False, "machines": {}})
+
+    assert run_check() == 0
+    assert world.attempts == []
+    assert all(cmd[0] == "systemctl" for cmd in world.commands)
+    assert world.sleeps == []
+    assert world.read_alerts() == {"server_up": False, "machines": {}}
+    assert ("save the settings" in capsys.readouterr().err) == bool(http)
+
+
+def test_server_back_during_the_wait_sends_nothing(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    machine(world, NORMAL)
+    world.server_next = [None, None]
+
+    assert run_check() == 0
+    assert world.attempts == []
+    assert world.sleeps == [2]
+    # The machine check ran
+    assert list(world.read_alerts()["folders"]) == ["u@h"]
+    assert world.read_alerts().get("server_up", True) is True
+
+
+def test_server_down_changes_nothing_else(world, run_check, monkeypatch):
+    world.set_s3(monkeypatch)
+    world.set_admins(monkeypatch, A1)
+    machine(world, LATE)
+    world.bucket_up = False
+    # Older format: one level per machine, no folders and no errors yet
+    old = {"machines": {"u@h": "owner"}, "storage_reachable": True}
+    world.write_alerts(old)
+    server_down(world)
+
+    assert run_check() == 0
+    assert world.read_alerts() == dict(old, server_up=False)
+    assert all(cmd[0] == "systemctl" for cmd in world.commands)
+
+    # Still the first run of the new format: the late machine counts as told
+    server_up(world)
+    world.bucket_up = True
+    assert run_check() == 0
+    assert sent(world) == [("server_down", A1), ("server_back", A1)]
+    assert list(world.read_alerts()["folders"]) == ["u@h"]
+
+
+@pytest.mark.parametrize("problem", ["server", "bucket"])
+def test_no_admin_keeps_the_mail_pending(world, run_check, monkeypatch, problem):
+    key, kind = ("server_up", "server_down") if problem == "server" else ("storage_reachable", "storage_unreachable")
+    if problem == "server":
+        server_down(world)
+    else:
+        world.set_s3(monkeypatch)
+        world.bucket_up = False
+    assert run_check() == 0
+    assert run_check() == 0
+    assert world.attempts == []
+    assert alerts(world).get(key, True) is True
+
+    world.set_admins(monkeypatch, A1)
+    assert run_check() == 0
+    assert run_check() == 0
+    assert sent(world) == [(kind, A1)]
+    assert world.read_alerts()[key] is False
+
+    # Admins removed: nobody is told anymore, so nobody gets the back mail
+    world.set_admins(monkeypatch)
+    assert run_check() == 0
+    assert world.read_alerts()[key] is True
+    server_up(world)
+    world.bucket_up = True
+    world.set_admins(monkeypatch, A1)
+    assert run_check() == 0
+    assert len(world.mails) == 1
+
+
+def test_old_unreachable_without_admin_is_not_told(world, run_check, monkeypatch):
+    world.set_s3(monkeypatch)
+    world.bucket_up = False
+    world.write_alerts({"storage_reachable": False})
+
+    assert run_check() == 0
+    assert world.attempts == []
+    assert world.read_alerts()["storage_reachable"] is True
+
+    world.set_admins(monkeypatch, A1)
+    assert run_check() == 0
+    assert sent(world) == [("storage_unreachable", A1)]
+
+
+def test_old_unreachable_with_admin_counts_as_told(world, run_check, monkeypatch):
+    world.set_s3(monkeypatch)
+    world.set_admins(monkeypatch, A1)
+    world.bucket_up = False
+    world.write_alerts({"storage_reachable": False})
+
+    assert run_check() == 0
+    assert world.attempts == []
+
+    world.bucket_up = True
+    assert run_check() == 0
+    assert sent(world) == [("storage_back", A1)]
+    assert world.read_alerts()["storage_reachable"] is True
+
+
+def test_server_stopped_during_the_bucket_read(world, run_check, monkeypatch):
+    world.set_s3(monkeypatch)
+    world.set_admins(monkeypatch, A1)
+    machine(world, NORMAL)
+    world.stop_server_during = "blob"
+
+    assert run_check() == 0
+    assert world.attempts == []
+    assert world.read_alerts().get("storage_reachable", True) is True
+
+
+def test_server_stopped_during_the_policy_read(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    machine(world, LATE)
+    assert run_check() == 0
+    before = world.read_alerts()
+
+    world.stop_server_during = "policy"
+    assert run_check() == 1
+    assert world.read_alerts() == before
+    assert sent(world) == [("owner_late", OWNER)]
+
+
+def test_status_500_is_down(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    world.server_http = 500
+
+    assert run_check() == 0
+    assert sent(world) == [("server_down", A1)]
+    assert len(world.sleeps) == 60
+
+
+def test_stale_maintenance_pause_waits_for_the_server(world, run_check, monkeypatch):
+    import kopia_module as km
+    with open(km.MAINTENANCE_PAUSED, "w") as f:
+        f.write("2000-01-01T00:00:00+00:00")
+    server_down(world)
+    assert run_check() == 0
+    assert world.maintenance == []
+    assert os.path.exists(km.MAINTENANCE_PAUSED)
+
+    server_up(world)
+    assert run_check() == 0
+    assert world.maintenance == [["--enable-quick=true", "--enable-full=true"]]
+    assert not os.path.exists(km.MAINTENANCE_PAUSED)
+
+
+def test_crash_after_the_server_mail(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    machine(world, LATE)
+    server_down(world)
+    assert run_check() == 0
+
+    server_up(world)
+    world.crash_at = 3
+    with pytest.raises(Crash):
+        run_check()
+    assert world.alerts_at_crash["server_up"] is True
+
+    world.crash_at = None
+    assert run_check() == 0
+    assert sent(world) == [("server_down", A1), ("server_back", A1), ("owner_late", OWNER)]
