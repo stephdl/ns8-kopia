@@ -239,7 +239,7 @@
                     <NsProgressBar
                       :value="health.disk.percent"
                       :warningThreshold="70"
-                      :dangerThreshold="diskWarningPercent"
+                      :dangerThreshold="health.disk.warning_percent"
                       useStatusColors
                       height="10px"
                       class="disk-bar"
@@ -627,7 +627,6 @@ import {
 } from "@nethserver/ns8-ui-lib";
 
 const LONG_RUNNING_SERVICES = ["kopia", "kopia-server"];
-const DISK_WARNING_PERCENT = 85;
 
 export default {
   name: "Status",
@@ -668,7 +667,6 @@ export default {
       },
       clients: [],
       clientStates: CLIENT_STATES,
-      diskWarningPercent: DISK_WARNING_PERCENT,
       backupRepositories: [],
       backups: [],
       isShownRestartModuleModal: false,
@@ -744,7 +742,8 @@ export default {
     },
     isDiskAlmostFull() {
       return (
-        !!this.health.disk && this.health.disk.percent >= DISK_WARNING_PERCENT
+        !!this.health.disk &&
+        this.health.disk.percent >= this.health.disk.warning_percent
       );
     },
     isS3() {
