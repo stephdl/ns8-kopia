@@ -5,14 +5,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Restart the Kopia server only when something it reads at start changed, since a restart cuts
-# the running backups. With --force it always restarts. Either way it records what it started with.
+# Restart the Kopia server only when something it reads at start changed, or when it is not active,
+# since a restart cuts the running backups. A new file read at start must join the fingerprint.
 
 set -e
+set -o pipefail
 exec 1>&2
 
-fingerprint=$( (grep -E '^(TRAEFIK_HOST|CLIENT_PORT|KOPIA_IMAGE|CACHE_SIZE_GB)=' environment; cat secrets/kopia.env certs/client.pem) | sha256sum | cut -d' ' -f1)
-if [[ "$1" == "--force" || "$(cat .server-config 2>/dev/null)" != "${fingerprint}" ]] || ! systemctl --user -q is-active kopia-server.service; then
-    systemctl --user restart kopia.service kopia-server.service
+# The reload makes systemd restart with the unit files the hash reads, edits by hand included.
+# Unit lines systemd ignores are dropped, the file paths printed by cat included
+if ! systemctl --user daemon-reload || ! fingerprint=$( { grep -E '^(TRAEFIK_HOST|CLIENT_PORT|KOPIA_IMAGE|CACHE_SIZE_GB)=' environment &&
+        cat secrets/kopia.env certs/client.pem &&
+        systemctl --user cat kopia.service kopia-server.service | sed -E '/^[[:space:]]*([#;]|$)/d'; } |
+        sha256sum | cut -d' ' -f1); then
+    # A guess would either cut the backups or hide a real change: the next run tries again
+    echo "Cannot read what the Kopia server starts with: no restart"
+    exit 1
+fi
+if [[ "$(cat .server-config 2>/dev/null)" != "${fingerprint}" ]] || ! systemctl --user -q is-active kopia-server.service; then
+    # One request for both units fails the pod with a signal while it starts (#87)
+    systemctl --user restart kopia.service
+    systemctl --user start kopia-server.service
 fi
 echo "${fingerprint}" > .server-config

@@ -118,3 +118,4 @@ pytest tests/unit
 ```
 
 The unit tests in [tests/unit/](tests/unit/) run the real `kopia-check` with fake Kopia data and mail. Robot does not read them.
+`test_restart.py` runs `kopia-restart-server` and `update-module.d/20restart` with fake `systemctl` and `runagent`.

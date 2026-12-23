@@ -119,6 +119,25 @@ All units are user units of the module.
 | `kopia-verify.timer` | Sunday 03:00, runs `bin/kopia-verify`: weekly integrity check |
 | `kopia-verify-snapshots.service` | started after a restore, runs `bin/kopia-verify --snapshots` |
 
+`configure-module` and `update-module` call `bin/kopia-restart-server`, since a restart cuts the
+running backups. It restarts the server when `kopia-server.service` is not active, or when the
+fingerprint in `state/.server-config` changed. The fingerprint is a SHA256 of `TRAEFIK_HOST`,
+`CLIENT_PORT`, `KOPIA_IMAGE` and `CACHE_SIZE_GB`, of `secrets/kopia.env` and `certs/client.pem`,
+and of `systemctl --user cat kopia.service kopia-server.service`, drop-ins included. Blank lines
+and comment lines of the units are dropped, so only a directive change counts. A file read by
+the server at start must join the fingerprint. It runs `systemctl --user daemon-reload` first,
+so systemd restarts with the unit files it hashed, even after an edit by hand. If the reload or a read fails, the script logs it and exits 1:
+it restarts nothing and keeps the old fingerprint, so the next run tries again. It writes the
+new fingerprint only after a successful restart. It restarts `kopia.service`, then starts
+`kopia-server.service`: one request for both units kills the pod while it starts. Version 1.5.3
+hashed no unit, so the first update from it restarts the server once.
+
+`update-module.d/20restart` does nothing when `kopia.service` is not enabled. Only
+`configure-module` enables it, after the host is saved. So an update leaves stopped an instance
+never configured, a waiting clone or restore, and a server disabled by hand. It leaves an S3
+instance without `.s3-connected` stopped too. Otherwise it enables the timers, calls
+`kopia-restart-server` and runs `kopia-apply-config`.
+
 ## Machines
 
 ```mermaid

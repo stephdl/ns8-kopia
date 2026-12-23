@@ -46,8 +46,11 @@ the form and uses the saved sender and language: save your changes before you se
 
 Before the host is set, Policies and Alerts only show a link to Settings.
 
-Each page saves only its own fields. Saving restarts the server only when the host, the port,
-the image, a password or the certificate changed, since a restart cuts the running backups.
+Each page saves only its own fields. A save or a module update restarts the server only when
+the host, the port, the image, the cache size, a password, the certificate or a systemd unit of
+the server changed, since a restart cuts the running backups. An update also starts a stopped
+server. The first update from version 1.5.3 or older restarts it once. To keep a server stopped,
+see [Stop a server on purpose](#stop-a-server-on-purpose).
 
 ## First configuration
 
@@ -630,7 +633,8 @@ smarthost no mail leaves, and the states stay visible on the Machines and Status
 ### Stop a server on purpose
 
 A server stopped by hand with `systemctl --user stop` still gets its down mail, since backups
-fail. To stop it for a long time without mails, disable it:
+fail, and the next module update starts it again. To stop it for a long time without mails,
+disable it:
 
 ```sh
 runagent -m kopia1 systemctl --user disable --now kopia.service
@@ -785,7 +789,7 @@ The check logs `the Kopia server does not answer, kopia-server.service is <state
 while it lasts. `active` means the server runs but does not answer.
 
 **The instance is stopped after a restore or a clone.** Another instance on the node holds the
-client port. See [Restore](#restore).
+client port. A module update leaves it stopped. See [Restore](#restore).
 
 **Logs.** Open the System logs page of cluster-admin and filter on the instance. The state of
 the services:
