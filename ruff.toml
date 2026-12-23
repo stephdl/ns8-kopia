@@ -1,0 +1,5 @@
+# Only syntax errors and pyflakes: the full default set reports many style points
+target-version = "py311"
+
+[lint]
+select = ["E9", "F"]
