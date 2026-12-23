@@ -21,6 +21,28 @@
         "major"
       ],
       "automerge": false
+    },
+    {
+      "description": "Python 3.11 is the version the NS8 core installs on the nodes: do not bump it in CI",
+      "matchDepNames": [
+        "python"
+      ],
+      "matchFileNames": [
+        ".github/workflows/checks.yml"
+      ],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Bump the *_VERSION variables of checks.yml, annotated with a `# renovate: datasource=... packageName=...` comment",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/checks\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+?) packageName=(?<packageName>.+?)\\s*\\n\\s*\\w+_VERSION:\\s*(?<currentValue>\\S+)"
+      ]
     }
   ]
 }

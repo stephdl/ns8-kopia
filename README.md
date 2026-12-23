@@ -98,3 +98,23 @@ folder and its snapshot survive before the rest of the suite runs.
 
 The Linux server script is not covered: its systemd user timer needs a real login session.
 Test it by hand on a Linux machine.
+
+### Checks
+
+`.github/workflows/checks.yml` runs three jobs on each pull request and each push to main. It also holds the tool versions, which Renovate follows. To run them by hand:
+
+```
+# Shell and Python lint: the scripts are found by their shebang
+pip install shellcheck-py ruff
+git grep -lIE '^#!.*(ba)?sh( |$)' | xargs shellcheck
+git grep -lIE '^#!.*python' | xargs ruff check .
+
+# UI lint, on Node 26
+(cd ui && yarn install --immutable && yarn lint --no-fix --max-warnings 0)
+
+# Unit tests, on Python 3.11
+pip install pytest
+pytest tests/unit
+```
+
+The unit tests in [tests/unit/](tests/unit/) run the real `kopia-check` with fake Kopia data and mail. Robot does not read them.
