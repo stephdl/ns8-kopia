@@ -24,9 +24,10 @@ Check if a forced update keeps the server running
     Should Be Equal As Strings    ${restored}    ${keep}
 
 Check if a changed comment keeps the server running
-    ${before} =    Server state
+    # The drop-in adds a [Service] line, which is no comment: the first update restarts the server
     Write a drop-in    kopia-server.service    \# first comment
     Update the module
+    ${before} =    Server state
     Write a drop-in    kopia-server.service    \# second comment
     Update the module
     ${after} =    Server state
@@ -35,14 +36,14 @@ Check if a changed comment keeps the server running
 
 Check if a changed directive restarts the server
     FOR    ${unit}    IN    @{UNITS}
-        # The drop-ins of the previous round are gone and the server is settled
+        # Without the drop-ins and settled, so the restart below comes from the directive alone
+        Remove the drop-ins
+        Update the module
         ${before} =    Server state
         Write a drop-in    ${unit}    TimeoutStopSec=71
         Update the module
         ${after} =    Server state
         Should Not Be Equal    ${after}    ${before}
-        Remove the drop-ins
-        Update the module
     END
     [Teardown]    Remove the drop-ins
 
