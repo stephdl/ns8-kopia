@@ -518,7 +518,7 @@ too. One mail goes out when a threshold is crossed, never one per run.
 | --- | --- | --- | --- |
 | Owner late | `Backup late: <machine>` | owner email of the machine | last backup reaches the owner threshold (default 48 h) |
 | Admin late | `Backup late: <machine> (<hours> h)` | admin recipients | last backup reaches the admin threshold (default 96 h) |
-| Back to normal | `Backup back to normal: <machine>` | owner, plus admins if they were warned | a new backup brings the age under the owner threshold |
+| Back to normal | `Backup back to normal: <machine>` | the owner and the admins, each only if it got a late mail | a new backup brings the age under the owner threshold |
 | Backup with errors | `Backup with errors: <machine>` | owner and admin recipients | the newest backup of a folder could not read some files |
 | Errors cleared | `No backup errors anymore: <machine>` | owner and admin recipients | no enabled folder has errors in its newest backup anymore: a clean backup, or the folder was disabled or removed |
 | Verification failed | `Backup verification failed on <host>` | admin recipients | the weekly integrity check finds errors |
@@ -528,6 +528,16 @@ too. One mail goes out when a threshold is crossed, never one per run.
 
 A machine that comes back from the admin level to the owner level gets no mail: it backed up
 once, but it is still late.
+
+The owner and the admins are independent. If the smarthost refuses the owner address, the
+admins still get their mail, and the other way round. A refused mail is tried again at each
+hourly check, only for the owner or the admins it missed. An owner who is also an admin
+recipient gets one back to normal mail. A machine without an owner address gets the owner
+late mail once an address is set.
+
+A mail refused for some recipients only still reaches the others. The refused addresses are
+in the log of `kopia-check`, and that mail is not sent again. Many smarthosts accept a mail
+first and bounce it later. The module cannot see that bounce: check the smarthost.
 
 A backup that skips files still counts as a backup. A file open in another program, a folder
 without read access, or a Mac without Full Disk Access gives such errors. The machine then shows

@@ -193,6 +193,20 @@ It records each mail sent in `alerts.json`, so one mail goes out when a threshol
 never one per run. A machine that comes back from the admin level to the owner level gets no
 mail: it backed up once, but it is still late.
 
+Each machine has two records under `machines`, `owner` and `admin`, each with `at` and
+`folders`. A record exists only when that role got its late mail, so a refused owner never
+holds back the admins. The rules live in `kopia_alerts.py`, which imports no agent, SMTP or
+Kopia code. `kopia-check` saves the file after each mail that left, so a crash never sends a
+mail twice. A role without any address has no record: it gets its mail once an address is
+set. The back to normal mail goes to each role that has a record. An owner who is also an
+admin gets the admins mail only, and it clears both records. A mail to the admins counts as
+delivered when one of them accepted it. `send_mail()` logs the refused addresses.
+
+`folders` is always empty for now, and means "not recorded". The old values convert on read:
+`"ok"` gives no record, `"owner"` the owner record, `"admin"` both, with `at` set to the time
+of the conversion. The file has no top level `folders` key yet. An older module version
+cannot read the new format.
+
 Read errors are tracked apart, under `errors` in `alerts.json`. A machine is in errors when
 the newest complete snapshot of one of its enabled folders has a non zero `stats.errorCount`.
 Kopia stores the path and reason of each error in `rootEntry.summ.errors` of the manifest,

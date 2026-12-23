@@ -7,49 +7,41 @@
 
 # Hourly check of stale backups and of backups that skipped files. alerts.json keeps what was already
 # sent, so one mail goes out when a threshold is crossed and one when things are back to normal.
+# The state is saved after each mail that left, so a crash never sends it twice.
 
-import json
 import os
 import sys
 from datetime import datetime, timezone
 import agent
+import kopia_alerts as ka
 import kopia_mail
 import kopia_module as km
 
-ALERTS = "alerts.json"
-LEVELS = {"ok": 0, "owner": 1, "admin": 2}
-
-try:
-    with open(ALERTS) as f:
-        alerts = json.load(f)
-except (FileNotFoundError, ValueError):
-    alerts = {}
-machines = alerts.setdefault("machines", {})
-# Kept apart from the lateness levels: a machine can be on time and still skip files
-with_errors = alerts.setdefault("errors", {})
+now = datetime.now(timezone.utc)
+state = ka.State.load("alerts.json", now)
 
 settings = km.read_settings()
 lang = settings["alert_language"]
 host = os.environ.get("TRAEFIK_HOST", "")
 admins = settings["admin_recipients"]
 rdb = agent.redis_connect(use_replica=True)
-now = datetime.now(timezone.utc)
 
 
 def send(recipients, kind, **values):
-    """Return True when the mail left, or when nobody has to get it."""
+    """Return the addresses that accepted the mail, empty when it did not leave."""
     # The owner may be an admin recipient too
     recipients = list(dict.fromkeys(r for r in recipients if r))
     if not recipients:
-        return True
+        return []
     subject, body = kopia_mail.render(kind, lang, host=host, **values)
     try:
-        km.send_mail(rdb, recipients, subject, body)
-        print(f"mail {kind} sent to {', '.join(recipients)}", file=sys.stderr)
-        return True
+        refused = km.send_mail(rdb, recipients, subject, body)
     except Exception as ex:
         print(agent.SD_WARNING + f"mail {kind} not sent: {ex}", file=sys.stderr)
-        return False
+        return []
+    accepted = [r for r in recipients if r not in refused]
+    print(f"mail {kind} sent to {', '.join(accepted)}", file=sys.stderr)
+    return accepted
 
 
 def check_machines():
@@ -73,35 +65,17 @@ def check_machines():
             age = (now - datetime.fromisoformat(created)).total_seconds() / 3600
             last = kopia_mail.word("never", lang)
         # Same thresholds as the state shown on the Clients page
-        level = {"late_admin": "admin", "late": "owner"}.get(km.lateness(age, settings), "ok")
-        previous = machines.get(name, "ok")
-        if level == previous:
-            continue
-        values = {"machine": name, "hours": int(age), "last": last, "owner": client.get("owner_email") or "-"}
-        sent = True
-        if LEVELS[level] > LEVELS[previous]:
-            if LEVELS[previous] < 1 <= LEVELS[level]:
-                if not send([client.get("owner_email")], "owner_late", **values):
-                    continue
-                # The owner got the mail: a failed admin mail must not send it again next hour
-                machines[name] = "owner"
-            if level == "admin":
-                # Without admins the level stays at owner, so the mail goes out once someone is set
-                sent = bool(admins) and send(admins, "admin_late", **values)
-        elif level == "ok":
-            notified = [client.get("owner_email")] + (admins if previous == "admin" else [])
-            sent = send(notified, "back_ok", **values)
-        else:
-            # From admin back to owner level: a backup happened but the machine is still late, no mail
-            pass
-        if sent:
-            machines[name] = level
+        level = {"late_admin": ka.ADMIN, "late": ka.OWNER}.get(km.lateness(age, settings), ka.OK)
+        owner = client.get("owner_email") or ""
+        state.drop_without_address(name, owner, admins)
+        values = {"machine": name, "hours": int(age), "last": last, "owner": owner or "-"}
+        for mail in ka.due_mails(state, name, level, owner, admins):
+            accepted = send(mail.recipients, mail.kind, **values)
+            if accepted:
+                ka.apply(state, name, mail, accepted, now)
+                state.save()
     check_errors(statuses)
-    # Forget removed machines
-    names = {c["name"] for c in statuses}
-    for state in (machines, with_errors):
-        for name in set(state) - names:
-            state.pop(name)
+    state.forget_gone(c["name"] for c in statuses)
     return True
 
 
@@ -110,7 +84,7 @@ def check_errors(statuses):
     for client in statuses:
         name = client["name"]
         has_errors = client["error_count"] > 0
-        if has_errors == with_errors.get(name, False):
+        if has_errors == state.errors.get(name, False):
             continue
         values = {"machine": name, "owner": client.get("owner_email") or "-"}
         if has_errors:
@@ -123,7 +97,8 @@ def check_errors(statuses):
         recipients = [client.get("owner_email")] + admins
         # Without any recipient the state stays put, so the mail goes out once someone is set
         if any(recipients) and send(recipients, kind, **values):
-            with_errors[name] = has_errors
+            state.errors[name] = has_errors
+            state.save()
 
 
 def check_storage():
@@ -132,14 +107,15 @@ def check_storage():
         # Without a running server the check cannot tell a bucket problem from a stopped server
         return
     reachable = km.storage_reachable()
-    if reachable == alerts.get("storage_reachable", True):
+    if reachable == state.get("storage_reachable", True):
         return
     kind = "storage_back" if reachable else "storage_unreachable"
     if not reachable:
         print(agent.SD_ERR + f"S3 bucket {settings['s3_bucket']} on {settings['s3_endpoint']} unreachable", file=sys.stderr)
-    # send() returns True without recipients: the state follows the bucket even with no admin set
-    if send(admins, kind, bucket=settings["s3_bucket"], endpoint=settings["s3_endpoint"]):
-        alerts["storage_reachable"] = reachable
+    # Without admins the state still follows the bucket
+    if not admins or send(admins, kind, bucket=settings["s3_bucket"], endpoint=settings["s3_endpoint"]):
+        state.set("storage_reachable", reachable)
+        state.save()
 
 
 # Longer than any backup should take: past it, the backup failed and the core skipped the resume
@@ -169,8 +145,6 @@ def resume_stale_maintenance():
 resume_stale_maintenance()
 check_storage()
 ok = check_machines()
-tmp = ALERTS + ".tmp"
-with open(tmp, "w") as f:
-    json.dump(alerts, f, indent=2)
-os.replace(tmp, ALERTS)
+# Also keeps the conversion of an old file and the removal of gone machines
+state.save()
 sys.exit(0 if ok else 1)
