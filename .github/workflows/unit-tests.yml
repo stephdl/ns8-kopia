@@ -1,0 +1,29 @@
+name: Unit tests
+
+# Called by checks.yml on pull requests, and by publish-images.yml before the image build
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # renovate: datasource=pypi packageName=pytest
+  PYTEST_VERSION: 9.2.0
+
+jobs:
+  unit:
+    name: Pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Install pytest
+        run: pip install pytest==${PYTEST_VERSION}
+
+      - name: Pytest
+        run: pytest tests/unit

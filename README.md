@@ -101,7 +101,7 @@ Test it by hand on a Linux machine.
 
 ### Checks
 
-`.github/workflows/checks.yml` runs three jobs on each pull request and each push to main. It also holds the tool versions, which Renovate follows. To run them by hand:
+`.github/workflows/checks.yml` runs three jobs on each pull request and each push to main. The unit tests also run on each push before the image build: when one fails, no image is published. The workflows hold the tool versions, which Renovate follows. To run the checks by hand:
 
 ```
 # Shell and Python lint: the scripts are found by their shebang
