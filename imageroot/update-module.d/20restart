@@ -19,7 +19,7 @@ if grep -q '^REPOSITORY_BACKEND=s3$' environment && [ ! -f .s3-connected ]; then
 fi
 
 systemctl --user enable kopia-check.timer kopia-verify.timer
-# A stopped server must come back too: apply-config waits for it
-runagent kopia-restart-server --force
+# Restarts the server only on a change, and starts it when stopped: apply-config waits for it
+runagent kopia-restart-server
 systemctl --user start kopia-check.timer kopia-verify.timer
 runagent kopia-apply-config
