@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -17,10 +17,15 @@ def state(tmp_path, data=None):
     return ka.State.load(str(path), NOW)
 
 
-def told(st, *roles, name="m"):
+def told(st, *roles, name="m", folders=("/a",)):
     for role in roles:
-        st.mark_told(name, role, [], NOW)
+        st.mark_told(name, role, folders, NOW)
     return st
+
+
+def late(level, path="/a"):
+    """The late folders of a machine whose one folder is at this level."""
+    return {"owner": [path] if level in ("owner", "admin") else [], "admin": [path] if level == "admin" else []}
 
 
 @pytest.mark.parametrize("old, expected", [("ok", []), ("owner", ["owner"]), ("admin", ["admin", "owner"])])
@@ -47,7 +52,7 @@ def test_save_replaces_atomically(tmp_path):
     st = told(state(tmp_path), "owner")
     st.save()
     assert not (tmp_path / "alerts.json.tmp").exists()
-    assert state(tmp_path).record("m", "owner") == {"at": "2026-12-23T10:00:00+00:00", "folders": []}
+    assert state(tmp_path).record("m", "owner") == {"at": "2026-12-23T10:00:00+00:00", "folders": ["/a"]}
 
 
 def test_forget_gone(tmp_path):
@@ -79,55 +84,151 @@ def kinds(mails):
 
 def test_late_mails_are_independent(tmp_path):
     st = state(tmp_path)
-    assert kinds(ka.due_mails(st, "m", "admin", OWNER, [A1])) == [
+    assert kinds(ka.due_mails(st, "m", late("admin"), OWNER, [A1], NOW)) == [
         ("owner_late", [OWNER], ["owner"]), ("admin_late", [A1], ["admin"])]
     told(st, "admin")
-    assert kinds(ka.due_mails(st, "m", "admin", OWNER, [A1])) == [("owner_late", [OWNER], ["owner"])]
+    assert kinds(ka.due_mails(st, "m", late("admin"), OWNER, [A1], NOW)) == [("owner_late", [OWNER], ["owner"])]
     st.forget("m", "admin")
     told(st, "owner")
-    assert kinds(ka.due_mails(st, "m", "admin", OWNER, [A1])) == [("admin_late", [A1], ["admin"])]
+    assert kinds(ka.due_mails(st, "m", late("admin"), OWNER, [A1], NOW)) == [("admin_late", [A1], ["admin"])]
 
 
 def test_no_mail_without_address(tmp_path):
     st = state(tmp_path)
-    assert ka.due_mails(st, "m", "admin", "", []) == []
+    assert ka.due_mails(st, "m", late("admin"), "", [], NOW) == []
 
 
 def test_admin_to_owner_level_no_mail(tmp_path):
     st = told(state(tmp_path), "owner", "admin")
-    assert ka.due_mails(st, "m", "owner", OWNER, [A1]) == []
+    assert ka.due_mails(st, "m", late("owner"), OWNER, [A1], NOW) == []
 
 
 def test_back_to_normal_per_role(tmp_path):
     st = state(tmp_path)
-    assert ka.due_mails(st, "m", "ok", OWNER, [A1]) == []
+    assert ka.due_mails(st, "m", late("ok"), OWNER, [A1], NOW) == []
     told(st, "owner")
-    assert kinds(ka.due_mails(st, "m", "ok", OWNER, [A1])) == [("back_ok", [OWNER], ["owner"])]
+    assert kinds(ka.due_mails(st, "m", late("ok"), OWNER, [A1], NOW)) == [("back_ok", [OWNER], ["owner"])]
     told(st, "admin")
-    assert kinds(ka.due_mails(st, "m", "ok", OWNER, [A1])) == [
+    assert kinds(ka.due_mails(st, "m", late("ok"), OWNER, [A1], NOW)) == [
         ("back_ok", [OWNER], ["owner"]), ("back_ok", [A1], ["admin"])]
 
 
 def test_owner_also_admin_one_back_mail(tmp_path):
     st = told(state(tmp_path), "owner", "admin")
-    mails = ka.due_mails(st, "m", "ok", OWNER, [OWNER, A2])
+    mails = ka.due_mails(st, "m", late("ok"), OWNER, [OWNER, A2], NOW)
     assert kinds(mails) == [("back_ok", [OWNER, A2], ["admin", "owner"])]
 
     # The owner refused, an admin accepted: only the owner is left
     ka.apply(st, "m", mails[0], [A2], NOW)
     assert list(st.machines["m"]) == ["owner"]
-    assert kinds(ka.due_mails(st, "m", "ok", OWNER, [OWNER, A2])) == [("back_ok", [OWNER], ["owner"])]
+    assert kinds(ka.due_mails(st, "m", late("ok"), OWNER, [OWNER, A2], NOW)) == [("back_ok", [OWNER], ["owner"])]
 
 
 def test_apply_one_accepted_admin_is_enough(tmp_path):
     st = state(tmp_path)
-    (mail,) = ka.due_mails(st, "m", "admin", "", [A1, A2])
+    (mail,) = ka.due_mails(st, "m", late("admin"), "", [A1, A2], NOW)
     ka.apply(st, "m", mail, [A2], NOW)
     assert list(st.machines["m"]) == ["admin"]
 
 
 def test_apply_nothing_accepted_changes_nothing(tmp_path):
     st = told(state(tmp_path), "owner", "admin")
-    for mail in ka.due_mails(st, "m", "ok", OWNER, [OWNER, A2]):
+    for mail in ka.due_mails(st, "m", late("ok"), OWNER, [OWNER, A2], NOW):
         ka.apply(st, "m", mail, [], NOW)
     assert sorted(st.machines["m"]) == ["admin", "owner"]
+
+
+# Folders: since, told lists and the 24 h limit
+
+def test_first_run_until_folders_key(tmp_path):
+    st = state(tmp_path, {"machines": {"m": "owner"}})
+    assert st.first_run and st.since("m") is None
+    st.set_since("m", {"/a": "2026-12-20T10:00:00+00:00"})
+    assert not st.first_run
+    assert st.since("m") == {"/a": "2026-12-20T10:00:00+00:00"}
+    assert st.since("other") == {}
+
+
+@pytest.mark.parametrize("folders", [[], {"m": "broken"}, {"m": ["/a"]}])
+def test_broken_since_is_empty(tmp_path, folders):
+    st = state(tmp_path, {"folders": folders})
+    assert not st.first_run and st.since("m") == {}
+
+
+def test_forget_gone_cleans_folders(tmp_path):
+    st = state(tmp_path)
+    st.set_since("gone", {"/a": "x"})
+    st.set_since("kept", {"/a": "x"})
+    st.forget_gone(["kept"])
+    assert list(st.data["folders"]) == ["kept"]
+
+
+def test_late_folders_oldest_first():
+    entries = [{"path": "/a", "age_hours": 50, "state": "late"}, {"path": "/b", "age_hours": 200, "state": "late_admin"},
+               {"path": "/c", "age_hours": 1, "state": "ok"}, {"path": "/d", "age_hours": 100, "state": "late_admin"}]
+    assert ka.late_folders(entries) == {"owner": ["/b", "/d", "/a"], "admin": ["/b", "/d"]}
+
+
+def test_first_run_fills_empty_records(tmp_path):
+    st = told(state(tmp_path), "owner", "admin", folders=[])
+    ka.update_told(st, "m", {"owner": ["/b", "/a"], "admin": ["/b"]}, first_run=True)
+    assert st.record("m", "owner") == {"at": "2026-12-23T10:00:00+00:00", "folders": ["/b", "/a"]}
+    assert st.record("m", "admin")["folders"] == ["/b"]
+
+
+def test_told_folder_leaves_when_no_longer_late(tmp_path):
+    st = told(state(tmp_path), "owner", "admin", folders=["/a", "/b"])
+    ka.update_told(st, "m", {"owner": ["/b"], "admin": []}, first_run=False)
+    assert st.record("m", "owner")["folders"] == ["/b"]
+    # After the first run, empty means nothing late for this role, not "fill me"
+    assert st.record("m", "admin")["folders"] == []
+    ka.update_told(st, "m", {"owner": ["/b"], "admin": ["/b"]}, first_run=False)
+    assert st.record("m", "admin")["folders"] == []
+
+
+@pytest.mark.parametrize("hours, expected", [(23.9, []), (24, ["owner_late", "admin_late"])])
+def test_new_late_folder_waits_24_hours(tmp_path, hours, expected):
+    st = told(state(tmp_path), "owner", "admin", folders=["/a"])
+    mails = ka.due_mails(st, "m", {"owner": ["/a", "/b"], "admin": ["/a", "/b"]}, OWNER, [A1],
+                         NOW + timedelta(hours=hours))
+    assert [m.kind for m in mails] == expected
+    for mail in mails:
+        # The new folder first, then the ones already told
+        assert mail.folders == ["/b", "/a"]
+
+
+def test_no_record_mails_at_once(tmp_path):
+    st = state(tmp_path)
+    (mail,) = ka.due_mails(st, "m", {"owner": ["/b", "/a"], "admin": []}, OWNER, [A1], NOW)
+    assert mail.folders == ["/b", "/a"]
+    ka.apply(st, "m", mail, [OWNER], NOW)
+    assert st.record("m", "owner")["folders"] == ["/b", "/a"]
+
+
+def test_each_role_has_its_own_at(tmp_path):
+    st = told(state(tmp_path), "owner", folders=["/a"])
+    st.mark_told("m", "admin", ["/a"], NOW - timedelta(hours=30))
+    mails = ka.due_mails(st, "m", {"owner": ["/a", "/b"], "admin": ["/a", "/b"]}, OWNER, [A1], NOW + timedelta(hours=1))
+    assert [m.kind for m in mails] == ["admin_late"]
+
+
+def test_unreadable_at_does_not_block(tmp_path):
+    st = told(state(tmp_path), "owner", folders=["/a"])
+    st.record("m", "owner")["at"] = "garbage"
+    assert [m.kind for m in ka.due_mails(st, "m", late("owner", "/b"), OWNER, [], NOW)] == ["owner_late"]
+
+
+def test_at_in_the_future_does_not_block(tmp_path):
+    st = told(state(tmp_path), "owner", folders=["/b"])
+    st.record("m", "owner")["at"] = (NOW + timedelta(days=3 * 365)).isoformat()
+    mails = ka.due_mails(st, "m", {"owner": ["/b", "/c"], "admin": []}, OWNER, [], NOW)
+    assert [(m.kind, m.folders) for m in mails] == [("owner_late", ["/c", "/b"])]
+
+
+def test_whole_machine_told_covers_the_folders_late_at_the_first_backup(tmp_path):
+    st = told(state(tmp_path), "owner", folders=[""])
+    ka.update_told(st, "m", {"owner": ["/b"], "admin": []}, first_run=False)
+    assert st.record("m", "owner")["folders"] == ["/b"]
+    # A folder late later is news
+    ka.update_told(st, "m", {"owner": ["/b", "/c"], "admin": []}, first_run=False)
+    assert st.record("m", "owner")["folders"] == ["/b"]

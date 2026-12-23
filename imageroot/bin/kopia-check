@@ -5,11 +5,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Hourly check of stale backups and of backups that skipped files. alerts.json keeps what was already
-# sent, so one mail goes out when a threshold is crossed and one when things are back to normal.
-# The state is saved after each mail that left, so a crash never sends it twice.
+# Hourly check of late folders and of backups that skipped files. alerts.json keeps what was already
+# sent, so one mail goes out when a folder becomes late and one when nothing is late anymore.
+# The state is saved after each mail that left: a crash between the smarthost and the save repeats
+# that last mail only.
 
 import os
+import subprocess
 import sys
 from datetime import datetime, timezone
 import agent
@@ -18,7 +20,7 @@ import kopia_mail
 import kopia_module as km
 
 now = datetime.now(timezone.utc)
-state = ka.State.load("alerts.json", now)
+state = ka.State.load(ka.PATH, now)
 
 settings = km.read_settings()
 lang = settings["alert_language"]
@@ -44,36 +46,52 @@ def send(recipients, kind, **values):
     return accepted
 
 
+def when(iso):
+    return iso[:16].replace("T", " ") + " UTC" if iso else kopia_mail.word("never", lang)
+
+
+def late_list(mail, entries):
+    by_path = {e["path"]: e for e in entries}
+    lines = [dict(path=p, last=when(by_path[p]["last_backup"]), clock_ahead=by_path[p]["clock_ahead"])
+             for p in mail.folders]
+    return kopia_mail.folder_list(lines, lang)
+
+
 def check_machines():
     try:
-        statuses = km.clients_status(settings)
-    except (RuntimeError, OSError, ValueError) as ex:
+        reports = km.client_reports(settings, state, now)
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as ex:
         # Without snapshot data nothing is known: keep the previous alert state
-        print(agent.SD_ERR + f"cannot read snapshots: {ex}", file=sys.stderr)
+        print(agent.SD_ERR + f"cannot read snapshots or policies: {ex}", file=sys.stderr)
         return False
-    for client in statuses:
+    # Every machine is ready before the first mail, so a crash never leaves the file half converted
+    first_run = state.first_run
+    if first_run:
+        state.set("folders", {})
+    late = {}
+    for report in reports:
+        name = report["status"]["name"]
+        state.set_since(name, {path: f["since"] for path, f in report["folders"].items() if f["since"]})
+        # No backup and no creation date: nothing is known, the records stay
+        if report["entries"] is not None:
+            late[name] = ka.late_folders(report["entries"])
+            ka.update_told(state, name, late[name], first_run)
+    for report in reports:
+        client = report["status"]
         name = client["name"]
-        if client["last_backup"]:
-            age = client["age_hours"]
-            last = client["last_backup"][:16].replace("T", " ") + " UTC"
-        else:
-            # A machine that never backed up is late from the day its account was created. Without a
-            # creation date nothing is known: skip it rather than stop the check of every machine
-            created = client.get("created")
-            if not created:
-                continue
-            age = (now - datetime.fromisoformat(created)).total_seconds() / 3600
-            last = kopia_mail.word("never", lang)
-        # Same thresholds as the state shown on the Clients page
-        level = {"late_admin": ka.ADMIN, "late": ka.OWNER}.get(km.lateness(age, settings), ka.OK)
+        if name not in late:
+            continue
         owner = client.get("owner_email") or ""
         state.drop_without_address(name, owner, admins)
-        values = {"machine": name, "hours": int(age), "last": last, "owner": owner or "-"}
-        for mail in ka.due_mails(state, name, level, owner, admins):
+        values = {"machine": name, "last": when(client["last_backup"]), "owner": owner or "-"}
+        for mail in ka.due_mails(state, name, late[name], owner, admins, now):
+            if mail.folders:
+                values["folders"] = late_list(mail, report["entries"])
             accepted = send(mail.recipients, mail.kind, **values)
             if accepted:
                 ka.apply(state, name, mail, accepted, now)
                 state.save()
+    statuses = [r["status"] for r in reports]
     check_errors(statuses)
     state.forget_gone(c["name"] for c in statuses)
     return True
@@ -90,7 +108,7 @@ def check_errors(statuses):
         if has_errors:
             kind = "snapshot_errors"
             values.update(count=client["error_count"],
-                          last=client["last_error_backup"][:16].replace("T", " ") + " UTC")
+                          last=when(client["last_error_backup"]))
         else:
             # Also reached when the failing folder was disabled or removed, not only after a clean backup
             kind = "errors_cleared"

@@ -6,14 +6,15 @@
 #
 
 import json
+import subprocess
 import sys
 import kopia_module as km
 
 try:
     clients = km.clients_status()
-except (RuntimeError, OSError, ValueError) as ex:
+except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as ex:
     # Without the server the list still comes from the module state, with an unknown state
-    print(f"cannot read snapshots: {ex}", file=sys.stderr)
+    print(f"cannot read snapshots or policies: {ex}", file=sys.stderr)
     clients = [dict(c, last_backup=None, age_hours=None, state="unknown", total_size=None, error_count=None,
                     errors_excluded=False, last_error_backup=None)
                for c in km.load_clients()]

@@ -10,13 +10,13 @@ TEMPLATES = {
         "test": ("Kopia test mail from {host}",
                  "This test mail comes from the Kopia backup server {host}.\nAlert mails will reach you the same way."),
         "owner_late": ("Backup late: {machine}",
-                       "The machine {machine} has not completed a backup to {host} for {hours} hours.\n"
-                       "Last backup: {last}.\n\nPlease switch the machine on, connect it to the network and leave Kopia running."),
-        "admin_late": ("Backup late: {machine} ({hours} h)",
-                       "The machine {machine} has not completed a backup to {host} for {hours} hours.\n"
-                       "Last backup: {last}.\nOwner: {owner}."),
+                       "Some backups of the machine {machine} to {host} are late.\n\n"
+                       "Late folders:\n{folders}\n\nPlease switch the machine on, connect it to the network and leave Kopia running."),
+        "admin_late": ("Backup late: {machine}",
+                       "Some backups of the machine {machine} to {host} are late.\n"
+                       "Owner: {owner}.\n\nLate folders:\n{folders}"),
         "back_ok": ("Backup back to normal: {machine}",
-                    "The machine {machine} completed a backup to {host} again at {last}."),
+                    "The machine {machine} has no late folder on {host} anymore.\nLast backup: {last}."),
         "snapshot_errors": ("Backup with errors: {machine}",
                             "The last backup of {machine} to {host} at {last} could not read some files or folders. Number of errors: {count}.\n"
                             "Part of the data is missing from this backup. Owner: {owner}.\n\n"
@@ -30,18 +30,22 @@ TEMPLATES = {
         "storage_back": ("S3 storage back on {host}",
                          "The Kopia server {host} reaches its S3 bucket {bucket} again. Backups can run."),
         "never": "never",
+        "folder_line": "- {path}\n  Last backup: {last}",
+        "clock_ahead": "  One backup is dated in the future and does not count. Check the clock of the machine.",
+        "whole_machine": "The whole machine",
+        "more_folders": "Other late folders: {count}",
     },
     "fr": {
         "test": ("Mail de test Kopia depuis {host}",
                  "Ce mail de test vient du serveur de sauvegarde Kopia {host}.\nLes alertes vous parviendront de la même façon."),
         "owner_late": ("Sauvegarde en retard : {machine}",
-                       "La machine {machine} n'a pas terminé de sauvegarde vers {host} depuis {hours} heures.\n"
-                       "Dernière sauvegarde : {last}.\n\nAllumez la machine, connectez-la au réseau et laissez Kopia tourner."),
-        "admin_late": ("Sauvegarde en retard : {machine} ({hours} h)",
-                       "La machine {machine} n'a pas terminé de sauvegarde vers {host} depuis {hours} heures.\n"
-                       "Dernière sauvegarde : {last}.\nPropriétaire : {owner}."),
+                       "Certaines sauvegardes de la machine {machine} vers {host} sont en retard.\n\n"
+                       "Dossiers en retard :\n{folders}\n\nAllumez la machine, connectez-la au réseau et laissez Kopia tourner."),
+        "admin_late": ("Sauvegarde en retard : {machine}",
+                       "Certaines sauvegardes de la machine {machine} vers {host} sont en retard.\n"
+                       "Propriétaire : {owner}.\n\nDossiers en retard :\n{folders}"),
         "back_ok": ("Sauvegarde revenue à la normale : {machine}",
-                    "La machine {machine} a de nouveau terminé une sauvegarde vers {host} le {last}."),
+                    "Plus aucun dossier de la machine {machine} n'est en retard sur {host}.\nDernière sauvegarde : {last}."),
         "snapshot_errors": ("Sauvegarde avec erreurs : {machine}",
                             "La dernière sauvegarde de {machine} vers {host} le {last} n'a pas pu lire certains fichiers ou dossiers. Nombre d'erreurs : {count}.\n"
                             "Une partie des données manque dans cette sauvegarde. Propriétaire : {owner}.\n\n"
@@ -55,18 +59,22 @@ TEMPLATES = {
         "storage_back": ("Stockage S3 de nouveau joignable sur {host}",
                          "Le serveur Kopia {host} joint de nouveau son bucket S3 {bucket}. Les sauvegardes peuvent reprendre."),
         "never": "jamais",
+        "folder_line": "- {path}\n  Dernière sauvegarde : {last}",
+        "clock_ahead": "  Une sauvegarde porte une date future et n'est pas prise en compte. Vérifiez l'horloge de la machine.",
+        "whole_machine": "Toute la machine",
+        "more_folders": "Autres dossiers en retard : {count}",
     },
     "it": {
         "test": ("Mail di prova Kopia da {host}",
                  "Questa mail di prova arriva dal server di backup Kopia {host}.\nGli avvisi ti arriveranno allo stesso modo."),
         "owner_late": ("Backup in ritardo: {machine}",
-                       "La macchina {machine} non ha completato un backup verso {host} da {hours} ore.\n"
-                       "Ultimo backup: {last}.\n\nAccendi la macchina, collegala alla rete e lascia Kopia in esecuzione."),
-        "admin_late": ("Backup in ritardo: {machine} ({hours} h)",
-                       "La macchina {machine} non ha completato un backup verso {host} da {hours} ore.\n"
-                       "Ultimo backup: {last}.\nProprietario: {owner}."),
+                       "Alcuni backup della macchina {machine} verso {host} sono in ritardo.\n\n"
+                       "Cartelle in ritardo:\n{folders}\n\nAccendi la macchina, collegala alla rete e lascia Kopia in esecuzione."),
+        "admin_late": ("Backup in ritardo: {machine}",
+                       "Alcuni backup della macchina {machine} verso {host} sono in ritardo.\n"
+                       "Proprietario: {owner}.\n\nCartelle in ritardo:\n{folders}"),
         "back_ok": ("Backup tornato normale: {machine}",
-                    "La macchina {machine} ha di nuovo completato un backup verso {host} il {last}."),
+                    "La macchina {machine} non ha più cartelle in ritardo su {host}.\nUltimo backup: {last}."),
         "snapshot_errors": ("Backup con errori: {machine}",
                             "L'ultimo backup di {machine} verso {host} il {last} non ha potuto leggere alcuni file o cartelle. Numero di errori: {count}.\n"
                             "Una parte dei dati manca in questo backup. Proprietario: {owner}.\n\n"
@@ -80,18 +88,22 @@ TEMPLATES = {
         "storage_back": ("Storage S3 di nuovo raggiungibile su {host}",
                          "Il server Kopia {host} raggiunge di nuovo il bucket S3 {bucket}. I backup possono riprendere."),
         "never": "mai",
+        "folder_line": "- {path}\n  Ultimo backup: {last}",
+        "clock_ahead": "  Un backup ha una data nel futuro e non viene considerato. Controlla l'orologio della macchina.",
+        "whole_machine": "Tutta la macchina",
+        "more_folders": "Altre cartelle in ritardo: {count}",
     },
     "de": {
         "test": ("Kopia-Testmail von {host}",
                  "Diese Testmail kommt vom Kopia-Backupserver {host}.\nWarnungen erreichen Sie auf dem gleichen Weg."),
         "owner_late": ("Sicherung überfällig: {machine}",
-                       "Der Rechner {machine} hat seit {hours} Stunden keine Sicherung auf {host} abgeschlossen.\n"
-                       "Letzte Sicherung: {last}.\n\nBitte schalten Sie den Rechner ein, verbinden Sie ihn mit dem Netz und lassen Sie Kopia laufen."),
-        "admin_late": ("Sicherung überfällig: {machine} ({hours} h)",
-                       "Der Rechner {machine} hat seit {hours} Stunden keine Sicherung auf {host} abgeschlossen.\n"
-                       "Letzte Sicherung: {last}.\nBesitzer: {owner}."),
+                       "Einige Sicherungen des Rechners {machine} auf {host} sind überfällig.\n\n"
+                       "Überfällige Ordner:\n{folders}\n\nBitte schalten Sie den Rechner ein, verbinden Sie ihn mit dem Netz und lassen Sie Kopia laufen."),
+        "admin_late": ("Sicherung überfällig: {machine}",
+                       "Einige Sicherungen des Rechners {machine} auf {host} sind überfällig.\n"
+                       "Besitzer: {owner}.\n\nÜberfällige Ordner:\n{folders}"),
         "back_ok": ("Sicherung wieder normal: {machine}",
-                    "Der Rechner {machine} hat am {last} wieder eine Sicherung auf {host} abgeschlossen."),
+                    "Der Rechner {machine} hat auf {host} keinen überfälligen Ordner mehr.\nLetzte Sicherung: {last}."),
         "snapshot_errors": ("Sicherung mit Fehlern: {machine}",
                             "Die letzte Sicherung von {machine} auf {host} am {last} konnte einige Dateien oder Ordner nicht lesen. Anzahl der Fehler: {count}.\n"
                             "Ein Teil der Daten fehlt in dieser Sicherung. Besitzer: {owner}.\n\n"
@@ -105,18 +117,22 @@ TEMPLATES = {
         "storage_back": ("S3-Speicher wieder erreichbar auf {host}",
                          "Der Kopia-Server {host} erreicht seinen S3-Bucket {bucket} wieder. Sicherungen können wieder laufen."),
         "never": "nie",
+        "folder_line": "- {path}\n  Letzte Sicherung: {last}",
+        "clock_ahead": "  Eine Sicherung trägt ein Datum in der Zukunft und zählt nicht. Prüfen Sie die Uhr des Rechners.",
+        "whole_machine": "Der ganze Rechner",
+        "more_folders": "Weitere überfällige Ordner: {count}",
     },
     "es": {
         "test": ("Correo de prueba de Kopia desde {host}",
                  "Este correo de prueba viene del servidor de copias Kopia {host}.\nLas alertas le llegarán de la misma forma."),
         "owner_late": ("Copia atrasada: {machine}",
-                       "El equipo {machine} no ha completado una copia en {host} desde hace {hours} horas.\n"
-                       "Última copia: {last}.\n\nEncienda el equipo, conéctelo a la red y deje Kopia en marcha."),
-        "admin_late": ("Copia atrasada: {machine} ({hours} h)",
-                       "El equipo {machine} no ha completado una copia en {host} desde hace {hours} horas.\n"
-                       "Última copia: {last}.\nPropietario: {owner}."),
+                       "Algunas copias del equipo {machine} en {host} están atrasadas.\n\n"
+                       "Carpetas atrasadas:\n{folders}\n\nEncienda el equipo, conéctelo a la red y deje Kopia en marcha."),
+        "admin_late": ("Copia atrasada: {machine}",
+                       "Algunas copias del equipo {machine} en {host} están atrasadas.\n"
+                       "Propietario: {owner}.\n\nCarpetas atrasadas:\n{folders}"),
         "back_ok": ("Copia de nuevo normal: {machine}",
-                    "El equipo {machine} ha completado de nuevo una copia en {host} el {last}."),
+                    "El equipo {machine} ya no tiene carpetas atrasadas en {host}.\nÚltima copia: {last}."),
         "snapshot_errors": ("Copia con errores: {machine}",
                             "La última copia de {machine} en {host} el {last} no pudo leer algunos archivos o carpetas. Número de errores: {count}.\n"
                             "Parte de los datos falta en esta copia. Propietario: {owner}.\n\n"
@@ -130,18 +146,22 @@ TEMPLATES = {
         "storage_back": ("Almacenamiento S3 accesible de nuevo en {host}",
                          "El servidor Kopia {host} vuelve a acceder a su bucket S3 {bucket}. Las copias pueden continuar."),
         "never": "nunca",
+        "folder_line": "- {path}\n  Última copia: {last}",
+        "clock_ahead": "  Una copia tiene fecha futura y no se tiene en cuenta. Revise el reloj del equipo.",
+        "whole_machine": "Todo el equipo",
+        "more_folders": "Otras carpetas atrasadas: {count}",
     },
     "pt": {
         "test": ("Mensagem de teste do Kopia em {host}",
                  "Esta mensagem de teste vem do servidor de cópias Kopia {host}.\nOs alertas chegarão da mesma forma."),
         "owner_late": ("Cópia em atraso: {machine}",
-                       "A máquina {machine} não concluiu uma cópia para {host} há {hours} horas.\n"
-                       "Última cópia: {last}.\n\nLigue a máquina, ligue-a à rede e deixe o Kopia a correr."),
-        "admin_late": ("Cópia em atraso: {machine} ({hours} h)",
-                       "A máquina {machine} não concluiu uma cópia para {host} há {hours} horas.\n"
-                       "Última cópia: {last}.\nProprietário: {owner}."),
+                       "Algumas cópias da máquina {machine} para {host} estão em atraso.\n\n"
+                       "Pastas em atraso:\n{folders}\n\nLigue a máquina, ligue-a à rede e deixe o Kopia a correr."),
+        "admin_late": ("Cópia em atraso: {machine}",
+                       "Algumas cópias da máquina {machine} para {host} estão em atraso.\n"
+                       "Proprietário: {owner}.\n\nPastas em atraso:\n{folders}"),
         "back_ok": ("Cópia de novo normal: {machine}",
-                    "A máquina {machine} concluiu de novo uma cópia para {host} em {last}."),
+                    "A máquina {machine} já não tem pastas em atraso em {host}.\nÚltima cópia: {last}."),
         "snapshot_errors": ("Cópia com erros: {machine}",
                             "A última cópia de {machine} para {host} em {last} não conseguiu ler alguns ficheiros ou pastas. Número de erros: {count}.\n"
                             "Parte dos dados falta nesta cópia. Proprietário: {owner}.\n\n"
@@ -155,18 +175,22 @@ TEMPLATES = {
         "storage_back": ("Armazenamento S3 novamente acessível em {host}",
                          "O servidor Kopia {host} volta a aceder ao seu bucket S3 {bucket}. As cópias podem continuar."),
         "never": "nunca",
+        "folder_line": "- {path}\n  Última cópia: {last}",
+        "clock_ahead": "  Uma cópia tem uma data no futuro e não é contada. Verifique o relógio da máquina.",
+        "whole_machine": "A máquina inteira",
+        "more_folders": "Outras pastas em atraso: {count}",
     },
     "pt_BR": {
         "test": ("E-mail de teste do Kopia em {host}",
                  "Este e-mail de teste vem do servidor de backup Kopia {host}.\nOs alertas chegarão do mesmo jeito."),
         "owner_late": ("Backup atrasado: {machine}",
-                       "A máquina {machine} não concluiu um backup em {host} há {hours} horas.\n"
-                       "Último backup: {last}.\n\nLigue a máquina, conecte-a à rede e deixe o Kopia rodando."),
-        "admin_late": ("Backup atrasado: {machine} ({hours} h)",
-                       "A máquina {machine} não concluiu um backup em {host} há {hours} horas.\n"
-                       "Último backup: {last}.\nProprietário: {owner}."),
+                       "Alguns backups da máquina {machine} em {host} estão atrasados.\n\n"
+                       "Pastas atrasadas:\n{folders}\n\nLigue a máquina, conecte-a à rede e deixe o Kopia rodando."),
+        "admin_late": ("Backup atrasado: {machine}",
+                       "Alguns backups da máquina {machine} em {host} estão atrasados.\n"
+                       "Proprietário: {owner}.\n\nPastas atrasadas:\n{folders}"),
         "back_ok": ("Backup normalizado: {machine}",
-                    "A máquina {machine} concluiu de novo um backup em {host} em {last}."),
+                    "A máquina {machine} não tem mais pastas atrasadas em {host}.\nÚltimo backup: {last}."),
         "snapshot_errors": ("Backup com erros: {machine}",
                             "O último backup de {machine} em {host} em {last} não conseguiu ler alguns arquivos ou pastas. Número de erros: {count}.\n"
                             "Parte dos dados está faltando neste backup. Proprietário: {owner}.\n\n"
@@ -180,18 +204,22 @@ TEMPLATES = {
         "storage_back": ("Armazenamento S3 acessível novamente em {host}",
                          "O servidor Kopia {host} voltou a acessar seu bucket S3 {bucket}. Os backups podem continuar."),
         "never": "nunca",
+        "folder_line": "- {path}\n  Último backup: {last}",
+        "clock_ahead": "  Um backup está com data no futuro e não é considerado. Confira o relógio da máquina.",
+        "whole_machine": "A máquina toda",
+        "more_folders": "Outras pastas atrasadas: {count}",
     },
     "eu": {
         "test": ("Kopia proba-mezua {host} zerbitzaritik",
                  "Proba-mezu hau {host} Kopia babeskopia-zerbitzaritik dator.\nAlertak modu berean iritsiko zaizkizu."),
         "owner_late": ("Babeskopia atzeratuta: {machine}",
-                       "{machine} makinak ez du babeskopiarik amaitu {host} zerbitzarian azken {hours} orduetan.\n"
-                       "Azken babeskopia: {last}.\n\nPiztu makina, konektatu sarera eta utzi Kopia martxan."),
-        "admin_late": ("Babeskopia atzeratuta: {machine} ({hours} h)",
-                       "{machine} makinak ez du babeskopiarik amaitu {host} zerbitzarian azken {hours} orduetan.\n"
-                       "Azken babeskopia: {last}.\nJabea: {owner}."),
+                       "{machine} makinaren babeskopia batzuk atzeratuta daude {host} zerbitzarian.\n\n"
+                       "Karpeta atzeratuak:\n{folders}\n\nPiztu makina, konektatu sarera eta utzi Kopia martxan."),
+        "admin_late": ("Babeskopia atzeratuta: {machine}",
+                       "{machine} makinaren babeskopia batzuk atzeratuta daude {host} zerbitzarian.\n"
+                       "Jabea: {owner}.\n\nKarpeta atzeratuak:\n{folders}"),
         "back_ok": ("Babeskopia normaltasunera itzuli da: {machine}",
-                    "{machine} makinak berriro babeskopia bat amaitu du {host} zerbitzarian: {last}."),
+                    "{machine} makinak ez du karpeta atzeraturik {host} zerbitzarian.\nAzken babeskopia: {last}."),
         "snapshot_errors": ("Babeskopia erroreekin: {machine}",
                             "{machine} makinaren azken babeskopiak ({host}, {last}) ezin izan ditu fitxategi edo karpeta batzuk irakurri. Errore kopurua: {count}.\n"
                             "Datuen zati bat falta da babeskopia honetan. Jabea: {owner}.\n\n"
@@ -205,8 +233,35 @@ TEMPLATES = {
         "storage_back": ("S3 biltegia berriro atzigarri {host} zerbitzarian",
                          "{host} Kopia zerbitzariak berriro atzitzen du {bucket} S3 bucketa. Babeskopiek jarraitu dezakete."),
         "never": "inoiz ez",
+        "folder_line": "- {path}\n  Azken babeskopia: {last}",
+        "clock_ahead": "  Babeskopia batek etorkizuneko data du eta ez da kontuan hartzen. Egiaztatu makinaren ordularia.",
+        "whole_machine": "Makina osoa",
+        "more_folders": "Beste karpeta atzeratu batzuk: {count}",
     },
 }
+
+
+# A longer list helps nobody: the Machines page has them all
+MAX_FOLDERS = 10
+MAX_NAME = 200
+
+
+def safe_name(path):
+    """A folder name comes from the machine: keep it on one line, and short."""
+    return "".join(c if c.isprintable() else "?" for c in path[:MAX_NAME])
+
+
+def folder_list(folders, lang):
+    """Body lines for [{path, last, clock_ahead}], in the order given. An empty path is the whole machine."""
+    lines = []
+    for folder in folders[:MAX_FOLDERS]:
+        name = safe_name(folder["path"]) if folder["path"] else word("whole_machine", lang)
+        lines.append(word("folder_line", lang).format(path=name, last=folder["last"]))
+        if folder["clock_ahead"]:
+            lines.append(word("clock_ahead", lang))
+    if len(folders) > MAX_FOLDERS:
+        lines.append(word("more_folders", lang).format(count=len(folders) - MAX_FOLDERS))
+    return "\n".join(lines)
 
 
 def word(key, lang):

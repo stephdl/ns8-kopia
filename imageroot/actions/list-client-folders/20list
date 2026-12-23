@@ -10,7 +10,9 @@
 
 import json
 import sys
+from datetime import datetime, timezone
 import agent
+import kopia_alerts as ka
 import kopia_module as km
 
 name = json.load(sys.stdin)["name"]
@@ -18,30 +20,25 @@ client = next((c for c in km.load_clients() if c["name"] == name), None)
 agent.assert_exp(client is not None, "client not found")
 folder_excludes = client.get("folder_excludes") or {}
 
-folders = {}
-
-
-def folder(path):
-    return folders.setdefault(path, {"path": path, "policy": False, "disabled": False, "last_backup": None, "size": None,
-                                     "error_count": 0, "ignored_count": 0, "errors": [], "errors_excluded": False,
-                                     "excludes": folder_excludes.get(path, [])})
-
-
+now = datetime.now(timezone.utc)
+# Read only, with the same defaults as kopia-check, so both agree on a folder it has not seen yet
+alerts = ka.State.load(ka.PATH, now)
 snapshots = km.machine_snapshots(name)
-for path, snap in km.newest_snapshots(snapshots).items():
-    entry = folder(path)
-    entry["last_backup"] = km.parse_time(snap["endTime"]).isoformat()
-    entry["size"] = km.snapshot_size(snap)
-    entry["error_count"], entry["ignored_count"], entry["errors"] = km.snapshot_errors(snap)
-    entry["errors_excluded"] = km.errors_excluded(entry["error_count"], entry["ignored_count"], entry["errors"],
-                                                  entry["excludes"])
-# A folder whose snapshots are all incomplete still shows up, never backed up
-for snap in snapshots:
-    folder(snap["source"]["path"])
-for pol in km.machine_policies(name):
-    if pol["target"]["path"]:
-        entry = folder(pol["target"]["path"])
-        entry["policy"] = True
-        entry["disabled"] = km.folder_disabled(pol)
+states = km.folder_states(snapshots, km.machine_policies(name), alerts.since(name), km.read_settings(), now,
+                          km.first_run_start(alerts, client, snapshots, now))
+folders = []
+for path, state in states.items():
+    excludes = folder_excludes.get(path, [])
+    entry = {"path": path, "policy": state["policy"], "disabled": state["disabled"],
+             "last_backup": state["last_backup"], "size": None, "error_count": 0, "ignored_count": 0,
+             "errors": [], "errors_excluded": False, "excludes": excludes, "state": state["state"],
+             "clock_ahead": state["clock_ahead"]}
+    snap = state["snapshot"]
+    if snap:
+        entry["size"] = km.snapshot_size(snap)
+        entry["error_count"], entry["ignored_count"], entry["errors"] = km.snapshot_errors(snap)
+        entry["errors_excluded"] = km.errors_excluded(entry["error_count"], entry["ignored_count"], entry["errors"],
+                                                      excludes)
+    folders.append(entry)
 
-json.dump({"folders": sorted(folders.values(), key=lambda f: f["path"].lower())}, fp=sys.stdout)
+json.dump({"folders": sorted(folders, key=lambda f: f["path"].lower())}, fp=sys.stdout)

@@ -339,6 +339,10 @@ systemd user timer at the policy interval (none in manual mode), and enables lin
 keeps running after logout. The interval is written in the timer: after you change it on the
 Policies page, reset the password of the server and run the new script.
 
+The timer backs up the home directory only. A folder you add to such a machine on the
+Machines page is never backed up, so it becomes late. To back it up, schedule your own
+`kopia snapshot create <folder>` on the server.
+
 Volume Shadow Copy on Windows needs administrator rights. The default script runs as the user
 and backs up the user files. For a whole machine backup, enroll it in an elevated session as
 a dedicated account instead.
@@ -361,6 +365,9 @@ with the refresh button of its **Snapshots** tab. It then snapshots each folder 
 interval while it runs. The server cannot start a snapshot on a machine: for one right away,
 the user clicks **Snapshot Now** next to the folder in KopiaUI.
 
+A new folder is not late at once. It counts from the first hourly check that sees it, so the
+machine has the whole owner delay to back it up.
+
 Each folder has a menu with these entries:
 
 - **Show errors**: only when the last snapshot of the folder could not read some files. It
@@ -368,8 +375,9 @@ Each folder has a menu with these entries:
   [Alerts](#alerts) for what to do with them.
 - **Edit in Kopia**: change a setting for that folder only.
 - **Disable**: the machine stops backing up the folder and it shows **Disabled**. Its
-  snapshots stay restorable and expire with the retention. On a disabled folder the entry
-  becomes **Enable**, which backs it up again.
+  snapshots stay restorable and expire with the retention. A disabled folder is never late.
+  On a disabled folder the entry becomes **Enable**, which backs it up again. The folder then
+  gets the whole owner delay again before it is late.
 - **Remove**: its snapshots and its policy are deleted, and the machine forgets the folder.
   Maintenance frees the space within a day or two. This cannot be undone. KopiaUI keeps its
   old folder list until its next refresh: a snapshot taken before that brings the folder
@@ -381,6 +389,9 @@ next refresh, like an added folder.
 
 The module opens the policy editor by its URL because the Policies form of the Kopia web UI
 rejects `user@host:/path` targets in Kopia 0.23.1 (kopia/kopia#5815).
+
+A folder deleted on the machine stays here, and becomes late: the server cannot tell it from a
+folder that stopped backing up. Disable or remove it here too.
 
 Back up the folders that matter, such as a shared accounting folder, from a server, not from
 a user machine. The user of a desktop can stop KopiaUI or exclude folders.
@@ -510,15 +521,20 @@ from there.
 ## Alerts
 
 `kopia-check` runs every hour. Without admin recipients, only the owners get the late
-mails, and nobody gets the verification failures or the S3 storage mails. A machine that never backed up counts from the day its
-account was created. A desktop without folders backs up nothing, so it gets the late mails
-too. One mail goes out when a threshold is crossed, never one per run.
+mails, and nobody gets the verification failures or the S3 storage mails.
+
+Each folder is checked on its own. A folder counts from its last backup, or from the first
+check that saw it enabled if that is later. So a new folder, or one enabled again, gets the
+whole delay before it is late. A disabled folder never counts. The most late folder gives the
+state of the machine. A machine that never backed up counts from the day its account was
+created. A desktop without folders backs up nothing, so it gets the late mails too. A machine
+whose folders are all disabled is never late.
 
 | Mail | Subject (English) | Sent to | When |
 | --- | --- | --- | --- |
-| Owner late | `Backup late: <machine>` | owner email of the machine | last backup reaches the owner threshold (default 48 h) |
-| Admin late | `Backup late: <machine> (<hours> h)` | admin recipients | last backup reaches the admin threshold (default 96 h) |
-| Back to normal | `Backup back to normal: <machine>` | the owner and the admins, each only if it got a late mail | a new backup brings the age under the owner threshold |
+| Owner late | `Backup late: <machine>` | owner email of the machine | a folder reaches the owner threshold (default 48 h) |
+| Admin late | `Backup late: <machine>` | admin recipients | a folder reaches the admin threshold (default 96 h) |
+| Back to normal | `Backup back to normal: <machine>` | the owner and the admins, each only if it got a late mail | no folder is late for the owner anymore: a new backup, or the late folder was disabled or removed |
 | Backup with errors | `Backup with errors: <machine>` | owner and admin recipients | the newest backup of a folder could not read some files |
 | Errors cleared | `No backup errors anymore: <machine>` | owner and admin recipients | no enabled folder has errors in its newest backup anymore: a clean backup, or the folder was disabled or removed |
 | Verification failed | `Backup verification failed on <host>` | admin recipients | the weekly integrity check finds errors |
@@ -526,8 +542,25 @@ too. One mail goes out when a threshold is crossed, never one per run.
 | S3 storage back | `S3 storage back on <host>` | admin recipients | the bucket answers again |
 | Test | `Kopia test mail from <host>` | the address typed on the Alerts page | the admin clicks "Send test mail" |
 
-A machine that comes back from the admin level to the owner level gets no mail: it backed up
-once, but it is still late.
+A late mail lists the late folders with their last backup, the new ones first, then the
+others. The admin mail also gives the owner address. It shows 10 folders at most, then the number of the others. One mail goes out when a
+folder becomes late, never one per run. If another folder becomes late while the machine is
+still late, the owner and the admins each get a new mail, no sooner than 24 hours after their
+last one. A machine that comes back from the admin level to the owner level gets no mail. If a
+folder reaches the admin level again later, the admins get a new mail. After a mail about the
+whole machine, which never backed up, the folders still late at its first backup get no new
+mail.
+
+A backup dated more than 1 hour in the future comes from a wrong clock on the machine. It does
+not count: the backup before it does, and the late mail says so next to the folder. This
+lasts until that date comes, so delete that snapshot in the Kopia web UI. Fix the clock of the
+machine first.
+
+The first check after the update to this version records the folders that are late. A machine
+that already got its late mails gets no new one, also for a folder that never backed up: it
+counts from the last backup of the machine, or its creation date, as before. A machine with a
+late folder that the older version missed, because another folder was on time, gets its late
+mails at that check.
 
 The owner and the admins are independent. If the smarthost refuses the owner address, the
 admins still get their mail, and the other way round. A refused mail is tried again at each
@@ -536,8 +569,10 @@ recipient gets one back to normal mail. A machine without an owner address gets 
 late mail once an address is set.
 
 A mail refused for some recipients only still reaches the others. The refused addresses are
-in the log of `kopia-check`, and that mail is not sent again. Many smarthosts accept a mail
-first and bounce it later. The module cannot see that bounce: check the smarthost.
+in the log of `kopia-check`, and the admins do not get that mail again. An owner who is also
+an admin recipient is the exception: if the owner address was refused, the owner is tried
+again at the next check. Many smarthosts accept a mail first and bounce it later. The module
+cannot see that bounce: check the smarthost.
 
 A backup that skips files still counts as a backup. A file open in another program, a folder
 without read access, or a Mac without Full Disk Access gives such errors. The machine then shows
