@@ -115,7 +115,7 @@ All units are user units of the module.
 | --- | --- |
 | `kopia.service` | the rootless pod |
 | `kopia-server.service` | the `kopia server start` container |
-| `kopia-check.timer` | hourly, runs `bin/kopia-check`: client states, late and error mails, maintenance resume, S3 bucket check |
+| `kopia-check.timer` | hourly, runs `bin/kopia-check`: folder states, late and error mails, maintenance resume, S3 bucket check |
 | `kopia-verify.timer` | Sunday 03:00, runs `bin/kopia-verify`: weekly integrity check |
 | `kopia-verify-snapshots.service` | started after a restore, runs `bin/kopia-verify --snapshots` |
 
@@ -184,31 +184,63 @@ machine to back up, it can only notice it.
 
 ## Alerts
 
-`kopia-check` runs every hour and computes the age of the newest complete snapshot of each
-machine. A machine that never backed up counts from the day its account was created. A
-desktop backs up nothing until the admin adds folders, so a machine left without folders
-gets the late mails too, as expected.
+`kopia-check` runs every hour and computes the state of each folder of each machine with
+`folder_states()` in `kopia_module.py`. A folder is any path with a policy or a snapshot,
+incomplete snapshots included. Paths match exactly, as in Kopia: `C:\Users\X` and
+`c:\users\x` are two folders. A folder whose own policy has a manual schedule is disabled
+and never late. A manual schedule on the whole machine does not count.
 
-It records each mail sent in `alerts.json`, so one mail goes out when a threshold is crossed,
-never one per run. A machine that comes back from the admin level to the owner level gets no
-mail: it backed up once, but it is still late.
+The age of an enabled folder is now minus the later of two dates: its newest usable snapshot,
+and `since`, the time `kopia-check` first saw the folder enabled. A usable snapshot is
+complete and ends at most 1 hour in the future. A later one comes from a wrong clock on the
+machine: it does not count for the age, the size or the errors, and the folder gets
+`clock_ahead` while that snapshot exists. The worst enabled folder gives the state of the
+machine. A machine without any usable snapshot is `never_seen` and counts from the day its
+account was created, so a desktop left without folders gets the late mails too. A machine
+whose folders are all disabled is never late.
 
-Each machine has two records under `machines`, `owner` and `admin`, each with `at` and
-`folders`. A record exists only when that role got its late mail, so a refused owner never
-holds back the admins. The rules live in `kopia_alerts.py`, which imports no agent, SMTP or
-Kopia code. `kopia-check` saves the file after each mail that left, so a crash never sends a
-mail twice. A role without any address has no record: it gets its mail once an address is
-set. The back to normal mail goes to each role that has a record. An owner who is also an
-admin gets the admins mail only, and it clears both records. A mail to the admins counts as
-delivered when one of them accepted it. `send_mail()` logs the refused addresses.
+`since` lives in `alerts.json`, under `folders`, and `kopia-check` is its only writer. The
+actions read it with the same defaults, so a folder that `kopia-check` has not seen yet counts
+from now everywhere. A disabled folder loses its `since`: enabled again, it gets a full delay.
+`kopia-check` cannot see a folder disabled then enabled, or removed then added again, between
+two runs. The old `since` then stays, and the folder can be late at once.
 
-`folders` is always empty for now, and means "not recorded". The old values convert on read:
-`"ok"` gives no record, `"owner"` the owner record, `"admin"` both, with `at` set to the time
-of the conversion. The file has no top level `folders` key yet. An older module version
-cannot read the new format.
+Each machine has two records under `machines`, `owner` and `admin`. Each has `at`, the time
+of the last late mail to that role, and `folders`, the folders that role was told about. A
+folder leaves the list as soon as it is not late for that role anymore, with no mail. A role
+gets a late mail when one of its late folders is not in its list: at once without a record,
+otherwise no sooner than 24 hours after `at`. An `at` in the future is not trusted and does
+not hold back the mail. The mail names every folder late for that role, the new ones first,
+and all of them become told. It gives no age: the list shows the last backup of each folder.
+A role told about the whole machine, the empty path, counts as told about every folder still
+late at the run where the first backup shows up. These folders replace the empty path, with no
+mail. A machine that comes back from the admin
+level to the owner level gets no mail. If a folder crosses the admin level again later, the
+admins get a new mail. The back to normal mail goes out when no folder is late for the owner,
+to each role that has a record, and removes it.
+
+A record exists only when that role got its late mail, so a refused owner never holds back
+the admins. The rules live in `kopia_alerts.py`, which imports no agent, SMTP or Kopia code.
+`kopia-check` saves the file after each mail that left. If it dies between the smarthost and
+that save, the last mail goes out again at the next run. A role without any address has no
+record: it gets its mail once an address is set. An owner who is also an admin gets the
+admins back mail only, and it clears both records. A mail to the admins counts as delivered
+when one of them accepted it. `send_mail()` logs the refused addresses.
+
+A file without a top level `folders` key comes from an older version. On that first run,
+before any mail, each `since` is the last usable snapshot of the folder. A folder without one
+counts from now, except on a machine that has a record. There it counts from the newest usable
+snapshot of the machine, disabled folders included, or from the creation date without any:
+the date the old version counted from. The actions read the file with the same rule. Each
+existing record gets the folders late for its role now, and keeps its `at`. A machine
+already warned gets no new mail. A machine wrongly shown as on time gets its late mails. Old
+values convert on read: `"ok"` gives no record, `"owner"` the owner record, `"admin"` both,
+with `at` set to the time of the conversion. When `policy list` fails, nothing is evaluated,
+no mail goes out, `since` and the records stay as they are, and the next run is still the
+first one. An older module version cannot read the new format.
 
 Read errors are tracked apart, under `errors` in `alerts.json`. A machine is in errors when
-the newest complete snapshot of one of its enabled folders has a non zero `stats.errorCount`.
+the newest usable snapshot of one of its enabled folders has a non zero `stats.errorCount`.
 Kopia stores the path and reason of each error in `rootEntry.summ.errors` of the manifest,
 so `snapshot list` gives everything without opening the snapshot. That list also holds the
 errors a policy ignores, with nothing to tell them apart, so the count comes from
@@ -279,8 +311,8 @@ stay stopped on any node, since the source may still write to the same bucket.
 | `add-client` | create `user@host`, return the scripts with the password |
 | `reset-client-password` | new password, return the new scripts |
 | `get-client-enrollment` | URL, fingerprint and identity, without the password |
-| `list-clients` | machines with last backup, `total_size` of the last snapshot of each enabled folder, `error_count`, and state: `ok`, `late`, `late_admin`, `never_seen`, or `unknown` when the server does not answer |
-| `list-client-folders` | folders of a machine, with the date, the size and the read errors of their last snapshot (1000 listed at most, errors ignored by a policy included) |
+| `list-clients` | machines with last backup, `folder_count`, `total_size` of the last usable snapshot of each enabled folder, `error_count`, and the state of the worst enabled folder: `ok`, `late`, `late_admin`, `never_seen` without any usable snapshot, or `unknown` when `snapshot list` or `policy list` fails. A machine with every folder disabled is `ok`, or `never_seen` without any backup |
+| `list-client-folders` | folders of a machine, with `state` (`ok`, `late`, `late_admin` or `disabled`), `clock_ahead`, and the date, the size and the read errors of their last usable snapshot (1000 listed at most, errors ignored by a policy included). It reads `alerts.json` and never writes it |
 | `remove-client` | remove the account, and its snapshots with `delete_snapshots` |
 | `count-snapshots` | count the snapshots left for a `user@host`, before it is added again |
 | `get-health` | server, disk use (the cache disk in S3 mode), last integrity check, and the S3 bucket with whether it answers |

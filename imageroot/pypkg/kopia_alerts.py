@@ -9,13 +9,16 @@ No agent, SMTP or Kopia code here, so the rules can be tested alone."""
 import json
 import os
 from collections import namedtuple
+from datetime import datetime, timedelta
 
 OWNER = "owner"
 ADMIN = "admin"
-OK = "ok"
+PATH = "alerts.json"
+# A folder that becomes late on a machine already late waits this long after the last mail to that role
+REMIND_HOURS = 24
 
-# roles maps each role the mail covers to the addresses that stand for it
-Mail = namedtuple("Mail", "kind recipients roles")
+# roles maps each role the mail covers to the addresses that stand for it, folders lists the late ones
+Mail = namedtuple("Mail", "kind recipients roles folders", defaults=[()])
 
 
 def stamp(now):
@@ -73,11 +76,29 @@ class State:
     def set(self, key, value):
         self.data[key] = value
 
+    @property
+    def first_run(self):
+        """No folders key: the file comes from a version that did not record the folder states."""
+        return "folders" not in self.data
+
+    def since(self, machine):
+        """{path: iso} of the time each enabled folder was first seen, None on the first run."""
+        if self.first_run:
+            return None
+        folders = self.data["folders"]
+        value = folders.get(machine) if isinstance(folders, dict) else None
+        return value if isinstance(value, dict) else {}
+
+    def set_since(self, machine, values):
+        folders = self.data.get("folders")
+        if not isinstance(folders, dict):
+            folders = self.data["folders"] = {}
+        folders[machine] = dict(values)
+
     def record(self, machine, role):
         return self.machines.get(machine, {}).get(role)
 
     def mark_told(self, machine, role, folders, now):
-        # folders [] means "not recorded": the folder states come later
         self.machines.setdefault(machine, {})[role] = {"at": stamp(now), "folders": list(folders)}
 
     def forget(self, machine, role):
@@ -85,7 +106,8 @@ class State:
 
     def forget_gone(self, names):
         names = set(names)
-        for section in (self.machines, self.errors):
+        folders = self.data.get("folders")
+        for section in (self.machines, self.errors) + ((folders,) if isinstance(folders, dict) else ()):
             for name in set(section) - names:
                 section.pop(name)
 
@@ -97,19 +119,62 @@ class State:
             self.forget(machine, ADMIN)
 
 
-def due_mails(state, machine, level, owner, admins):
-    """The mails due for one machine at one lateness level: ok, owner or admin."""
-    owner_told = state.record(machine, OWNER) is not None
-    admin_told = state.record(machine, ADMIN) is not None
+def late_folders(entries):
+    """{role: [path]} of the folders late for each role, the oldest first."""
+    entries = sorted(entries, key=lambda e: (-e["age_hours"], e["path"]))
+    return {OWNER: [e["path"] for e in entries if e["state"] in ("late", "late_admin")],
+            ADMIN: [e["path"] for e in entries if e["state"] == "late_admin"]}
+
+
+def told(record):
+    folders = record.get("folders") if isinstance(record, dict) else None
+    return folders if isinstance(folders, list) else []
+
+
+def update_told(state, machine, late, first_run):
+    """Keep in each record only the folders still late for that role, so a folder late again is news.
+    On the first run, an empty record means the old version told this role about what is late now."""
+    for role, record in state.machines.get(machine, {}).items():
+        paths = late.get(role, [])
+        folders = told(record)
+        if first_run and not folders:
+            record["folders"] = list(paths)
+            continue
+        if "" in folders and "" not in paths:
+            # The mail about the whole machine covered the folders still late at its first backup
+            folders = folders + [p for p in paths if p not in folders]
+        record["folders"] = [p for p in folders if p in paths]
+
+
+def _old_enough(record, now):
+    try:
+        at = datetime.fromisoformat(record["at"])
+        # A date ahead of the clock cannot be trusted: it would hold back every later mail until then
+        return at > now or now - at >= timedelta(hours=REMIND_HOURS)
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
+def due_mails(state, machine, late, owner, admins, now):
+    """The mails due for one machine, from the folders late for each role: {role: [path]}."""
     mails = []
-    if level in (OWNER, ADMIN):
+    if late.get(OWNER):
         # Each role on its own: a refused owner never holds back the admins
-        if owner and not owner_told:
-            mails.append(Mail("owner_late", [owner], {OWNER: [owner]}))
-        if level == ADMIN and admins and not admin_told:
-            mails.append(Mail("admin_late", list(admins), {ADMIN: list(admins)}))
+        for role, kind, recipients in ((OWNER, "owner_late", [owner] if owner else []),
+                                       (ADMIN, "admin_late", list(admins))):
+            paths = late.get(role, [])
+            if not paths or not recipients:
+                continue
+            record = state.record(machine, role)
+            known = told(record) if record is not None else []
+            new = [p for p in paths if p not in known]
+            if record is not None and (not new or not _old_enough(record, now)):
+                continue
+            mails.append(Mail(kind, recipients, {role: recipients}, new + [p for p in paths if p in known]))
         # From admin back to owner level: still late, no mail, and the admins keep their record
         return mails
+    owner_told = state.record(machine, OWNER) is not None
+    admin_told = state.record(machine, ADMIN) is not None
     # The owner among the admins gets one back mail, which clears both roles in one save
     merged = owner_told and admin_told and owner in admins
     if owner_told and owner and not merged:
@@ -131,4 +196,4 @@ def apply(state, machine, mail, accepted, now):
         if mail.kind == "back_ok":
             state.forget(machine, role)
         else:
-            state.mark_told(machine, role, [], now)
+            state.mark_told(machine, role, mail.folders, now)

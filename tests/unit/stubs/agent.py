@@ -23,3 +23,8 @@ def redis_connect(use_replica=False, privileged=False, decode_responses=True):
 
 def get_smarthost_settings(rdb):
     return dict(SMARTHOST)
+
+
+def assert_exp(exp, message="Assertion failed"):
+    if not exp:
+        raise AssertionError(message)

@@ -64,12 +64,13 @@ def backup(world, hours_ago, user="u"):
 
 def sent(world):
     """Kind and recipients of each delivered mail."""
-    def kind(subject):
+    def kind(msg):
+        subject = msg["Subject"]
         if subject.startswith(prefix("owner_late")):
-            # Both late mails share the start: only the admin one gives the hours
-            return "admin_late" if subject.endswith(" h)") else "owner_late"
+            # Both late mails share the subject: only the admin one names the owner
+            return "admin_late" if "\nOwner: " in msg.get_content() else "owner_late"
         return next(k for k in ("back_ok", "snapshot_errors", "storage_unreachable") if subject.startswith(prefix(k)))
-    return [(kind(m["Subject"]), m["To"]) for m in world.mails]
+    return [(kind(m), m["To"]) for m in world.mails]
 
 
 def roles(world, name="u@h"):
@@ -125,11 +126,11 @@ def test_old_alerts_convert_without_mail(world, run_check, monkeypatch, old, hou
     alerts = world.read_alerts()
     assert sorted(alerts["machines"]["u@h"]) == expected
     for record in alerts["machines"]["u@h"].values():
-        assert record["folders"] == [] and record["at"]
+        # The first run records the folders late now as told
+        assert record["folders"] == [FOLDER] and record["at"]
     assert alerts["errors"] == {"u@h": False}
     assert alerts["storage_reachable"] is False
-    # Its absence tells the next version that the folder states were never recorded
-    assert "folders" not in alerts
+    assert list(alerts["folders"]) == ["u@h"]
 
 
 def test_crash_between_the_late_mails_of_one_machine(world, run_check, monkeypatch):

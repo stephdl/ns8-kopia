@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import runpy
@@ -43,6 +44,8 @@ class FakeKopia:
         self.server_http = None
         # Whether the S3 bucket answers the blob list run through the server
         self.bucket_up = True
+        # None, "fail" or "timeout": how policy list answers
+        self.policy_error = None
         # Commands the fake knows. A new one must be added here on purpose
         self.known = {("snapshot", "list"): self.snapshot_list, ("policy", "list"): self.policy_list}
 
@@ -50,9 +53,16 @@ class FakeKopia:
         self.clients.append({"name": f"{user}@{host}", "owner_email": owner,
                              "created": stamp(24 * 30)})
 
-    def add_snapshot(self, user, host, path, hours_ago):
-        self.snapshots.append({"source": {"userName": user, "host": host, "path": path},
-                               "endTime": stamp(hours_ago), "stats": {}, "rootEntry": {"summ": {}}})
+    def add_snapshot(self, user, host, path, hours_ago, end=None, incomplete=False, size=None, errors=0):
+        """A negative hours_ago, or end, gives a date in the future."""
+        snap = {"source": {"userName": user, "host": host, "path": path},
+                "endTime": end or stamp(hours_ago), "stats": {"errorCount": errors}, "rootEntry": {"summ": {}}}
+        if size is not None:
+            snap["stats"]["totalSize"] = size
+        if incomplete:
+            snap["incomplete"] = "checkpoint"
+        self.snapshots.append(snap)
+        return snap
 
     def set_admins(self, monkeypatch, *addresses):
         monkeypatch.setenv("ADMIN_RECIPIENTS", json.dumps(list(addresses)))
@@ -64,6 +74,22 @@ class FakeKopia:
     def read_alerts(self):
         with open("alerts.json") as f:
             return json.load(f)
+
+    def shift(self, hours, at=True, since=True, name=None, path=None, role=None):
+        """Move the at and since values of alerts.json back, as if hours had passed."""
+        data = self.read_alerts()
+
+        def back(iso):
+            return (datetime.fromisoformat(iso) - timedelta(hours=hours)).isoformat()
+        for machine, records in data.get("machines", {}).items():
+            for record_role, record in records.items():
+                if at and name in (None, machine) and role in (None, record_role):
+                    record["at"] = back(record["at"])
+        for machine, folders in data.get("folders", {}).items():
+            for folder in folders:
+                if since and name in (None, machine) and path in (None, folder):
+                    folders[folder] = back(folders[folder])
+        self.write_alerts(data)
 
     def set_s3(self, monkeypatch):
         monkeypatch.setenv("REPOSITORY_BACKEND", "s3")
@@ -81,13 +107,28 @@ class FakeKopia:
     def set_owner(self, name, owner):
         next(c for c in self.clients if c["name"] == name)["owner_email"] = owner
 
-    def add_policy(self, user, host, path):
-        self.policies.append({"target": {"userName": user, "host": host, "path": path}, "policy": {}})
+    def add_policy(self, user, host, path, manual=False):
+        # policy list flattens the policy next to its target
+        pol = {"id": f"{user}@{host}:{path}", "target": {"userName": user, "host": host, "path": path}}
+        if manual:
+            pol["scheduling"] = {"manual": True}
+        self.policies.append(pol)
+        return pol
+
+    def remove_folder(self, user, host, path):
+        self.policies = [p for p in self.policies if p["target"] != {"userName": user, "host": host, "path": path}]
+        self.snapshots = [s for s in self.snapshots if s["source"] != {"userName": user, "host": host, "path": path}]
 
     def snapshot_list(self, args):
-        return self.snapshots
+        if "--incomplete" in args:
+            return self.snapshots
+        return [s for s in self.snapshots if not s.get("incomplete")]
 
     def policy_list(self, args):
+        if self.policy_error == "timeout":
+            raise subprocess.TimeoutExpired(["kopia", "policy", "list"], 600)
+        if self.policy_error == "fail":
+            return None
         return self.policies
 
     def run(self, cmd, **kwargs):
@@ -99,7 +140,10 @@ class FakeKopia:
             args = [a for a in cmd[cmd.index("kopia") + 1:] if not a.startswith("--disable")]
             handler = self.known.get(tuple(args[:2]))
             if handler:
-                return subprocess.CompletedProcess(cmd, 0, json.dumps(handler(args)), "")
+                result = handler(args)
+                if result is None:
+                    return subprocess.CompletedProcess(cmd, 1, "", "connection refused")
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(result), "")
         raise AssertionError(f"unexpected command: {cmd}")
 
 
@@ -160,16 +204,32 @@ def world(tmp_path, monkeypatch):
     return fake
 
 
+def fresh_run(world, tmp_path, script):
+    for name in [n for n in sys.modules if n.startswith("kopia_")]:
+        del sys.modules[name]
+    (tmp_path / "clients.json").write_text(json.dumps(world.clients))
+    runpy.run_path(script, run_name="__main__")
+
+
 @pytest.fixture
 def run_check(world, tmp_path):
     """Run imageroot/bin/kopia-check as a new process would, and return its exit code."""
     def run():
-        for name in [n for n in sys.modules if n.startswith("kopia_")]:
-            del sys.modules[name]
-        (tmp_path / "clients.json").write_text(json.dumps(world.clients))
         try:
-            runpy.run_path(CHECK, run_name="__main__")
+            fresh_run(world, tmp_path, CHECK)
         except SystemExit as ex:
             return ex.code
         raise AssertionError("kopia-check did not exit")
+    return run
+
+
+@pytest.fixture
+def run_action(world, tmp_path, monkeypatch, capsys):
+    """Run one step of an action with its JSON input, and return its JSON output."""
+    def run(action, data=None):
+        script = os.path.join(ROOT, "imageroot", "actions", action)
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(data or {})))
+        capsys.readouterr()
+        fresh_run(world, tmp_path, script)
+        return json.loads(capsys.readouterr().out)
     return run

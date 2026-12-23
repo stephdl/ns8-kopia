@@ -37,6 +37,12 @@ Check if a folder can be added without the Kopia web UI
     Should Be Equal As Integers    ${rc}  0
     Should Be Equal As Strings    ${output}    [True]
 
+Check if a folder just added is not late
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/list-client-folders --data '{"name": "ci@runner"}' | python3 -c 'import json,sys; print([(f["state"], f["clock_ahead"], f["last_backup"]) for f in json.load(sys.stdin)["folders"] if f["path"] == "C:\\\\Users\\\\ci\\\\Documents"])'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0
+    Should Be Equal As Strings    ${output}    [('ok', False, None)]
+
 Check if a folder can be disabled, enabled and removed
     ${rc} =    Execute Command    api-cli run module/${module_id}/disable-client-folder --data '{"name": "ci@runner", "path": "/home/u"}'
     ...    return_rc=True  return_stdout=False

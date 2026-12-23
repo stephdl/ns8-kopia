@@ -895,11 +895,20 @@ def snapshot_size(snap):
     return (snap.get("stats") or {}).get("totalSize", summ.get("size"))
 
 
-def newest_snapshots(snapshots):
-    """Return {path: newest complete snapshot} of a list of snapshot manifests."""
+# A machine clock may run a little ahead: past this margin, a snapshot date is wrong, not a backup
+FUTURE_MARGIN_HOURS = 1
+
+
+def usable_snapshot(snap, now):
+    from datetime import timedelta
+    return not snap.get("incomplete") and parse_time(snap["endTime"]) <= now + timedelta(hours=FUTURE_MARGIN_HOURS)
+
+
+def newest_snapshots(snapshots, now):
+    """Return {path: newest usable snapshot}: complete, and not dated in the future."""
     newest = {}
     for snap in snapshots:
-        if snap.get("incomplete"):
+        if not usable_snapshot(snap, now):
             continue
         path = snap["source"]["path"]
         if path not in newest or parse_time(snap["endTime"]) > parse_time(newest[path]["endTime"]):
@@ -911,10 +920,6 @@ def folder_disabled(policy):
     """True when disable-client-folder switched the folder to manual scheduling: the machine keeps
     the snapshots but takes no new one."""
     return bool((policy.get("scheduling") or {}).get("manual"))
-
-
-def disabled_folders(policies):
-    return {pol["target"]["path"] for pol in policies if pol["target"]["path"] and folder_disabled(pol)}
 
 
 def by_machine(manifests, key):
@@ -933,49 +938,122 @@ def lateness(age_hours, settings):
     return "ok"
 
 
+def _since_value(raw, now):
+    from datetime import datetime
+    try:
+        value = datetime.fromisoformat(raw)
+    except (TypeError, ValueError):
+        return now
+    # A naive or future date cannot be trusted: count as a folder seen for the first time
+    if value.tzinfo is None or value > now:
+        return now
+    return value
+
+
+def first_run_start(alerts, client, snapshots, now):
+    """On the first run, for a machine the old version warned: the date it counted from, which a
+    folder without any backup keeps. None otherwise."""
+    from datetime import datetime
+    if not alerts.first_run or not alerts.machines.get(client["name"]):
+        return None
+    ends = [parse_time(snap["endTime"]) for snap in snapshots if usable_snapshot(snap, now)]
+    if ends:
+        return max(ends)
+    return datetime.fromisoformat(client["created"]) if client.get("created") else None
+
+
+def folder_states(snapshots, policies, since, settings, now, unseen=None):
+    """Return {path: state} for every folder of one machine: each path with a policy or a snapshot.
+    since is {path: iso} from alerts.json, or None before kopia-check recorded any. On that first
+    run, unseen is where a folder without any backup counts from, now when None. Paths match
+    exactly, as Kopia does."""
+    newest = newest_snapshots(snapshots, now)
+    ahead = {snap["source"]["path"] for snap in snapshots
+             if not snap.get("incomplete") and not usable_snapshot(snap, now)}
+    policy = {pol["target"]["path"]: pol for pol in policies if pol["target"]["path"]}
+    result = {}
+    for path in machine_folders(None, policies, snapshots):
+        disabled = path in policy and folder_disabled(policy[path])
+        snap = newest.get(path)
+        last = parse_time(snap["endTime"]) if snap else None
+        entry = {"policy": path in policy, "disabled": disabled, "snapshot": snap,
+                 "last_backup": last.isoformat() if last else None, "since": None, "age_hours": None,
+                 "state": "disabled" if disabled else "ok", "clock_ahead": path in ahead}
+        if not disabled:
+            if since is None:
+                # First run: nobody knows when the folder was added, its last backup is the best guess
+                start = last or unseen or now
+            else:
+                start = _since_value(since.get(path), now) if path in since else now
+            base = max(start, last) if last else start
+            age = max(0.0, (now - base).total_seconds() / 3600)
+            entry.update(since=start.isoformat(), age_hours=round(age, 1), state=lateness(age, settings))
+        result[path] = entry
+    return result
+
+
+def client_reports(settings, alerts, now):
+    """Return, for each machine, its public status, its folder states, and the entries that count
+    for the late mails, or None when nothing can be evaluated. alerts gives the since values."""
+    from datetime import datetime
+    snapshots = by_machine(kopia_json(["snapshot", "list", "--all", "--incomplete"]), "source")
+    policies = by_machine(kopia_json(["policy", "list"]), "target")
+    reports = []
+    for client in load_clients():
+        name = client["name"]
+        mine = snapshots.get(name, [])
+        folders = folder_states(mine, policies.get(name, []), alerts.since(name), settings, now,
+                                first_run_start(alerts, client, mine, now))
+        used = [f for f in folders.values() if f["snapshot"]]
+        enabled = [f for f in folders.values() if not f["disabled"]]
+        end = max((parse_time(f["snapshot"]["endTime"]) for f in used), default=None)
+        age = state = None
+        entries = None
+        if folders and not enabled:
+            # Nothing left to back up: never late. #89 shows it as disabled
+            state, entries = ("ok" if end else "never_seen"), []
+        elif end is None:
+            state = "never_seen"
+            # A machine that never backed up counts from the day its account was created
+            if client.get("created"):
+                created_age = max(0.0, (now - datetime.fromisoformat(client["created"])).total_seconds() / 3600)
+                entries = [{"path": "", "age_hours": created_age, "last_backup": None,
+                            "state": lateness(created_age, settings),
+                            "clock_ahead": any(f["clock_ahead"] for f in folders.values())}]
+        else:
+            age = max(f["age_hours"] for f in enabled)
+            state = lateness(age, settings)
+            entries = [dict(path=path, **{k: f[k] for k in ("age_hours", "last_backup", "state", "clock_ahead")})
+                       for path, f in folders.items() if not f["disabled"]]
+        newest = [f["snapshot"] for f in used if not f["disabled"]]
+        sizes = [size for size in map(snapshot_size, newest) if size is not None]
+        excludes = client.get("folder_excludes") or {}
+        failing = [(snap, snapshot_errors(snap)) for snap in newest]
+        failing = [(snap, errs) for snap, errs in failing if errs[0]]
+        error_ends = [parse_time(snap["endTime"]) for snap, _ in failing]
+        status = dict(client, folder_count=len(folders), last_backup=end.isoformat() if end else None,
+                      age_hours=age, state=state, total_size=sum(sizes) if sizes else None,
+                      error_count=sum(errs[0] for _, errs in failing),
+                      errors_excluded=bool(failing) and all(
+                          errors_excluded(*errs, excludes.get(snap["source"]["path"], []))
+                          for snap, errs in failing),
+                      last_error_backup=max(error_ends).isoformat() if error_ends else None)
+        reports.append({"status": status, "folders": folders, "entries": entries})
+    return reports
+
+
 def clients_status(settings=None):
-    """Merge the machine list with the newest snapshot of each folder of each machine.
-    error_count sums the read errors and total_size the bytes of the newest snapshot
+    """Merge the machine list with the state of its worst enabled folder.
+    error_count sums the read errors and total_size the bytes of the newest usable snapshot
     of each folder still enabled.
     last_error_backup is the end time of the newest of those snapshots.
     errors_excluded is true when every folder with errors has all its error paths excluded."""
     from datetime import datetime, timezone
-    settings = settings or read_settings()
+    import kopia_alerts
     now = datetime.now(timezone.utc)
-    snapshots = by_machine(kopia_json(["snapshot", "list", "--all"]), "source")
-    try:
-        policies = by_machine(kopia_json(["policy", "list"]), "target")
-    except (RuntimeError, OSError, ValueError) as ex:
-        # Only the error count needs the policies: keep the lateness, count every folder
-        log(f"cannot read policies: {ex}")
-        policies = {}
-    result = []
-    for client in load_clients():
-        newest = newest_snapshots(snapshots.get(client["name"], []))
-        disabled = disabled_folders(policies.get(client["name"], []))
-        ends = [parse_time(snap["endTime"]) for snap in newest.values()]
-        end = max(ends) if ends else None
-        if end is None:
-            state, age = "never_seen", None
-        else:
-            age = (now - end).total_seconds() / 3600
-            state = lateness(age, settings)
-        enabled = [snap for path, snap in newest.items() if path not in disabled]
-        sizes = [size for size in map(snapshot_size, enabled) if size is not None]
-        excludes = client.get("folder_excludes") or {}
-        failing = [(snap, snapshot_errors(snap)) for snap in enabled]
-        failing = [(snap, errs) for snap, errs in failing if errs[0]]
-        error_ends = [parse_time(snap["endTime"]) for snap, _ in failing]
-        folders = set(newest) | {pol["target"]["path"] for pol in policies.get(client["name"], []) if pol["target"]["path"]}
-        result.append(dict(client, folder_count=len(folders), last_backup=end.isoformat() if end else None,
-                           age_hours=round(age, 1) if age is not None else None, state=state,
-                           total_size=sum(sizes) if sizes else None,
-                           error_count=sum(errs[0] for _, errs in failing),
-                           errors_excluded=bool(failing) and all(
-                               errors_excluded(*errs, excludes.get(snap["source"]["path"], []))
-                               for snap, errs in failing),
-                           last_error_backup=max(error_ends).isoformat() if error_ends else None))
-    return result
+    # Read only: kopia-check is the one writer of alerts.json
+    alerts = kopia_alerts.State.load(kopia_alerts.PATH, now)
+    return [r["status"] for r in client_reports(settings or read_settings(), alerts, now)]
 
 
 

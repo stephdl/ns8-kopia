@@ -44,8 +44,15 @@ KopiaUI backs up each folder on its own schedule, shown under **Next Snapshot**.
 folder right away, click **Snapshot Now** on its line.
 
 A machine that sleeps or stays off takes no backup. A laptop backs up from anywhere it can
-reach the server, at home too. Your administrator gets a mail when your machine has not backed
-up for a few days, and you may get one first.
+reach the server, at home too. Your administrator gets a mail when a folder of your machine has
+not backed up for a few days, and you may get one first.
+
+The mail lists the late folders, with the date of their last backup. Switch the machine on,
+connect it to the network and leave KopiaUI running. If a listed folder no longer exists on
+your machine, tell your administrator: it stays late until they remove it.
+
+If the mail says that a backup is dated in the future, the clock of your machine is wrong. Set
+the right date and time, then tell your administrator.
 
 ### Linux with GNOME
 
@@ -83,6 +90,9 @@ timer with:
 ```sh
 systemctl --user list-timers kopia-snapshot.timer
 ```
+
+The timer backs up your home directory only. If your administrator adds another folder, it is
+not backed up and becomes late. Ask your administrator how to back it up.
 
 ## Leave out files
 
