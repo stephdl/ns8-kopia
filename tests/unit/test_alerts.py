@@ -232,3 +232,36 @@ def test_whole_machine_told_covers_the_folders_late_at_the_first_backup(tmp_path
     # A folder late later is news
     ka.update_told(st, "m", {"owner": ["/b", "/c"], "admin": []}, first_run=False)
     assert st.record("m", "owner")["folders"] == ["/b"]
+
+
+# Pending rule of the admin mails about the server and the bucket
+
+@pytest.mark.parametrize("normal", [True, False])
+def test_admin_mail_due(tmp_path, normal):
+    problem = not normal
+    st = state(tmp_path, {})
+    assert ka.admin_mail_due(st, "k", normal, normal, ["a"]) is False
+    assert ka.admin_mail_due(st, "k", problem, normal, ["a"]) is True
+    st.set("k", problem)
+    assert ka.admin_mail_due(st, "k", problem, normal, ["a"]) is False
+    assert ka.admin_mail_due(st, "k", normal, normal, ["a"]) is True
+
+
+@pytest.mark.parametrize("normal", [True, False])
+def test_admin_mail_due_without_admins_is_not_told(tmp_path, normal):
+    problem = not normal
+    st = state(tmp_path, {})
+    assert ka.admin_mail_due(st, "k", problem, normal, []) is False
+    assert "k" not in st.data
+    st.set("k", problem)
+    assert ka.admin_mail_due(st, "k", problem, normal, []) is False
+    assert st.get("k") is normal
+
+
+def test_save_key_writes_only_that_key(tmp_path):
+    old = {"machines": {"m": "owner"}, "x": 1}
+    st = state(tmp_path, old)
+    st.set("server_up", False)
+    st.save_key("server_up")
+    with open(st.path) as f:
+        assert json.load(f) == dict(old, server_up=False)

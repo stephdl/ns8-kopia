@@ -5,8 +5,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Hourly check of late folders and of backups that skipped files. alerts.json keeps what was already
-# sent, so one mail goes out when a folder becomes late and one when nothing is late anymore.
+# Hourly check of the server, the S3 bucket, late folders and backups that skipped files. alerts.json
+# keeps what was already sent, so one mail goes out when a problem starts and one when it is over.
 # The state is saved after each mail that left: a crash between the smarthost and the save repeats
 # that last mail only.
 
@@ -19,6 +19,26 @@ import kopia_alerts as ka
 import kopia_mail
 import kopia_module as km
 
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+# Before any port test: the port of a waiting clone answers, but for the source instance
+if systemctl("-q", "is-enabled", "kopia.service").returncode != 0:
+    print("kopia.service is not enabled: nothing to check", file=sys.stderr)
+    if systemctl("-q", "is-active", "kopia-server.service").returncode == 0:
+        print(agent.SD_WARNING + "the Kopia server runs but kopia.service is not enabled: "
+              "save the settings to enable it", file=sys.stderr)
+    sys.exit(0)
+
+server_up = km.server_status() == 401
+if not server_up:
+    # A restart takes up to 80 seconds: wait for it rather than mail a false alarm
+    print("the Kopia server does not answer: the check waits for it", file=sys.stderr)
+    server_up = km.wait_server()
+
+# Read after the wait, so a run started meanwhile by hand is not undone with an old file
 now = datetime.now(timezone.utc)
 state = ka.State.load(ka.PATH, now)
 
@@ -119,21 +139,29 @@ def check_errors(statuses):
             state.save()
 
 
+def tell_admins(key, value, normal, kind, **values):
+    """One mail to the admins when key leaves its normal value, one when it is back."""
+    before = state.get(key, normal)
+    if ka.admin_mail_due(state, key, value, normal, admins):
+        if send(admins, kind, **values):
+            state.set(key, value)
+            state.save_key(key)
+    elif state.get(key, normal) != before:
+        state.save_key(key)
+
+
 def check_storage():
     """In S3 mode, one mail to the admins when the bucket stops answering, one when it is back."""
-    if not km.is_s3(settings) or km.server_status() != 401:
-        # Without a running server the check cannot tell a bucket problem from a stopped server
+    if not km.is_s3(settings):
         return
     reachable = km.storage_reachable()
-    if reachable == state.get("storage_reachable", True):
+    # The read goes through the server: if it stopped meanwhile, nothing is known about the bucket
+    if not reachable and km.server_status() != 401:
         return
-    kind = "storage_back" if reachable else "storage_unreachable"
-    if not reachable:
+    if not reachable and state.get("storage_reachable", True):
         print(agent.SD_ERR + f"S3 bucket {settings['s3_bucket']} on {settings['s3_endpoint']} unreachable", file=sys.stderr)
-    # Without admins the state still follows the bucket
-    if not admins or send(admins, kind, bucket=settings["s3_bucket"], endpoint=settings["s3_endpoint"]):
-        state.set("storage_reachable", reachable)
-        state.save()
+    tell_admins("storage_reachable", reachable, True, "storage_back" if reachable else "storage_unreachable",
+                bucket=settings["s3_bucket"], endpoint=settings["s3_endpoint"])
 
 
 # Longer than any backup should take: past it, the backup failed and the core skipped the resume
@@ -159,6 +187,15 @@ def resume_stale_maintenance():
     print(agent.SD_WARNING + f"Kopia maintenance was paused for more than {PAUSE_LIMIT_HOURS} hours "
           "by an unfinished cluster backup: resumed", file=sys.stderr)
 
+
+if not server_up:
+    status = systemctl("is-active", "kopia-server.service").stdout.strip() or "unknown"
+    print(agent.SD_ERR + f"the Kopia server does not answer, kopia-server.service is {status}", file=sys.stderr)
+tell_admins("server_up", server_up, True, "server_back" if server_up else "server_down")
+
+if not server_up:
+    # Without the server nothing else can be read: machines, folders and the bucket keep their state
+    sys.exit(0)
 
 resume_stale_maintenance()
 check_storage()

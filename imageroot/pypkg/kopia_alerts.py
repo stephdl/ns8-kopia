@@ -31,6 +31,8 @@ class State:
     def __init__(self, data, path, now):
         self.data = data
         self.path = path
+        # As read, so a run that checks only the server changes one key and converts nothing
+        self.read = json.loads(json.dumps(data))
         machines = data.setdefault("machines", {})
         # Read errors are kept apart: a machine can be on time and still skip files
         data.setdefault("errors", {})
@@ -56,11 +58,21 @@ class State:
             data = {}
         return cls(data, path, now)
 
-    def save(self):
+    def _write(self, data):
         tmp = self.path + ".tmp"
         with open(tmp, "w") as f:
-            json.dump(self.data, f, indent=2)
+            json.dump(data, f, indent=2)
         os.replace(tmp, self.path)
+        self.read = json.loads(json.dumps(data))
+
+    def save(self):
+        self._write(self.data)
+
+    def save_key(self, key):
+        """Write one top-level value into the file as it was read, and nothing else."""
+        data = dict(self.read)
+        data[key] = self.data[key]
+        self._write(data)
 
     @property
     def machines(self):
@@ -117,6 +129,17 @@ class State:
             self.forget(machine, OWNER)
         if not admins:
             self.forget(machine, ADMIN)
+
+
+def admin_mail_due(state, key, value, normal, admins):
+    """Whether the admins must hear that key now has value. A missing key is normal.
+    Without admins the key goes back to normal, "not told", so the mail goes out once one is set."""
+    stored = state.get(key, normal)
+    if not admins:
+        if stored != normal:
+            state.set(key, normal)
+        return False
+    return value != stored
 
 
 def late_folders(entries):
