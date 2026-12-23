@@ -60,6 +60,17 @@ class FakeKopia:
         self.bucket_up = True
         # None, "fail" or "timeout": how policy list answers
         self.policy_error = None
+        # Used share of every disk, so the disk of the CI runner never matters. None gives a total of 0
+        self.disk_percent = 50
+        # Volume name to podman volume inspect data, None when inspect fails. Others get a default path
+        self.volumes = {}
+        # True: os.statvfs raises, as on a missing additional disk
+        self.statvfs_error = False
+        # Absolute paths whose os.replace fails as on a full disk
+        self.full = set()
+        # Each volume inspected and each path given to os.statvfs
+        self.volumes_read = []
+        self.statvfs_paths = []
         # Commands the fake knows. A new one must be added here on purpose
         self.known = {("snapshot", "list"): self.snapshot_list, ("policy", "list"): self.policy_list,
                       ("maintenance", "set"): self.maintenance_set}
@@ -157,6 +168,35 @@ class FakeKopia:
         self.maintenance.append(args[2:])
         return {}
 
+    def fill(self, *paths):
+        self.full.update(os.path.abspath(p) for p in paths)
+
+    def replace(self, src, dst):
+        if os.path.abspath(dst) in self.full:
+            raise OSError(28, "No space left on device", dst)
+        REAL_REPLACE(src, dst)
+
+    def bind_volume(self, name, device):
+        self.volumes[name] = {"Mountpoint": f"/volumes/{name}/_data",
+                              "Options": {"type": "none", "o": "bind", "device": device}}
+
+    def volume_inspect(self, cmd):
+        name = cmd[3]
+        self.volumes_read.append(name)
+        info = self.volumes.get(name, {"Mountpoint": f"/volumes/{name}/_data", "Options": {}})
+        if info is None:
+            return subprocess.CompletedProcess(cmd, 125, "", f"no such volume {name}")
+        return subprocess.CompletedProcess(cmd, 0, json.dumps([info]), "")
+
+    def statvfs(self, path):
+        self.statvfs_paths.append(path)
+        if self.statvfs_error:
+            raise OSError(5, "Input/output error", path)
+        # 10 million blocks, so a percentage with two decimals is exact
+        blocks = 0 if self.disk_percent is None else 10_000_000
+        used = round((self.disk_percent or 0) * 100_000)
+        return os.statvfs_result((4096, 4096, blocks, blocks - used, blocks - used, 0, 0, 0, 0, 255))
+
     def systemctl(self, cmd):
         unit = cmd[-1]
         if "is-enabled" in cmd and unit == "kopia.service":
@@ -172,6 +212,8 @@ class FakeKopia:
         self.commands.append(cmd)
         if cmd[:2] == ["systemctl", "--user"]:
             return self.systemctl(cmd)
+        if cmd[:3] == ["podman", "volume", "inspect"]:
+            return self.volume_inspect(cmd)
         # The bucket check is a shell snippet: podman exec ... sh -c "timeout N kopia ... blob list ..."
         if cmd[:2] == ["podman", "exec"] and cmd[-3:-1] == ["sh", "-c"] and " blob list " in cmd[-1]:
             if self.stop_server_during == "blob":
@@ -228,6 +270,17 @@ class FakeSMTP:
         return refused
 
 
+REAL_REPLACE = os.replace
+
+
+@pytest.fixture(autouse=True)
+def runtime(tmp_path_factory, monkeypatch):
+    """The user runtime directory, never the real one of the workstation."""
+    path = tmp_path_factory.mktemp("run")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(path))
+    return path
+
+
 @pytest.fixture
 def world(tmp_path, monkeypatch):
     """A module directory with fake kopia, fake SMTP and the default settings."""
@@ -242,6 +295,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", fake.run)
     monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
     monkeypatch.setattr(time, "sleep", fake.sleeps.append)
+    monkeypatch.setattr(os, "statvfs", fake.statvfs)
+    monkeypatch.setattr(os, "replace", fake.replace)
     # Only the opener the server status check builds: it reads .status or the HTTP error code
     opener = type("Opener", (), {"open": lambda self, url, timeout=None: fake.open_url(url, timeout)})()
     monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: opener)

@@ -50,8 +50,8 @@ not backed up for a few days, and you may get one first.
 The mail lists the late folders, with the date of their last backup. Switch the machine on,
 connect it to the network and leave KopiaUI running. If a listed folder no longer exists on
 your machine, tell your administrator: it stays late until they remove it.
-If the backup server itself stops, your administrator gets a mail about it: you have nothing
-to do.
+If the backup server itself stops, or its disk is almost full, your administrator gets a
+mail about it: you have nothing to do.
 
 If the mail says that a backup is dated in the future, the clock of your machine is wrong. Set
 the right date and time, then tell your administrator.

@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Hourly check of the server, the S3 bucket, late folders and backups that skipped files. alerts.json
+# Hourly check of the server, the disk, the S3 bucket, late folders and backups that skipped files. alerts.json
 # keeps what was already sent, so one mail goes out when a problem starts and one when it is over.
 # The state is saved after each mail that left: a crash between the smarthost and the save repeats
 # that last mail only.
@@ -164,6 +164,24 @@ def check_storage():
                 bucket=settings["s3_bucket"], endpoint=settings["s3_endpoint"])
 
 
+def check_disk():
+    """One mail to the admins when the disk of the backups, or of the cache in S3 mode, is almost full."""
+    s3 = km.is_s3(settings)
+    # Read from the volume, not through the server: this check also runs while the server is down
+    usage = km.disk_usage("kopia-cache" if s3 else "kopia-repository")
+    if not usage:
+        # Nothing is known: the alert state stays as it is
+        print(agent.SD_WARNING + "cannot read the disk usage", file=sys.stderr)
+        return
+    percent = usage["percent"]
+    if percent >= km.DISK_WARNING_PERCENT:
+        print(agent.SD_ERR + f"the {'cache ' if s3 else ''}disk is {percent:g}% full", file=sys.stderr)
+    full = ka.disk_full(percent, state.get("disk_full", False), km.DISK_WARNING_PERCENT, km.DISK_NORMAL_PERCENT)
+    kind = ("cache_" if s3 else "disk_") + ("full" if full else "back")
+    # 85.0 would read differently from the 85 of the Status page
+    tell_admins("disk_full", full, False, kind, percent=f"{percent:g}")
+
+
 # Longer than any backup should take: past it, the backup failed and the core skipped the resume
 PAUSE_LIMIT_HOURS = 24
 
@@ -192,6 +210,7 @@ if not server_up:
     status = systemctl("is-active", "kopia-server.service").stdout.strip() or "unknown"
     print(agent.SD_ERR + f"the Kopia server does not answer, kopia-server.service is {status}", file=sys.stderr)
 tell_admins("server_up", server_up, True, "server_back" if server_up else "server_down")
+check_disk()
 
 if not server_up:
     # Without the server nothing else can be read: machines, folders and the bucket keep their state

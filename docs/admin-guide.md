@@ -23,7 +23,8 @@ password, disk and port.
 **Status** shows the services, the repository disk with a usage bar, the last integrity
 check and the machine states. Click a state count to open the machines in that state. A
 warning appears when the disk is 85 % full, and when the last integrity check failed or did
-not finish. The disk and unfinished check warnings link to the Policies page.
+not finish. The disk and unfinished check warnings link to the Policies page. At 85 % the
+admin recipients also get a mail (see [Alerts](#alerts)).
 
 **Machines** lists the machines with their last backup and their state. Search by name or
 owner, and filter by state. From there you add a machine, reset its password, see its
@@ -190,7 +191,8 @@ Things to know before choosing it:
   of 1 TB then takes about 30 hours. Check the current limit with the provider.
 
 A bigger cache, set in Settings, means fewer downloads from the bucket. It sits on the disk of
-the node. The Status page shows the use of that disk instead of the repository disk.
+the node. The Status page shows the use of that disk instead of the repository disk, and the
+disk mails of the [Alerts](#alerts) are about that disk too.
 
 ### Move the repository by hand
 
@@ -536,8 +538,8 @@ from there.
 ## Alerts
 
 `kopia-check` runs every hour. Without admin recipients, only the owners get the late
-mails, and nobody gets the verification failures, the server mails or the S3 storage mails.
-The server and S3 storage mails then wait: they go out at the first check after an admin
+mails, and nobody gets the verification failures, the server, disk or S3 storage mails.
+The server, disk and S3 storage mails then wait: they go out at the first check after an admin
 recipient is set, if the problem is still there.
 
 Each folder is checked on its own. A folder counts from its last backup, or from the first
@@ -559,6 +561,10 @@ whose folders are all disabled is never late.
 | S3 storage back | `S3 storage back on <host>` | admin recipients | the bucket answers again |
 | Server down | `Kopia server down on <host>` | admin recipients | the Kopia server does not answer |
 | Server back | `Kopia server back on <host>` | admin recipients | the server answers again |
+| Disk almost full | `Backup disk almost full on <host>` | admin recipients | the disk of the repository is 85 % full |
+| Disk back | `Backup disk back to normal on <host>` | admin recipients | that disk is under 80 % again |
+| Cache disk almost full | `Cache disk almost full on <host>` | admin recipients | in S3 mode, the disk of the local cache is 85 % full |
+| Cache disk back | `Cache disk back to normal on <host>` | admin recipients | that disk is under 80 % again |
 | Test | `Kopia test mail from <host>` | the address typed on the Alerts page | the admin clicks "Send test mail" |
 
 A late mail lists the late folders with their last backup, the new ones first, then the
@@ -609,6 +615,14 @@ looks at nothing else: the machines, the folders and the S3 bucket keep their st
 server answers again. A server that runs but does not answer counts as down too. The server
 and S3 storage mails are tried again at each check until one leaves. If all admin recipients
 are removed after such a mail, the module forgets it was sent, and no back mail goes out.
+
+The disk check reads the `kopia-repository` volume, or the `kopia-cache` volume in S3 mode.
+On an additional disk it reads that disk. It runs even while the server is down. It uses the
+percentage the Status page shows, rounded to one decimal. The back mail waits until the disk
+is under 80 %, so a disk that moves around 85 % does not send a mail each hour. A disk the
+check cannot read sends nothing and keeps its state. The disk mails are tried again at each
+check until one leaves, as the server mails are. No reminder goes out while the disk stays
+full: the check logs it each hour instead.
 
 Mails go through the cluster smarthost, in the language chosen on the Alerts page. Without a
 smarthost no mail leaves, and the states stay visible on the Machines and Status pages.
@@ -741,10 +755,22 @@ the Policies page, or on macOS give KopiaUI Full Disk Access (see the
 **The integrity check did not finish.** It ran out of time. Lower the share of data on the
 Policies page.
 
-**The disk is full.** Delete `RESERVED-SPACE-delete-if-disk-full` at the top of the
-`kopia-repository` volume to give Kopia room, then lower the retention or move the
-repository to a bigger disk (see [Clone and move](#clone-and-move)). A full disk can damage a
-filesystem repository.
+**The disk is full.** The admins got `Backup disk almost full on <host>` at 85 %. Free some
+space outside the `kopia-repository` volume, or move the repository to a bigger additional
+disk (see [Clone and move](#clone-and-move)). Never delete the other files of that volume by
+hand: they are the backups. A full disk can damage a filesystem repository.
+
+A lower retention on the Policies page also helps, but the space comes back only after a few
+days. Kopia frees it in its daily full maintenance, with safety delays of one day between the
+steps.
+
+Only if the disk is already full, delete `RESERVED-SPACE-delete-if-disk-full` at the top of
+the `kopia-repository` volume. This 1 GB file gives room for a short time: free more space at
+once, the machines fill it again. It exists only if the volume had more than 3 GB free when
+it was created.
+
+In S3 mode the mail is `Cache disk almost full on <host>`. It is about the disk of the node
+that holds the cache. Free some space on that disk, or lower the cache size in Settings.
 
 **The server is down.** The admins got `Kopia server down on <host>`. Check the Status page,
 then the log of the hourly check and of the server:

@@ -387,6 +387,12 @@ def volume_path(name="kopia-repository"):
     return volume_info(name)[0]
 
 
+# The mail and the Status page compare the rounded percent, so both agree at the edge
+DISK_WARNING_PERCENT = 85
+# Lower than the alert, so a disk that moves around 85 % does not send a mail each hour
+DISK_NORMAL_PERCENT = 80
+
+
 def disk_usage(name="kopia-repository"):
     path, bound = volume_info(name)
     if not path:
@@ -400,11 +406,14 @@ def disk_usage(name="kopia-repository"):
         print(f"cannot read the disk of {path}: {ex}", file=sys.stderr)
         return None
     total = st.f_blocks * st.f_frsize
+    if not total:
+        # 0 % would look like a disk back to normal
+        return None
     free = st.f_bavail * st.f_frsize
     used = total - st.f_bfree * st.f_frsize
     return {"total": total, "used": used, "free": free,
-            "percent": round(used * 100 / total, 1) if total else 0,
-            "mount": mount}
+            "percent": round(used * 100 / total, 1),
+            "warning_percent": DISK_WARNING_PERCENT, "mount": mount}
 
 
 def mount_point(path):

@@ -265,3 +265,10 @@ def test_save_key_writes_only_that_key(tmp_path):
     st.save_key("server_up")
     with open(st.path) as f:
         assert json.load(f) == dict(old, server_up=False)
+
+
+@pytest.mark.parametrize("percent, from_false, from_true", [
+    (79.9, False, False), (80, False, True), (84.9, False, True), (85, True, True)])
+def test_disk_full_keeps_the_stored_value_between_the_levels(percent, from_false, from_true):
+    assert ka.disk_full(percent, False, 85, 80) is from_false
+    assert ka.disk_full(percent, True, 85, 80) is from_true
