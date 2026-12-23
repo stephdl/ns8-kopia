@@ -1,4 +1,6 @@
+import json
 import os
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -72,7 +74,8 @@ def sent(world):
             # Both late mails share the subject: only the admin one names the owner
             return "admin_late" if "\nOwner: " in msg.get_content() else "owner_late"
         return next(k for k in ("back_ok", "snapshot_errors", "storage_unreachable", "storage_back",
-                                "server_down", "server_back") if subject.startswith(prefix(k)))
+                                "server_down", "server_back", "disk_full", "disk_back", "cache_full",
+                                "cache_back") if subject.startswith(prefix(k)))
     return [(kind(m), m["To"]) for m in world.mails]
 
 
@@ -497,7 +500,8 @@ def test_server_down_changes_nothing_else(world, run_check, monkeypatch):
 
     assert run_check() == 0
     assert world.read_alerts() == dict(old, server_up=False)
-    assert all(cmd[0] == "systemctl" for cmd in world.commands)
+    # The disk is read from its volume: no kopia command runs
+    assert all(cmd[0] == "systemctl" or cmd[:3] == ["podman", "volume", "inspect"] for cmd in world.commands)
 
     # Still the first run of the new format: the late machine counts as told
     server_up(world)
@@ -628,3 +632,271 @@ def test_crash_after_the_server_mail(world, run_check, monkeypatch):
     world.crash_at = None
     assert run_check() == 0
     assert sent(world) == [("server_down", A1), ("server_back", A1), ("owner_late", OWNER)]
+
+
+# Disk almost full
+
+def disk_alert(world, percent=90):
+    """A run that leaves the admins told that the disk is full."""
+    world.disk_percent = percent
+    world.write_alerts({"disk_full": True})
+
+
+@pytest.mark.parametrize("percent, mails", [(84.9, []), (84.94, []), (84.96, [("disk_full", A1)]),
+                                            (85, [("disk_full", A1)])])
+def test_disk_full_sends_one_mail_from_85(world, run_check, monkeypatch, capsys, percent, mails):
+    """Criterion 1: the rounded percent of the Status page is compared."""
+    world.set_admins(monkeypatch, A1)
+    world.disk_percent = percent
+    assert run_check() == 0
+    assert run_check() == 0
+    assert sent(world) == mails
+    assert alerts(world).get("disk_full", False) is bool(mails)
+    # Logged at each run while it lasts, not only with the mail
+    assert capsys.readouterr().err.count("the disk is 85% full") == (2 if mails else 0)
+
+
+@pytest.mark.parametrize("percent, mails", [(80, []), (79.96, []), (79.9, [("disk_back", A1)]),
+                                            (79.94, [("disk_back", A1)])])
+def test_disk_back_under_80_only(world, run_check, monkeypatch, percent, mails):
+    """Criterion 2."""
+    world.set_admins(monkeypatch, A1)
+    disk_alert(world, percent)
+    assert run_check() == 0
+    assert run_check() == 0
+    assert sent(world) == mails
+    assert world.read_alerts()["disk_full"] is not mails
+
+
+def test_disk_mails_give_the_percent_as_the_page(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    world.disk_percent = 85
+    assert run_check() == 0
+    world.disk_percent = 79.9
+    assert run_check() == 0
+    full, back = (m.get_content() for m in world.mails)
+    assert "is 85% full" in full and "85.0" not in full
+    assert "RESERVED-SPACE-delete-if-disk-full" in full and "Policies page" in full
+    assert "is 79.9% full" in back
+
+
+@pytest.mark.parametrize("s3", [False, True])
+def test_disk_read_is_the_one_of_the_mode(world, run_check, monkeypatch, s3):
+    """Criterion 3: in S3 mode only the cache disk is read, and the mails say so."""
+    world.set_admins(monkeypatch, A1)
+    if s3:
+        world.set_s3(monkeypatch)
+    world.disk_percent = 85
+    assert run_check() == 0
+    world.disk_percent = 50
+    assert run_check() == 0
+    volume = "kopia-cache" if s3 else "kopia-repository"
+    assert world.volumes_read == [volume, volume]
+    assert world.statvfs_paths == [f"/volumes/{volume}/_data"] * 2
+    kinds = ["cache_full", "cache_back"] if s3 else ["disk_full", "disk_back"]
+    assert sent(world) == [(k, A1) for k in kinds]
+    if s3:
+        assert "Settings page" in world.mails[0].get_content()
+
+
+def test_bound_volume_reads_its_device(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    world.bind_volume("kopia-repository", "/mnt/backup")
+    assert run_check() == 0
+    assert world.statvfs_paths == ["/mnt/backup"]
+
+
+@pytest.mark.parametrize("stored", [True, False])
+@pytest.mark.parametrize("fault", ["inspect", "statvfs", "total"])
+def test_unreadable_disk_keeps_the_state(world, run_check, monkeypatch, stored, fault):
+    """Criterion 4: nothing is known, the other checks go on."""
+    world.set_admins(monkeypatch, A1)
+    machine(world, LATE)
+    world.write_alerts({"disk_full": stored})
+    if fault == "inspect":
+        world.volumes["kopia-repository"] = None
+    elif fault == "statvfs":
+        world.statvfs_error = True
+    else:
+        world.disk_percent = None
+    assert run_check() == 0
+    assert sent(world) == [("owner_late", OWNER)]
+    assert world.read_alerts()["disk_full"] is stored
+
+    # Without admins too: the key is not reset as for a known disk
+    world.set_admins(monkeypatch)
+    assert run_check() == 0
+    assert world.read_alerts()["disk_full"] is stored
+
+
+def test_disk_mail_while_the_server_is_down(world, run_check, monkeypatch):
+    """Criterion 5."""
+    world.set_admins(monkeypatch, A1)
+    world.disk_percent = 85
+    server_down(world)
+    assert run_check() == 0
+    assert sent(world) == [("server_down", A1), ("disk_full", A1)]
+    assert world.read_alerts() == {"server_up": False, "disk_full": True}
+
+
+@pytest.mark.parametrize("s3", [False, True])
+def test_get_health_gives_the_threshold(world, run_action, monkeypatch, s3):
+    """Criterion 6."""
+    if s3:
+        world.set_s3(monkeypatch)
+    disk = run_action("get-health/20read")["disk"]
+    assert disk["warning_percent"] == 85 and disk["percent"] == 50
+    assert world.volumes_read == ["kopia-cache" if s3 else "kopia-repository"]
+
+    world.disk_percent = None
+    assert run_action("get-health/20read")["disk"] is None
+
+
+@pytest.mark.parametrize("later", [85, 82])
+def test_disk_without_admin_waits(world, run_check, monkeypatch, later):
+    world.disk_percent = 85
+    assert run_check() == 0
+    assert run_check() == 0
+    assert world.attempts == []
+    assert alerts(world).get("disk_full", False) is False
+
+    world.disk_percent = later
+    world.set_admins(monkeypatch, A1)
+    assert run_check() == 0
+    assert run_check() == 0
+    assert sent(world) == ([("disk_full", A1)] if later == 85 else [])
+    assert alerts(world).get("disk_full", False) is (later == 85)
+
+
+def test_admins_removed_forget_the_disk_mail(world, run_check, monkeypatch):
+    disk_alert(world, 82)
+    assert run_check() == 0
+    assert world.read_alerts()["disk_full"] is False
+    world.set_admins(monkeypatch, A1)
+    assert run_check() == 0
+    assert world.attempts == []
+
+
+def test_refused_disk_mails_are_retried(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    world.refused[A1] = REFUSED
+    world.disk_percent = 85
+    assert run_check() == 0
+    assert alerts(world).get("disk_full", False) is False
+    world.refused = {}
+    assert run_check() == 0
+    assert world.read_alerts()["disk_full"] is True
+
+    world.refused[A1] = REFUSED
+    world.disk_percent = 79.9
+    assert run_check() == 0
+    assert world.read_alerts()["disk_full"] is True
+    world.refused = {}
+    assert run_check() == 0
+    assert run_check() == 0
+    assert sent(world) == [("disk_full", A1), ("disk_back", A1)]
+    assert len(world.attempts) == 4
+    assert world.read_alerts()["disk_full"] is False
+
+
+def test_disabled_instance_reads_no_disk(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    world.enabled = False
+    world.disk_percent = 90
+    assert run_check() == 0
+    assert world.attempts == []
+    assert world.volumes_read == [] and world.statvfs_paths == []
+
+
+def test_normal_disk_adds_no_key(world, run_check, monkeypatch):
+    world.set_admins(monkeypatch, A1)
+    machine(world, NORMAL)
+    assert run_check() == 0
+    assert "disk_full" not in world.read_alerts()
+    server_down(world)
+    assert run_check() == 0
+    assert "disk_full" not in world.read_alerts()
+
+
+# alerts.json on a full disk
+
+def fallback(runtime):
+    return runtime / "kopia-alerts.json"
+
+
+def test_full_disk_keeps_the_state_in_memory(world, run_check, monkeypatch, runtime, capsys):
+    """Each event mails once, and every check still runs, server down included."""
+    world.set_s3(monkeypatch)
+    world.set_admins(monkeypatch, A1)
+    machine(world, LATE)
+    world.bucket_up = False
+    world.disk_percent = 85
+    world.fill("alerts.json")
+
+    assert run_check() == 0
+    assert run_check() == 0
+    server_down(world)
+    assert run_check() == 0
+    assert sent(world) == [("cache_full", A1), ("storage_unreachable", A1), ("owner_late", OWNER),
+                           ("server_down", A1)]
+    assert not os.path.exists("alerts.json") and not os.path.exists("alerts.json.tmp")
+    saved = json.loads(fallback(runtime).read_text())
+    assert saved["disk_full"] is True and saved["server_up"] is False and saved["storage_reachable"] is False
+    err = capsys.readouterr().err
+    assert "cannot write alerts.json" in err and "Traceback" not in err
+
+
+def test_writable_disk_again_drops_the_fallback(world, run_check, monkeypatch, runtime):
+    world.set_admins(monkeypatch, A1)
+    world.disk_percent = 85
+    world.fill("alerts.json")
+    assert run_check() == 0
+    assert fallback(runtime).exists()
+
+    world.full.clear()
+    assert run_check() == 0
+    assert sent(world) == [("disk_full", A1)]
+    assert world.read_alerts()["disk_full"] is True
+    assert not fallback(runtime).exists()
+
+
+def test_nowhere_to_save_goes_on(world, run_check, monkeypatch, runtime, capsys):
+    """The mails may repeat, but no check stops."""
+    world.set_admins(monkeypatch, A1)
+    machine(world, LATE)
+    world.disk_percent = 85
+    world.fill("alerts.json", fallback(runtime))
+
+    assert run_check() == 0
+    server_down(world)
+    assert run_check() == 0
+    assert sent(world) == [("disk_full", A1), ("owner_late", OWNER), ("server_down", A1), ("disk_full", A1)]
+    assert os.listdir(runtime) == [] and not os.path.exists("alerts.json.tmp")
+    err = capsys.readouterr().err
+    assert "a mail may be sent again" in err and "Traceback" not in err
+
+
+@pytest.mark.parametrize("broken", ["{", "[]"])
+def test_broken_fallback_is_ignored(world, run_check, monkeypatch, runtime, broken):
+    world.set_admins(monkeypatch, A1)
+    disk_alert(world)
+    fallback(runtime).write_text(broken)
+    assert run_check() == 0
+    assert world.attempts == []
+    assert world.read_alerts()["disk_full"] is True
+    assert not fallback(runtime).exists()
+
+
+def test_actions_read_the_fallback(world, run_action, runtime):
+    world.add_machine("u", "h")
+    world.add_policy("u", "h", FOLDER)
+    old = (datetime.now(timezone.utc) - timedelta(hours=VERY_LATE)).isoformat(timespec="seconds")
+    world.write_alerts({"folders": {"u@h": {FOLDER: datetime.now(timezone.utc).isoformat(timespec="seconds")}}})
+    newer = json.dumps({"folders": {"u@h": {FOLDER: old}}})
+    fallback(runtime).write_text(newer)
+    before = world.read_alerts()
+
+    (folder,) = run_action("list-client-folders/20list", {"name": "u@h"})["folders"]
+    assert folder["state"] == "late_admin"
+    # Still read only
+    assert world.read_alerts() == before and fallback(runtime).read_text() == newer

@@ -2,6 +2,11 @@
 Library    SSHLibrary
 Resource    kopia.resource
 
+*** Variables ***
+# Same recorder as 45_server.robot: one admin, mails printed, the disk faked at DISK_PERCENT. It prints the volume read on stderr
+${RECORDER}    import os, runpy, shutil, sys, kopia_module as km; km.send_mail = lambda rdb, to, subject, body, sender=None: (print("MAIL " + subject), [])[1]; km.disk_usage = lambda name="kopia-repository": (print("DISK " + name, file=sys.stderr), (lambda p: dict(total=100, used=p, free=100 - p, percent=p, mount=None))(float(os.environ.get("DISK_PERCENT", "50"))))[1]; runpy.run_path(shutil.which("kopia-check"), run_name="__main__")
+${ADMINS}    ["ci-admin@example.org"]
+
 *** Test Cases ***
 Check if a local S3 server is ready
     ${rc} =    Execute Command    ${RUSTFS}
@@ -85,3 +90,24 @@ Check if an unreachable bucket shows on the Status page
     ${rc} =    Execute Command    podman start ci-rustfs
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
+
+Check if the S3 mode checks the cache disk
+    # The timer must not run a check between two steps of this case
+    ${rc} =    Execute Command    runagent -m ${s3_module_id} systemctl --user stop kopia-check.timer
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    # A first run puts alerts.json in its current format
+    ${output}  ${errors}  ${rc} =    Run the S3 check on a disk    50
+    Should Be Equal As Integers    ${rc}  0
+    ${output}  ${errors}  ${rc} =    Run the S3 check on a disk    85
+    Should Be Equal As Integers    ${rc}  0
+    Should Be Equal As Strings    ${output.strip()}    MAIL Cache disk almost full on ${S3_HOST}
+    ${reads} =    Evaluate    [l[5:] for l in $errors.splitlines() if l.startswith("DISK ")]
+    Should Be Equal As Strings    ${reads}    ['kopia-cache']
+
+*** Keywords ***
+Run the S3 check on a disk
+    [Arguments]    ${percent}
+    ${output}  ${errors}  ${rc} =    Execute Command    runagent -m ${s3_module_id} sh -c 'cd "$AGENT_STATE_DIR" && ADMIN_RECIPIENTS="$1" DISK_PERCENT="$2" python3 -c "$0"' '${RECORDER}' '${ADMINS}' '${percent}'
+    ...    return_stderr=True  return_rc=True
+    RETURN    ${output}    ${errors}    ${rc}

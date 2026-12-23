@@ -8,12 +8,15 @@ No agent, SMTP or Kopia code here, so the rules can be tested alone."""
 
 import json
 import os
+import sys
 from collections import namedtuple
 from datetime import datetime, timedelta
 
 OWNER = "owner"
 ADMIN = "admin"
 PATH = "alerts.json"
+# The journald priority of a warning, as agent.SD_WARNING, without loading the agent here
+WARNING = "<4>"
 # A folder that becomes late on a machine already late waits this long after the last mail to that role
 REMIND_HOURS = 24
 
@@ -46,24 +49,44 @@ class State:
         roles = {OWNER: [OWNER], ADMIN: [OWNER, ADMIN]}.get(value, [])
         return {role: {"at": stamp(now), "folders": []} for role in roles}
 
-    @classmethod
-    def load(cls, path, now):
-        """A missing or broken file gives an empty state."""
+    @staticmethod
+    def _read(path, missing):
         try:
             with open(path) as f:
                 data = json.load(f)
-        except (FileNotFoundError, ValueError):
-            data = {}
-        if not isinstance(data, dict):
-            data = {}
+        except (missing, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    @classmethod
+    def load(cls, path, now):
+        """A missing or broken file gives an empty state. The fallback exists only when it is newer."""
+        # Any error on the fallback falls back to the file on disk
+        data = cls._read(fallback_path(), OSError)
+        if data is None:
+            data = cls._read(path, FileNotFoundError) or {}
         return cls(data, path, now)
 
     def _write(self, data):
-        tmp = self.path + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(data, f, indent=2)
-        os.replace(tmp, self.path)
+        """Never raises OSError: a full disk must not stop the checks after this save."""
         self.read = json.loads(json.dumps(data))
+        try:
+            _write_json(self.path, data)
+        except OSError as ex:
+            print(WARNING + f"cannot write {self.path}: {ex}", file=sys.stderr)
+        else:
+            try:
+                os.remove(fallback_path())
+            except FileNotFoundError:
+                pass
+            except OSError as ex:
+                print(WARNING + f"cannot remove {fallback_path()}: {ex}", file=sys.stderr)
+            return
+        try:
+            _write_json(fallback_path(), data)
+        except OSError as ex:
+            print(WARNING + f"cannot write {fallback_path()} either, a mail may be sent again: {ex}",
+                  file=sys.stderr)
 
     def save(self):
         self._write(self.data)
@@ -131,6 +154,27 @@ class State:
             self.forget(machine, ADMIN)
 
 
+def fallback_path():
+    """In memory, so a full disk cannot stop it. Each instance has its own user."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return os.path.join(runtime, "kopia-alerts.json")
+
+
+def _write_json(path, data):
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp, path)
+    except OSError:
+        # A partial file takes space on a full disk
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def admin_mail_due(state, key, value, normal, admins):
     """Whether the admins must hear that key now has value. A missing key is normal.
     Without admins the key goes back to normal, "not told", so the mail goes out once one is set."""
@@ -140,6 +184,15 @@ def admin_mail_due(state, key, value, normal, admins):
             state.set(key, normal)
         return False
     return value != stored
+
+
+def disk_full(percent, stored, warning, normal):
+    """Whether the disk counts as full now. Between the two levels it keeps the stored value."""
+    if percent >= warning:
+        return True
+    if percent < normal:
+        return False
+    return stored
 
 
 def late_folders(entries):

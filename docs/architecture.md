@@ -115,7 +115,7 @@ All units are user units of the module.
 | --- | --- |
 | `kopia.service` | the rootless pod |
 | `kopia-server.service` | the `kopia server start` container |
-| `kopia-check.timer` | hourly, runs `bin/kopia-check`: server check, folder states, late and error mails, maintenance resume, S3 bucket check. Starts without the server |
+| `kopia-check.timer` | hourly, runs `bin/kopia-check`: server check, disk check, folder states, late and error mails, maintenance resume, S3 bucket check. Starts without the server |
 | `kopia-verify.timer` | Sunday 03:00, runs `bin/kopia-verify`: weekly integrity check |
 | `kopia-verify-snapshots.service` | started after a restore, runs `bin/kopia-verify --snapshots` |
 
@@ -227,6 +227,17 @@ record: it gets its mail once an address is set. An owner who is also an admin g
 admins back mail only, and it clears both records. A mail to the admins counts as delivered
 when one of them accepted it. `send_mail()` logs the refused addresses.
 
+`alerts.json` sits on the same disk as the `kopia-repository` volume by default, so it can be
+full. A save never stops the run. When `alerts.json` cannot be written, `State` logs a warning,
+removes the partial `alerts.json.tmp`, and writes the same content to `kopia-alerts.json` in the
+runtime directory of the instance user: `XDG_RUNTIME_DIR`, or `/run/user/<uid>`. That directory
+is in memory, so the disk full mail is not sent again every hour. `State.load()` prefers that
+file, which exists only while it is newer, and ignores it when it is broken. The actions read it
+the same way and write nothing. The first save that works on `alerts.json` removes it. A reboot
+loses it: the state of `alerts.json` comes back, and one mail can be sent again. When neither
+file can be written, the run goes on and logs it, and the mails of that run can repeat at the
+next run.
+
 A file without a top level `folders` key comes from an older version. On that first run,
 before any mail, each `since` is the last usable snapshot of the folder. A folder without one
 counts from now, except on a machine that has a record. There it counts from the newest usable
@@ -259,10 +270,11 @@ one mail when the machine goes into errors and one when it is clean again.
    restart fits in it.
 3. It reads `alerts.json` and the settings, after the wait.
 4. It sends the server down or back mail.
-5. With the server down it stops there, exit 0, and saves nothing but `server_up`. An old file is not
+5. It checks the disk, with the server up or down.
+6. With the server down it stops there, exit 0, and saves nothing but `server_up` and `disk_full`. An old file is not
    converted, and no `folders` key is created, so the next run with the server is still the
    first one. The stale maintenance pause also waits for the server.
-6. With the server up: maintenance resume, S3 bucket check, machines, then a full save.
+7. With the server up: maintenance resume, S3 bucket check, machines, then a full save.
 
 `kopia-check.service` has `After=kopia-server.service` and no `Requisite=`, so it runs without
 the server. Both verify units keep `Requisite=`: they need the server, and a failed command
@@ -276,6 +288,17 @@ saved only once a mail was accepted. A refused mail is tried again at the next r
 mail never waits for admins: nobody was told about the problem. A `storage_reachable: false`
 written by an older version, which saved it with or without a mail, counts as told when admins
 are set.
+
+`disk_full` follows the same rule, with `false` as the normal value. The disk is the
+`kopia-repository` volume, or `kopia-cache` in S3 mode, read with `podman volume inspect` and
+`statvfs`, so no container is needed. A bound volume is read at its device. Both levels compare
+`percent` of `disk_usage()`, rounded to one decimal as the Status page shows it. The disk is full
+from 85 %, normal under 80 %, and keeps its stored value in between: `disk_full()` in
+`kopia_alerts.py`. A missing key is `false`, and a normal disk does not add it. When the volume
+cannot be read, or its total is 0, `disk_usage()` gives `None`: no mail, and the key stays as
+it is, even without admins. No reminder goes out while the disk stays full: the check logs an
+error each run instead. The threshold comes from `km.DISK_WARNING_PERCENT`, which `get-health`
+also gives to the Status page.
 
 In S3 mode the check also reads one small blob of the bucket through the server. When that
 read fails, it asks the server status again: if the server stopped meanwhile, the bucket state
@@ -344,7 +367,7 @@ stay stopped on any node, since the source may still write to the same bucket.
 | `list-client-folders` | folders of a machine, with `state` (`ok`, `late`, `late_admin` or `disabled`), `clock_ahead`, and the date, the size and the read errors of their last usable snapshot (1000 listed at most, errors ignored by a policy included). It reads `alerts.json` and never writes it |
 | `remove-client` | remove the account, and its snapshots with `delete_snapshots` |
 | `count-snapshots` | count the snapshots left for a `user@host`, before it is added again |
-| `get-health` | server, disk use (the cache disk in S3 mode), last integrity check, and the S3 bucket with whether it answers |
+| `get-health` | server, disk use (the cache disk in S3 mode) with the alert threshold `warning_percent`, or `null` when unreadable, last integrity check, and the S3 bucket with whether it answers |
 | `send-test-mail` | send a test mail to `recipient` through the smarthost |
 | `restore-module` | restore the state, recreate the accounts, check the snapshots. In S3 mode it waits stopped for a save |
 | `clone-module` | start a cloned instance unless its port is taken. In S3 mode it always waits stopped for a save |
