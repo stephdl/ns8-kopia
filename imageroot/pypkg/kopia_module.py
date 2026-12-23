@@ -1010,8 +1010,8 @@ def client_reports(settings, alerts, now):
         age = state = None
         entries = None
         if folders and not enabled:
-            # Nothing left to back up: never late. #89 shows it as disabled
-            state, entries = ("ok" if end else "never_seen"), []
+            # Nothing left to back up: never late
+            state, entries = "disabled", []
         elif end is None:
             state = "never_seen"
             # A machine that never backed up counts from the day its account was created
@@ -1044,6 +1044,7 @@ def client_reports(settings, alerts, now):
 
 def clients_status(settings=None):
     """Merge the machine list with the state of its worst enabled folder.
+    A machine with folders, all disabled, is `disabled`. One without any folder stays `never_seen`.
     error_count sums the read errors and total_size the bytes of the newest usable snapshot
     of each folder still enabled.
     last_error_backup is the end time of the newest of those snapshots.
