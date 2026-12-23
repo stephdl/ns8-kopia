@@ -1005,7 +1005,13 @@ def send_mail(rdb, recipients, subject, body, sender=None):
     with smtp:
         if conf["username"]:
             smtp.login(conf["username"], conf["password"])
-        smtp.send_message(msg)
+        refused = smtp.send_message(msg)
+    if refused:
+        # The mail counts as sent for the others, so only this log names the refused ones
+        log(agent.SD_WARNING + "mail refused for " + "; ".join(
+            f"{address} ({code} {text.decode(errors='replace') if isinstance(text, bytes) else text})"
+            for address, (code, text) in refused.items()))
+    return list(refused)
 
 
 def free_port(rdb, start=DEFAULT_PORT):
