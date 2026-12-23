@@ -190,7 +190,25 @@ def test_all_folders_disabled_is_never_late(world, run_check, run_action, monkey
     assert run_check() == 0
     assert world.attempts == []
     (client,) = run_action("list-clients/20list")["clients"]
-    assert client["state"] == ("ok" if backup else "never_seen")
+    assert client["state"] == "disabled"
+
+
+def test_one_folder_enabled_again_is_not_disabled(world, run_action):
+    world.add_machine("u", "h")
+    pol = world.add_policy("u", "h", FOLDER_A, manual=True)
+    world.add_snapshot("u", "h", FOLDER_A, 2)
+    (client,) = run_action("list-clients/20list")["clients"]
+    assert client["state"] == "disabled"
+
+    del pol["scheduling"]
+    (client,) = run_action("list-clients/20list")["clients"]
+    assert client["state"] == "ok"
+
+
+def test_machine_without_folder_is_never_seen_not_disabled(world, run_action):
+    world.add_machine("u", "h")
+    (client,) = run_action("list-clients/20list")["clients"]
+    assert client["state"] == "never_seen" and client["folder_count"] == 0
 
 
 def test_disabling_the_late_folder_sends_back_mails(world, run_check, monkeypatch):
@@ -203,6 +221,19 @@ def test_disabling_the_late_folder_sends_back_mails(world, run_check, monkeypatc
     assert [s.split(":")[0] for s, _ in sent(world)[2:]] == ["Backup back to normal"] * 2
     assert "has no late folder" in bodies(world)[2]
     assert world.read_alerts()["machines"]["u@h"] == {}
+
+
+def test_disabling_the_last_late_folder_is_disabled_and_sends_back_mails(world, run_check, run_action, monkeypatch):
+    late_machine(world, monkeypatch)
+    assert run_check() == 0
+    assert len(world.mails) == 2
+    for pol in world.policies[-2:]:
+        pol["scheduling"] = {"manual": True}
+
+    assert run_check() == 0
+    assert [s.split(":")[0] for s, _ in sent(world)[2:]] == ["Backup back to normal"] * 2
+    (client,) = run_action("list-clients/20list")["clients"]
+    assert client["state"] == "disabled"
 
 
 def test_removed_folder_back_to_normal(world, run_check, monkeypatch):

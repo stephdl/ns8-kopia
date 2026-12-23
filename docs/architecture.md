@@ -197,7 +197,7 @@ machine: it does not count for the age, the size or the errors, and the folder g
 `clock_ahead` while that snapshot exists. The worst enabled folder gives the state of the
 machine. A machine without any usable snapshot is `never_seen` and counts from the day its
 account was created, so a desktop left without folders gets the late mails too. A machine
-whose folders are all disabled is never late.
+whose folders are all disabled is never late and has the state `disabled`.
 
 `since` lives in `alerts.json`, under `folders`, and `kopia-check` is its only writer. The
 actions read it with the same defaults, so a folder that `kopia-check` has not seen yet counts
@@ -311,7 +311,7 @@ stay stopped on any node, since the source may still write to the same bucket.
 | `add-client` | create `user@host`, return the scripts with the password |
 | `reset-client-password` | new password, return the new scripts |
 | `get-client-enrollment` | URL, fingerprint and identity, without the password |
-| `list-clients` | machines with last backup, `folder_count`, `total_size` of the last usable snapshot of each enabled folder, `error_count`, and the state of the worst enabled folder: `ok`, `late`, `late_admin`, `never_seen` without any usable snapshot, or `unknown` when `snapshot list` or `policy list` fails. A machine with every folder disabled is `ok`, or `never_seen` without any backup |
+| `list-clients` | machines with last backup, `folder_count`, `total_size` of the last usable snapshot of each enabled folder, `error_count`, and the state of the worst enabled folder: `ok`, `late`, `late_admin`, `never_seen` without any usable snapshot, or `unknown` when `snapshot list` or `policy list` fails. A machine with at least one folder, all disabled, is `disabled`, with or without a backup |
 | `list-client-folders` | folders of a machine, with `state` (`ok`, `late`, `late_admin` or `disabled`), `clock_ahead`, and the date, the size and the read errors of their last usable snapshot (1000 listed at most, errors ignored by a policy included). It reads `alerts.json` and never writes it |
 | `remove-client` | remove the account, and its snapshots with `delete_snapshots` |
 | `count-snapshots` | count the snapshots left for a `user@host`, before it is added again |

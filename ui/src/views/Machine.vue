@@ -146,6 +146,14 @@
             :description="error.folderAction.message"
             :showCloseButton="false"
           />
+          <!-- Text, not a tooltip: a tooltip does not open on a touch screen -->
+          <NsInlineNotification
+            v-if="folders.some((f) => f.clock_ahead)"
+            kind="warning"
+            :title="$t('clients.folder_clock_ahead_title')"
+            :description="$t('clients.folder_clock_ahead_description')"
+            :showCloseButton="false"
+          />
           <NsDataTable
             :allRows="folderRows"
             :columns="i18nFolderColumns"
@@ -200,12 +208,31 @@
                   />
                   <template v-else>
                     <NsTag
-                      v-if="row.disabled"
+                      v-if="folderTag(row) === 'disabled'"
                       kind="gray"
                       :label="$t('clients.folder_disabled')"
                     />
                     <NsTag
-                      v-else-if="row.error_count == 0"
+                      v-else-if="folderTag(row) === 'late_admin'"
+                      kind="red"
+                      :label="$t('clients.state_late_admin')"
+                      :icon="stateIcon('late_admin')"
+                    />
+                    <NsTag
+                      v-else-if="folderTag(row) === 'late'"
+                      kind="gray"
+                      class="tag-late"
+                      :label="$t('clients.state_late')"
+                      :icon="stateIcon('late')"
+                    />
+                    <NsTag
+                      v-else-if="folderTag(row) === 'never'"
+                      kind="gray"
+                      :label="$t('clients.folder_never')"
+                      :icon="Help16"
+                    />
+                    <NsTag
+                      v-else-if="folderTag(row) === 'ok'"
                       kind="green"
                       :label="$t('clients.state_ok')"
                       :icon="CheckmarkFilled16"
@@ -240,6 +267,13 @@
                         "
                       />
                     </button>
+                    <NsTag
+                      v-if="row.clock_ahead"
+                      kind="gray"
+                      :class="{ 'tag-late': !row.disabled }"
+                      :label="$t('clients.folder_clock_ahead')"
+                      :icon="WarningFilled16"
+                    />
                   </template>
                 </cv-data-table-cell>
                 <cv-data-table-cell>
@@ -671,6 +705,18 @@ const FOLDER_PATTERNS = [/^\/./, /^[A-Za-z]:\\/, /^\\\\[^\\]+\\[^\\]+/];
 // Same limit as set-client-excludes
 const MAX_EXCLUDES = 500;
 
+// Text that sorts worst first. The table sorts by the plain value of the column.
+function folderSortKey(folder) {
+  if (folder.state === "late_admin") return "1";
+  if (folder.state === "late") return "2";
+  if (folder.state === "ok") {
+    if (folder.error_count > 0) return "3";
+    return folder.last_backup ? "5" : "4";
+  }
+  if (folder.state === "disabled") return "6";
+  return "7";
+}
+
 export default {
   name: "Machine",
   components: {
@@ -696,11 +742,14 @@ export default {
   data() {
     return {
       foldersRequest: 0,
+      clientRequest: 0,
       // Not in the icon service of ns8-ui-lib
       Play20,
       Pause20,
       WarningAlt20,
       CheckmarkFilled16,
+      WarningFilled16,
+      Help16,
       q: {
         page: "machine",
         machine: "",
@@ -765,11 +814,9 @@ export default {
     folderRows() {
       return this.folders.map((folder) => ({
         ...folder,
-        state: folder.disabled
-          ? "disabled"
-          : folder.error_count > 0
-          ? "errors"
-          : "ok",
+        // The tags read folder_state. state is only the sort key, worst first.
+        folder_state: folder.state,
+        state: folderSortKey(folder),
         exclusions: folder.excludes.length,
       }));
     },
@@ -920,7 +967,21 @@ export default {
       if (state === "ok") return CheckmarkFilled16;
       if (state === "late_admin") return ErrorFilled16;
       if (state === "late") return WarningFilled16;
+      // Gray and no icon: the default one would read as unknown
+      if (state === "disabled") return null;
       return Help16;
+    },
+    // Which state tag a folder shows, "" for none. The page never guesses: it reads the server state.
+    folderTag(row) {
+      if (row.folder_state === "disabled") return "disabled";
+      if (row.folder_state === "late_admin") return "late_admin";
+      if (row.folder_state === "late") return "late";
+      if (row.folder_state === "ok") {
+        if (!row.last_backup) return "never";
+        // The errors tag speaks for this folder
+        return row.error_count > 0 ? "" : "ok";
+      }
+      return "";
     },
     closeErrors() {
       this.errorSearch = "";
@@ -1007,16 +1068,24 @@ export default {
       });
     },
     listClient() {
+      // Two quick actions start two lists: only the newest may fill the tile
+      const request = ++this.clientRequest;
       this.loading.listClients = true;
       this.error.listClients = "";
       this.notFound = false;
       const fail = (message) => {
+        if (request !== this.clientRequest) {
+          return;
+        }
         this.error.listClients = message;
         this.loading.listClients = false;
       };
       this.runModuleTask({
         action: "list-clients",
         completed: (output) => {
+          if (request !== this.clientRequest) {
+            return;
+          }
           this.client = output.clients.find((c) => c.name === this.name);
           this.notFound = !this.client;
           this.loading.listClients = false;
@@ -1083,10 +1152,13 @@ export default {
         } else {
           // Show the new state at once, the list below only confirms it
           this.folders = this.folders.map((f) =>
-            f.path === folder.path ? { ...f, disabled: !enabled } : f
+            f.path === folder.path
+              ? { ...f, disabled: !enabled, state: enabled ? "" : "disabled" }
+              : f
           );
         }
         this.listFolders();
+        this.listClient();
       };
       this.runModuleTask({
         action,
@@ -1126,6 +1198,7 @@ export default {
           this.loading.removeFolder = false;
           this.folderToRemove = "";
           this.listFolders();
+          this.listClient();
         },
         validationFailed: () => fail(this.$t("clients.folder_not_found")),
         aborted: fail,
@@ -1168,6 +1241,7 @@ export default {
           this.loading.addFolder = false;
           this.newFolder = "";
           this.listFolders();
+          this.listClient();
         },
         validationFailed: (errors) => {
           this.loading.addFolder = false;
