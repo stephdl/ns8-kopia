@@ -10,6 +10,7 @@ export const CLIENT_STATES = [
   "late",
   "late_admin",
   "never_seen",
+  "disabled",
   "unknown",
 ];
 

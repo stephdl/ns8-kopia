@@ -368,6 +368,19 @@ the user clicks **Snapshot Now** next to the folder in KopiaUI.
 A new folder is not late at once. It counts from the first hourly check that sees it, so the
 machine has the whole owner delay to back it up.
 
+Each folder shows what the server knows about it, with these tags:
+
+- **OK**: the folder has a backup and is not late. A folder with read errors does not show it.
+- **Late** and **Very late**: the last backup is older than the owner or the admin delay.
+- **Never backed up**: the folder has no backup yet, and it is not late yet. Once it is late it
+  shows **Late** or **Very late**. The **Last backup** column still says "Never backed up".
+- **Disabled**: the folder is off. See **Disable** below.
+- **Clock ahead**: the folder has a backup dated in the future. See [Alerts](#alerts).
+- A red tag with the number of errors: the last backup skipped some files.
+
+Read errors and lateness show together on the same folder. The page also shows a warning above
+the table when a folder has a clock ahead.
+
 Each folder has a menu with these entries:
 
 - **Show errors**: only when the last snapshot of the folder could not read some files. It
@@ -376,6 +389,7 @@ Each folder has a menu with these entries:
 - **Edit in Kopia**: change a setting for that folder only.
 - **Disable**: the machine stops backing up the folder and it shows **Disabled**. Its
   snapshots stay restorable and expire with the retention. A disabled folder is never late.
+  A machine whose folders are all disabled shows **Disabled** on the Machines and Status pages.
   On a disabled folder the entry becomes **Enable**, which backs it up again. The folder then
   gets the whole owner delay again before it is late.
 - **Remove**: its snapshots and its policy are deleted, and the machine forgets the folder.
@@ -399,6 +413,7 @@ a user machine. The user of a desktop can stop KopiaUI or exclude folders.
 ### 5. Check
 
 The machine shows **Never seen** on the Machines page until its first snapshot, then **OK**.
+A folder shows **OK** only when it has a backup, no read errors and is not late.
 The admin sees the snapshots of every machine in the Kopia web UI at `https://<host>/`.
 
 ## Exclude files and folders
@@ -554,7 +569,8 @@ mail.
 A backup dated more than 1 hour in the future comes from a wrong clock on the machine. It does
 not count: the backup before it does, and the late mail says so next to the folder. This
 lasts until that date comes, so delete that snapshot in the Kopia web UI. Fix the clock of the
-machine first.
+machine first. The folder shows a **Clock ahead** tag on the machine page, with a warning that
+says the same.
 
 The first check after the update to this version records the folders that are late. A machine
 that already got its late mails gets no new one, also for a folder that never backed up: it
