@@ -28,7 +28,8 @@
         "python"
       ],
       "matchFileNames": [
-        ".github/workflows/checks.yml"
+        ".github/workflows/checks.yml",
+        ".github/workflows/unit-tests.yml"
       ],
       "enabled": false
     }
@@ -36,9 +37,9 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Bump the *_VERSION variables of checks.yml, annotated with a `# renovate: datasource=... packageName=...` comment",
+      "description": "Bump the *_VERSION variables of checks.yml and unit-tests.yml, annotated with a `# renovate: datasource=... packageName=...` comment",
       "managerFilePatterns": [
-        "/^\\.github/workflows/checks\\.yml$/"
+        "/^\\.github/workflows/(checks|unit-tests)\\.yml$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[a-z-]+?) packageName=(?<packageName>.+?)\\s*\\n\\s*\\w+_VERSION:\\s*(?<currentValue>\\S+)"

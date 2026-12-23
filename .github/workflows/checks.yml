@@ -14,8 +14,6 @@ env:
   SHELLCHECK_PY_VERSION: 0.12.0.1
   # renovate: datasource=pypi packageName=ruff
   RUFF_VERSION: 0.17.8
-  # renovate: datasource=pypi packageName=pytest
-  PYTEST_VERSION: 9.2.0
   # renovate: datasource=npm packageName=corepack
   COREPACK_VERSION: 0.37.0
 
@@ -73,16 +71,4 @@ jobs:
 
   unit:
     name: Unit tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-
-      - name: Install pytest
-        run: pip install pytest==${PYTEST_VERSION}
-
-      - name: Pytest
-        run: pytest tests/unit
+    uses: ./.github/workflows/unit-tests.yml
