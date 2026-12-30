@@ -603,6 +603,7 @@
       :visible="isShownRestartModuleModal"
       :node="status.node"
       @hide="isShownRestartModuleModal = false"
+      @restarted="reloadStatus"
     />
   </cv-grid>
 </template>
@@ -670,6 +671,7 @@ export default {
       backupRepositories: [],
       backups: [],
       isShownRestartModuleModal: false,
+      isRestarted: false,
       Restart20,
       Devices32,
       Checkmark32,
@@ -706,10 +708,13 @@ export default {
     failedServices() {
       // A stopped server is not "failed" for systemd, but it must run. The check and verify
       // services are one-shot jobs, inactive between two runs.
+      // right after a restart the services are still starting, so only failures count
       return (this.status.services || []).filter(
         (service) =>
           service.failed ||
-          (LONG_RUNNING_SERVICES.includes(service.name) && !service.active)
+          (!this.isRestarted &&
+            LONG_RUNNING_SERVICES.includes(service.name) &&
+            !service.active)
       );
     },
     i18nImagesTableColumns() {
@@ -802,6 +807,13 @@ export default {
     this.listBackupRepositories();
   },
   methods: {
+    reloadStatus() {
+      this.isRestarted = true;
+      this.getStatus();
+      if (this.isConfigured) {
+        this.getHealth();
+      }
+    },
     byteFormat(value) {
       return this.$options.filters.byteFormat(value);
     },
