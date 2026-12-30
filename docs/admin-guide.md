@@ -732,6 +732,9 @@ settings of the clone to start it. A move works the same way: the core removes t
 the end, and the new instance stays stopped. Point the DNS to the new node, then save the
 settings of the new instance to start it.
 
+A restore, a clone and a move turn Let's Encrypt off, because the DNS may still point to the
+old node. Turn it on again in Settings when the host name points to the new one.
+
 ## Uninstall
 
 ```sh

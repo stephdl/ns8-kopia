@@ -798,6 +798,10 @@ poi salvare le impostazioni del clone per avviarlo. Uno spostamento funziona all
 il core rimuove la sorgente alla fine, e la nuova istanza resta ferma. Puntare il DNS al nuovo
 nodo, poi salvare le impostazioni della nuova istanza per avviarla.
 
+Un ripristino, una clonazione e uno spostamento disattivano Let's Encrypt, perché il DNS
+potrebbe puntare ancora al vecchio nodo. Riattivarlo nelle Impostazioni quando il nome host
+punta a quello nuovo.
+
 ## Disinstallazione
 
 ```sh

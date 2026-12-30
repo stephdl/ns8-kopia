@@ -823,6 +823,10 @@ la même façon : le core supprime la source à la fin, et la nouvelle instance 
 Faites pointer le DNS vers le nouveau nœud, puis enregistrez les paramètres de la nouvelle
 instance pour la démarrer.
 
+Une restauration, un clonage et un déplacement désactivent Let's Encrypt, parce que le DNS peut
+encore pointer vers l'ancien nœud. Réactivez-le dans les Paramètres quand le nom d'hôte pointe
+vers le nouveau.
+
 ## Désinstaller
 
 ```sh

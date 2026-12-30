@@ -839,6 +839,10 @@ Verschieben funktioniert genauso: Der Core entfernt am Ende die Quelle, und die 
 bleibt angehalten. Lassen Sie das DNS auf den neuen Knoten zeigen und speichern Sie dann die
 Einstellungen der neuen Instanz, um sie zu starten.
 
+Eine Wiederherstellung, ein Klon und eine Verschiebung deaktivieren Let's Encrypt, weil das DNS
+möglicherweise noch auf den alten Knoten zeigt. Aktivieren Sie es in den Einstellungen wieder,
+wenn der Hostname auf den neuen Knoten zeigt.
+
 ## Deinstallieren
 
 ```sh

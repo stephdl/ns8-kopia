@@ -790,6 +790,10 @@ guarde los ajustes del clon para arrancarlo. Un traslado funciona igual: el núc
 origen al final, y la instancia nueva queda detenida. Apunte el DNS al nodo nuevo y después guarde
 los ajustes de la instancia nueva para arrancarla.
 
+Una restauración, una clonación y un traslado desactivan Let's Encrypt, porque el DNS puede
+seguir apuntando al nodo antiguo. Actívelo de nuevo en Ajustes cuando el nombre de host apunte
+al nuevo.
+
 ## Desinstalación
 
 ```sh
