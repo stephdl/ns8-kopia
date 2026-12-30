@@ -12,7 +12,8 @@ def request_from_env(env):
     data = {
         # An instance saved before its first configuration has no host yet
         "host": env.get("TRAEFIK_HOST", ""),
-        "lets_encrypt": env.get("TRAEFIK_LETS_ENCRYPT") == "True",
+        # Off in a copy: the DNS may still point to the other node
+        "lets_encrypt": False,
         "client_port": int(env.get("CLIENT_PORT", km.DEFAULT_PORT)),
     }
     data.update(km.read_settings(env))

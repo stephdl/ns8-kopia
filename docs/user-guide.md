@@ -1,5 +1,7 @@
 # User guide
 
+**English** · [Français](fr/user-guide.md) · [Español](es/user-guide.md) · [Italiano](it/user-guide.md) · [Deutsch](de/user-guide.md)
+
 This guide is for the person who uses a machine backed up to the Kopia server. Your
 administrator gives you an enrollment command and this page.
 

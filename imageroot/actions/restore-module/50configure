@@ -24,6 +24,8 @@ request = json.load(sys.stdin)
 data = kopia_configure.request_from_env(request["environment"])
 if not data["host"]:
     sys.exit(0)
+# Settings must show it off too when the copy stays stopped
+agent.set_env("TRAEFIK_LETS_ENCRYPT", "False")
 # The repository came back with the state: its backend must not change at the first save
 open(km.RESTORED, "w").close()
 s3 = km.is_s3(data)

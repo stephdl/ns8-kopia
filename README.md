@@ -1,5 +1,7 @@
 # ns8-kopia
 
+**English** · [Français](README.fr.md) · [Español](README.es.md) · [Italiano](README.it.md) · [Deutsch](README.de.md)
+
 A [Kopia](https://kopia.io) repository server for [NethServer 8](https://github.com/NethServer/ns8-core).
 Your Windows, Linux and macOS machines back up to NS8 with the Kopia client or KopiaUI.
 The module adds what Kopia lacks: machine accounts managed from the UI, central backup
@@ -119,3 +121,9 @@ pytest tests/unit
 
 The unit tests in [tests/unit/](tests/unit/) run the real `kopia-check` with fake Kopia data and mail. Robot does not read them.
 `test_restart.py` runs `kopia-restart-server` and `update-module.d/20restart` with fake `systemctl` and `runagent`.
+
+## Translations
+
+The UI is translated into English, French, Italian, German, Spanish, Portuguese and Basque, in
+`ui/public/i18n/<lang>/translation.json`. This README and the pages of `docs/` are translated
+into French, Spanish, Italian and German, in `README.<lang>.md` and `docs/<lang>/`.

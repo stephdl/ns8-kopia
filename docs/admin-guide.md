@@ -1,5 +1,7 @@
 # Admin guide
 
+**English** · [Français](fr/admin-guide.md) · [Español](es/admin-guide.md) · [Italiano](it/admin-guide.md) · [Deutsch](de/admin-guide.md)
+
 This guide is for the NS8 administrator who runs the module and enrolls the machines. The
 person who uses a machine has its own [user guide](user-guide.md). How the module works
 inside is in [architecture](architecture.md).
@@ -729,6 +731,9 @@ same repository, so the clone stays stopped on any node. Remove the source, then
 settings of the clone to start it. A move works the same way: the core removes the source at
 the end, and the new instance stays stopped. Point the DNS to the new node, then save the
 settings of the new instance to start it.
+
+A restore, a clone and a move turn Let's Encrypt off, because the DNS may still point to the
+old node. Turn it on again in Settings when the host name points to the new one.
 
 ## Uninstall
 

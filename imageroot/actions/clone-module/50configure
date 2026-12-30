@@ -21,6 +21,8 @@ import kopia_module as km
 data = kopia_configure.request_from_env(os.environ)
 if not data["host"]:
     sys.exit(0)
+# Settings must show it off too when the copy stays stopped
+agent.set_env("TRAEFIK_LETS_ENCRYPT", "False")
 
 owner = km.port_used_by_other_module(agent.redis_connect(), data["client_port"], os.environ["MODULE_ID"], os.environ["NODE_ID"])
 if owner or km.is_s3(data):
