@@ -20,7 +20,7 @@ TEMPLATES = {
         "snapshot_errors": ("Backup with errors: {machine}",
                             "The last backup of {machine} to {host} at {last} could not read some files or folders. Number of errors: {count}.\n"
                             "Part of the data is missing from this backup. Owner: {owner}.\n\n"
-                            "The list of files in error is in the folders of the machine, on the Clients page."),
+                            "The list of files in error is in the folders of the machine, on the Machines page."),
         "errors_cleared": ("No backup errors anymore: {machine}",
                            "No folder of {machine} on {host} has backup errors anymore."),
         "verify_failed": ("Backup verification failed on {host}",
@@ -65,7 +65,7 @@ TEMPLATES = {
         "snapshot_errors": ("Sauvegarde avec erreurs : {machine}",
                             "La dernière sauvegarde de {machine} vers {host} le {last} n'a pas pu lire certains fichiers ou dossiers. Nombre d'erreurs : {count}.\n"
                             "Une partie des données manque dans cette sauvegarde. Propriétaire : {owner}.\n\n"
-                            "La liste des fichiers en erreur se trouve dans les dossiers de la machine, page Clients."),
+                            "La liste des fichiers en erreur se trouve dans les dossiers de la machine, page Machines."),
         "errors_cleared": ("Plus d'erreur de sauvegarde : {machine}",
                            "Plus aucun dossier de {machine} sur {host} n'a d'erreur de sauvegarde."),
         "verify_failed": ("Échec de la vérification des sauvegardes sur {host}",
@@ -110,7 +110,7 @@ TEMPLATES = {
         "snapshot_errors": ("Backup con errori: {machine}",
                             "L'ultimo backup di {machine} verso {host} il {last} non ha potuto leggere alcuni file o cartelle. Numero di errori: {count}.\n"
                             "Una parte dei dati manca in questo backup. Proprietario: {owner}.\n\n"
-                            "L'elenco dei file in errore si trova nelle cartelle della macchina, pagina Client."),
+                            "L'elenco dei file in errore si trova nelle cartelle della macchina, pagina Macchine."),
         "errors_cleared": ("Nessun errore di backup: {machine}",
                            "Nessuna cartella di {machine} su {host} ha più errori di backup."),
         "verify_failed": ("Verifica dei backup fallita su {host}",
@@ -155,7 +155,7 @@ TEMPLATES = {
         "snapshot_errors": ("Sicherung mit Fehlern: {machine}",
                             "Die letzte Sicherung von {machine} auf {host} am {last} konnte einige Dateien oder Ordner nicht lesen. Anzahl der Fehler: {count}.\n"
                             "Ein Teil der Daten fehlt in dieser Sicherung. Besitzer: {owner}.\n\n"
-                            "Die Liste der fehlerhaften Dateien steht in den Ordnern des Rechners auf der Seite Clients."),
+                            "Die Liste der fehlerhaften Dateien steht in den Ordnern des Rechners auf der Seite Rechner."),
         "errors_cleared": ("Keine Sicherungsfehler mehr: {machine}",
                            "Kein Ordner von {machine} auf {host} hat mehr Sicherungsfehler."),
         "verify_failed": ("Prüfung der Sicherungen fehlgeschlagen auf {host}",
@@ -200,7 +200,7 @@ TEMPLATES = {
         "snapshot_errors": ("Copia con errores: {machine}",
                             "La última copia de {machine} en {host} el {last} no pudo leer algunos archivos o carpetas. Número de errores: {count}.\n"
                             "Parte de los datos falta en esta copia. Propietario: {owner}.\n\n"
-                            "La lista de archivos con error está en las carpetas del equipo, en la página Clientes."),
+                            "La lista de archivos con error está en las carpetas del equipo, en la página Equipos."),
         "errors_cleared": ("Ya no hay errores de copia: {machine}",
                            "Ninguna carpeta de {machine} en {host} tiene ya errores de copia."),
         "verify_failed": ("Fallo en la verificación de copias en {host}",
@@ -245,7 +245,7 @@ TEMPLATES = {
         "snapshot_errors": ("Cópia com erros: {machine}",
                             "A última cópia de {machine} para {host} em {last} não conseguiu ler alguns ficheiros ou pastas. Número de erros: {count}.\n"
                             "Parte dos dados falta nesta cópia. Proprietário: {owner}.\n\n"
-                            "A lista dos ficheiros com erro está nas pastas da máquina, na página Clientes."),
+                            "A lista dos ficheiros com erro está nas pastas da máquina, na página Máquinas."),
         "errors_cleared": ("Já não há erros de cópia: {machine}",
                            "Nenhuma pasta de {machine} em {host} tem já erros de cópia."),
         "verify_failed": ("Falha na verificação das cópias em {host}",
@@ -290,7 +290,7 @@ TEMPLATES = {
         "snapshot_errors": ("Backup com erros: {machine}",
                             "O último backup de {machine} em {host} em {last} não conseguiu ler alguns arquivos ou pastas. Número de erros: {count}.\n"
                             "Parte dos dados está faltando neste backup. Proprietário: {owner}.\n\n"
-                            "A lista dos arquivos com erro está nas pastas da máquina, na página Clientes."),
+                            "A lista dos arquivos com erro está nas pastas da máquina, na página Máquinas."),
         "errors_cleared": ("Não há mais erros de backup: {machine}",
                            "Nenhuma pasta de {machine} em {host} tem mais erros de backup."),
         "verify_failed": ("Falha na verificação dos backups em {host}",
@@ -335,7 +335,7 @@ TEMPLATES = {
         "snapshot_errors": ("Babeskopia erroreekin: {machine}",
                             "{machine} makinaren azken babeskopiak ({host}, {last}) ezin izan ditu fitxategi edo karpeta batzuk irakurri. Errore kopurua: {count}.\n"
                             "Datuen zati bat falta da babeskopia honetan. Jabea: {owner}.\n\n"
-                            "Errorea duten fitxategien zerrenda makinaren karpetetan dago, Bezeroak orrian."),
+                            "Errorea duten fitxategien zerrenda makinaren karpetetan dago, Makinak orrian."),
         "errors_cleared": ("Ez dago babeskopia-errorerik: {machine}",
                            "{machine} makinaren karpeta batek ere ez du babeskopia-errorerik {host} zerbitzarian."),
         "verify_failed": ("Babeskopien egiaztapenak huts egin du {host} zerbitzarian",
