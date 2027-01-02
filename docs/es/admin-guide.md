@@ -106,11 +106,11 @@ más tarde, y la alerta de copia atrasada cubre el hueco.
 | `host` | Ajustes | | un nombre de dominio completo |
 | `lets_encrypt` | Ajustes | `false` | solo para la interfaz web de administración |
 | `client_port` | Ajustes | 51515, o el siguiente libre | 1024 a 65535, libre en el nodo, fuera de 20000 a 45000 |
-| `admin_password` | Ajustes | | 12 a 64 caracteres, con una mayúscula, una minúscula, un dígito y un símbolo entre `.,_+:@%^=~-` |
+| `admin_password` | Ajustes | | 12 a 64 caracteres, con una mayúscula, una minúscula, un dígito y un símbolo. No se admiten letras con acento. El espacio se admite, pero no cuenta como símbolo |
 | `snapshot_interval` | Políticas | 4 | horas entre instantáneas: 0, 1, 2, 4, 6, 8, 12 o 24. 0 significa solo manual |
 | `keep_latest`, `keep_hourly`, `keep_daily`, `keep_weekly`, `keep_monthly` | Políticas | 10, 48, 14, 8, 12 | 0 a 1000 |
 | `keep_annual` | Políticas | 2 | 0 a 100 |
-| `compression` | Políticas | `zstd` | nombres de compresión de Kopia |
+| `compression` | Políticas | `zstd` | `none`, `zstd`, `zstd-fastest`, `zstd-better-compression`, `s2-default`, `pgzip` |
 | `excludes` | Políticas | ninguna | una regla gitignore por línea, añadida a los patrones integrados: cachés, carpetas temporales, papelera, `node_modules`, archivos de intercambio de Windows, archivos de Windows bloqueados durante una sesión. Los patrones integrados se aplican siempre y las actualizaciones del módulo los mantienen al día |
 | `verify_percent` | Políticas | 10 | 0 a 100 |
 | `backup_repository` | Ajustes | `true` | `false` deja el repositorio fuera de la copia del clúster. Se ignora en modo S3 |
@@ -124,7 +124,7 @@ más tarde, y la alerta de copia atrasada cubre el hueco.
 | `s3_ca_pem` | Ajustes | vacío | PEM de la autoridad de certificación de un servicio S3 local |
 | `cache_size_gb` | Ajustes | 10 | 1 a 1000 |
 | `owner_alert_hours` | Alertas | 48 | 1 a 8760 |
-| `admin_alert_hours` | Alertas | 96 | 1 a 8760 |
+| `admin_alert_hours` | Alertas | 96 | 1 a 8760, mayor que `owner_alert_hours` |
 | `admin_recipients` | Alertas | ninguno | direcciones de correo |
 | `alert_sender` | Alertas | `noreply@<host>` | una dirección de correo |
 | `alert_language` | Alertas | `en` | en, fr, it, de, es, pt, pt_BR, eu |
@@ -287,7 +287,7 @@ que el servidor cuando sea posible (0.23.1 actualmente).
 
 | Sistema | Instalación | Qué necesita el script del módulo |
 | --- | --- | --- |
-| Windows | KopiaUI ([guía](https://kopia.io/docs/installation/#windows-gui-installation)) o `winget install -e --id Kopia.KopiaUI` | nada: el script instala KopiaUI con winget si falta |
+| Windows | KopiaUI ([guía](https://kopia.io/docs/installation/#windows-gui-installation)) o `winget install -e --id Kopia.KopiaUI` | nada: el script instala KopiaUI con winget si falta. Sin winget, instale antes KopiaUI |
 | Escritorio Linux | KopiaUI desde los [repositorios APT o RPM](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | nada en Debian, Ubuntu y Fedora: el script añade el repositorio de Kopia e instala KopiaUI con sudo. En otros sistemas, KopiaUI. Solo con el comando `kopia`, use el script de servidor Linux |
 | Servidor Linux | `kopia` desde los [repositorios APT o RPM](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | una sesión de usuario de systemd y lingering (`loginctl enable-linger <user>` como root si el script no puede activarlo). En Debian, Ubuntu y Fedora el script instala `kopia` con sudo. En otros sistemas necesita `kopia` en el PATH |
 | macOS | KopiaUI ([guía](https://kopia.io/docs/installation/#macos-gui-installer)) o `brew install kopiaui` | nada si Homebrew está instalado: el script instala KopiaUI con él. Si no, KopiaUI en `/Applications`. El script de servidor Linux no funciona en macOS |
@@ -418,7 +418,8 @@ Cada carpeta tiene un menú con estas entradas:
 
 - **Mostrar errores**: solo cuando la última instantánea de la carpeta no pudo leer algunos
   archivos. Enumera sus rutas y el motivo, incluidos los errores que una política ignora.
-  Consulte [Alertas](#alertas) para saber qué hacer con ellos.
+  Consulte [Alertas](#alertas) para saber qué hacer con ellos. En esa lista, **Excluir** deja una
+  ruta fuera de las próximas copias, y **Excluir todo** deja fuera todas las rutas enumeradas.
 - **Editar en Kopia**: cambiar un ajuste solo de esa carpeta.
 - **Desactivar**: el equipo deja de copiar la carpeta y esta muestra **Desactivada**. Sus
   instantáneas siguen siendo restaurables y caducan según la retención. Una carpeta desactivada
@@ -568,9 +569,9 @@ instantánea.
 
 ### Quitar un equipo
 
-**Quitar** elimina la cuenta. De forma predeterminada sus instantáneas permanecen en el
-repositorio: un equipo añadido más tarde con el mismo `user@host` las ve y las restaura, que es
-como se sustituye un equipo muerto, y lo mismo ocurre con sus carpetas. Marque **Borrar también
+**Quitar** elimina la cuenta. De forma predeterminada sus instantáneas y sus carpetas
+permanecen en el repositorio. Un equipo añadido más tarde con el mismo `user@host` las encuentra de
+nuevo y puede restaurarlas. Así se sustituye un equipo averiado. Marque **Borrar también
 todas sus instantáneas** para eliminar las instantáneas y las carpetas. El propio equipo no puede
 hacerlo, y el mantenimiento libera el espacio en uno o dos días.
 
@@ -632,7 +633,7 @@ hasta que llegue esa fecha, así que borre esa instantánea en la interfaz web d
 antes el reloj del equipo. La carpeta muestra una etiqueta **Reloj adelantado** en la página del
 equipo, con un aviso que dice lo mismo.
 
-La primera comprobación después de actualizar a esta versión registra las carpetas con retraso.
+La primera comprobación después de actualizar a la versión 1.6.0 o posterior registra las carpetas con retraso.
 Un equipo que ya recibió sus correos de retraso no recibe ninguno nuevo, tampoco por una carpeta
 que nunca se copió: cuenta desde la última copia del equipo, o desde su fecha de creación, como
 antes. Un equipo con una carpeta con retraso que la versión anterior no detectó, porque otra
@@ -808,7 +809,7 @@ Esto borra el volumen del repositorio y todas las copias que contiene.
 ## Resolución de problemas
 
 **Un equipo se queda en Nunca visto.** Un equipo de escritorio aún no tiene ninguna carpeta:
-añada una en **Carpetas**. O KopiaUI no está en ejecución en él: debe permanecer en la bandeja
+añada una en la página del equipo. O KopiaUI no está en ejecución en él: debe permanecer en la bandeja
 del sistema, con **Launch At Startup** (iniciar al arrancar) marcado (el script lo marca). O el
 equipo no alcanza el puerto de cliente: compruebe el cortafuegos de su red y la redirección de
 puertos cuando NS8 está detrás de NAT. Un equipo suspendido o apagado tampoco toma ninguna
@@ -860,7 +861,8 @@ La comprobación anota `the Kopia server does not answer, kopia-server.service i
 hora mientras dura. `active` significa que el servidor está en ejecución pero no responde.
 
 **La instancia está detenida después de una restauración o una clonación.** Otra instancia del
-nodo ocupa el puerto de cliente. Una actualización del módulo la deja detenida. Consulte
+nodo ocupa el puerto de cliente, o el repositorio está en un bucket S3 que el origen quizá use
+todavía. Una actualización del módulo la deja detenida. Consulte
 [Restaurar](#restaurar).
 
 **Registros.** Abra la página Registros del sistema de cluster-admin y filtre por la instancia.
@@ -883,7 +885,7 @@ Muestra el arranque del servidor, cada sesión que abre un equipo (`starting ses
 equipo: un error de lectura, una instantánea fallida o una contraseña rechazada se quedan en el
 equipo, en la salida de KopiaUI o de `kopia`. Un inicio de sesión rechazado no deja ninguna línea
 en el servidor. Los errores de lectura de la última instantánea de cada carpeta están en la página
-**Carpetas** del equipo.
+del equipo.
 
 Cuando falla una acción del módulo, el error de Kopia está en el primer comando, en las líneas de
 `agent@kopia1`, no en las líneas del servidor.

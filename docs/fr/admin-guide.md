@@ -113,11 +113,11 @@ l'intervalle.
 | `host` | Paramètres | | un nom pleinement qualifié |
 | `lets_encrypt` | Paramètres | `false` | pour l'interface web d'administration seulement |
 | `client_port` | Paramètres | 51515, ou le prochain libre | 1024 à 65535, libre sur le nœud, hors de la plage 20000 à 45000 |
-| `admin_password` | Paramètres | | 12 à 64 caractères, avec une majuscule, une minuscule, un chiffre et un symbole parmi `.,_+:@%^=~-` |
+| `admin_password` | Paramètres | | 12 à 64 caractères, avec une majuscule, une minuscule, un chiffre et un symbole. Les lettres accentuées sont refusées. L'espace est accepté mais n'est pas un symbole |
 | `snapshot_interval` | Politiques | 4 | heures entre les instantanés : 0, 1, 2, 4, 6, 8, 12 ou 24. 0 signifie manuel uniquement |
 | `keep_latest`, `keep_hourly`, `keep_daily`, `keep_weekly`, `keep_monthly` | Politiques | 10, 48, 14, 8, 12 | 0 à 1000 |
 | `keep_annual` | Politiques | 2 | 0 à 100 |
-| `compression` | Politiques | `zstd` | noms de compression de Kopia |
+| `compression` | Politiques | `zstd` | `none`, `zstd`, `zstd-fastest`, `zstd-better-compression`, `s2-default`, `pgzip` |
 | `excludes` | Politiques | aucun | une règle gitignore par ligne, ajoutée aux motifs intégrés : caches, dossiers temporaires, corbeille, `node_modules`, fichiers d'échange Windows, fichiers Windows verrouillés pendant une session. Les motifs intégrés s'appliquent toujours et les mises à jour du module les tiennent à jour |
 | `verify_percent` | Politiques | 10 | 0 à 100 |
 | `backup_repository` | Paramètres | `true` | `false` exclut le dépôt de la sauvegarde du cluster. Ignoré en mode S3 |
@@ -131,7 +131,7 @@ l'intervalle.
 | `s3_ca_pem` | Paramètres | vide | PEM de l'autorité de certification d'un service S3 local |
 | `cache_size_gb` | Paramètres | 10 | 1 à 1000 |
 | `owner_alert_hours` | Alertes | 48 | 1 à 8760 |
-| `admin_alert_hours` | Alertes | 96 | 1 à 8760 |
+| `admin_alert_hours` | Alertes | 96 | 1 à 8760, supérieur à `owner_alert_hours` |
 | `admin_recipients` | Alertes | aucun | adresses mail |
 | `alert_sender` | Alertes | `noreply@<host>` | une adresse mail |
 | `alert_language` | Alertes | `en` | en, fr, it, de, es, pt, pt_BR, eu |
@@ -303,7 +303,7 @@ même version que le serveur quand c'est possible (0.23.1 aujourd'hui).
 
 | Système | Installation | Ce dont le script du module a besoin |
 | --- | --- | --- |
-| Windows | KopiaUI ([guide](https://kopia.io/docs/installation/#windows-gui-installation)) ou `winget install -e --id Kopia.KopiaUI` | rien : le script installe KopiaUI avec winget quand il manque |
+| Windows | KopiaUI ([guide](https://kopia.io/docs/installation/#windows-gui-installation)) ou `winget install -e --id Kopia.KopiaUI` | rien : le script installe KopiaUI avec winget quand il manque. Sans winget, installez d'abord KopiaUI |
 | Poste Linux | KopiaUI depuis les [dépôts APT ou RPM](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | rien sur Debian, Ubuntu et Fedora : le script ajoute le dépôt Kopia et installe KopiaUI avec sudo. Ailleurs, KopiaUI. Avec la commande `kopia` seule, utilisez le script pour serveur Linux |
 | Serveur Linux | `kopia` depuis les [dépôts APT ou RPM](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | une session utilisateur systemd, et le lingering (`loginctl enable-linger <user>` en root si le script ne peut pas l'activer). Sur Debian, Ubuntu et Fedora, le script installe `kopia` avec sudo, ailleurs il a besoin de `kopia` dans le PATH |
 | macOS | KopiaUI ([guide](https://kopia.io/docs/installation/#macos-gui-installer)) ou `brew install kopiaui` | rien quand Homebrew est installé : le script installe KopiaUI avec lui. Sinon, KopiaUI dans `/Applications`. Le script pour serveur Linux ne fonctionne pas sur macOS |
@@ -441,7 +441,8 @@ Chaque dossier a un menu avec ces entrées :
 
 - **Afficher les erreurs** : seulement quand le dernier instantané du dossier n'a pas pu lire
   certains fichiers. Il liste leurs chemins et la raison, erreurs ignorées par une politique
-  comprises. Voir [Alertes](#alertes) pour savoir quoi en faire.
+  comprises. Voir [Alertes](#alertes) pour savoir quoi en faire. Dans cette liste, **Exclure**
+  laisse un chemin hors des prochaines sauvegardes, et **Tout exclure** tous les chemins listés.
 - **Modifier dans Kopia** : modifier un réglage pour ce dossier seulement.
 - **Désactiver** : la machine arrête de sauvegarder le dossier et il affiche **Désactivé**. Ses
   instantanés restent restaurables et expirent selon la rétention. Un dossier désactivé n'est
@@ -594,9 +595,9 @@ prochain instantané.
 
 ### Supprimer une machine
 
-**Supprimer** efface le compte. Par défaut, ses instantanés restent dans le dépôt : une machine
-ajoutée plus tard avec le même `user@host` les voit et les restaure, c'est ainsi que l'on
-remplace une machine hors service, et il en va de même pour ses dossiers. Cochez
+**Supprimer** efface le compte. Par défaut, ses instantanés et ses dossiers restent dans
+le dépôt. Une machine ajoutée plus tard avec le même `user@host` les retrouve et peut les
+restaurer. C'est ainsi que l'on remplace une machine hors service. Cochez
 **Supprimer aussi tous ses instantanés** pour effacer plutôt les instantanés et les dossiers.
 La machine ne peut pas le faire elle-même, et la maintenance libère l'espace en un jour ou
 deux.
@@ -660,7 +661,7 @@ instantané dans l'interface web Kopia. Réglez d'abord l'horloge de la machine.
 affiche une étiquette **Horloge en avance** sur la page de la machine, avec un avertissement
 qui dit la même chose.
 
-Le premier contrôle après la mise à jour vers cette version enregistre les dossiers en retard.
+Le premier contrôle après la mise à jour vers la version 1.6.0 ou ultérieure enregistre les dossiers en retard.
 Une machine qui a déjà reçu ses mails de retard n'en reçoit pas de nouveau, y compris pour un
 dossier qui n'a jamais été sauvegardé : il compte à partir de la dernière sauvegarde de la
 machine, ou de sa date de création, comme avant. Une machine avec un dossier en retard que
@@ -840,8 +841,8 @@ Cette commande supprime le volume du dépôt et toutes les sauvegardes qu'il con
 
 ## Dépannage
 
-**Une machine reste sur Jamais vue.** Un poste n'a encore aucun dossier : ajoutez-en un dans
-**Dossiers**. Ou KopiaUI ne fonctionne pas dessus : il doit rester dans la zone de
+**Une machine reste sur Jamais vue.** Un poste n'a encore aucun dossier : ajoutez-en un sur la
+page de la machine. Ou KopiaUI ne fonctionne pas dessus : il doit rester dans la zone de
 notification, avec **Launch At Startup** coché (le script le coche). Ou la machine ne peut pas
 joindre le port client : vérifiez le pare-feu de son réseau, et la redirection de port quand
 NS8 est derrière un NAT. Une machine en veille ou éteinte ne prend aucun instantané non plus.
@@ -893,7 +894,7 @@ les heures tant que la panne dure. `active` signifie que le serveur fonctionne m
 pas.
 
 **L'instance est arrêtée après une restauration ou un clonage.** Une autre instance du nœud
-occupe le port client. Une mise à jour du module la laisse arrêtée. Voir [Restaurer](#restaurer).
+occupe le port client, ou le dépôt est dans un bucket S3 que la source utilise peut-être encore. Une mise à jour du module la laisse arrêtée. Voir [Restaurer](#restaurer).
 
 **Journaux.** Ouvrez la page System logs (journaux système) de cluster-admin et filtrez sur
 l'instance. L'état des services :
@@ -915,7 +916,7 @@ for user "anna@laptop" from <address>`) et les erreurs du serveur lui-même. Ell
 ce qui se passe sur une machine : une erreur de lecture, un instantané en échec ou un mot de
 passe refusé restent sur la machine, dans la sortie de KopiaUI ou de `kopia`. Une connexion
 refusée ne laisse aucune ligne sur le serveur. Les erreurs de lecture du dernier instantané de
-chaque dossier se trouvent sur la page **Dossiers** de la machine.
+chaque dossier se trouvent sur la page de la machine.
 
 Quand une action du module échoue, l'erreur de Kopia se trouve dans la première commande, sur
 les lignes de `agent@kopia1`, et non sur les lignes du serveur.

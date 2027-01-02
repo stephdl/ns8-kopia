@@ -150,6 +150,6 @@ kopia snapshot restore <snapshot id> /path/to/restore
 
 When your computer is replaced or reinstalled, ask your administrator for a new command.
 
-The new script restarts KopiaUI if it is running, so it picks up the new password. On
-Windows, Debian, Ubuntu and Fedora it also installs KopiaUI when it is missing. Run it, and
+The new script restarts KopiaUI if it is running, so it picks up the new password. Like
+the first time, it also installs KopiaUI when it is missing. Run it, and
 your old backups show up again in KopiaUI.

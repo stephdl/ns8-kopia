@@ -100,11 +100,11 @@ only connect outbound, so open nothing on them. A laptop on a network that allow
 | `host` | Settings | | a fully qualified name |
 | `lets_encrypt` | Settings | `false` | for the admin web UI only |
 | `client_port` | Settings | 51515, or the next free one | 1024 to 65535, free on the node, outside 20000 to 45000 |
-| `admin_password` | Settings | | 12 to 64 characters, with an uppercase letter, a lowercase letter, a digit and a symbol among `.,_+:@%^=~-` |
+| `admin_password` | Settings | | 12 to 64 characters, with an uppercase letter, a lowercase letter, a digit and a symbol. Accented letters are refused. A space is allowed but is not a symbol |
 | `snapshot_interval` | Policies | 4 | hours between snapshots: 0, 1, 2, 4, 6, 8, 12 or 24. 0 means manual only |
 | `keep_latest`, `keep_hourly`, `keep_daily`, `keep_weekly`, `keep_monthly` | Policies | 10, 48, 14, 8, 12 | 0 to 1000 |
 | `keep_annual` | Policies | 2 | 0 to 100 |
-| `compression` | Policies | `zstd` | Kopia compression names |
+| `compression` | Policies | `zstd` | `none`, `zstd`, `zstd-fastest`, `zstd-better-compression`, `s2-default`, `pgzip` |
 | `excludes` | Policies | none | one gitignore rule per line, added to the built-in patterns: caches, temp folders, trash, `node_modules`, Windows swap files, Windows files locked during a session. The built-in patterns always apply and module updates keep them current |
 | `verify_percent` | Policies | 10 | 0 to 100 |
 | `backup_repository` | Settings | `true` | `false` keeps the repository out of the cluster backup. Ignored in S3 mode |
@@ -118,7 +118,7 @@ only connect outbound, so open nothing on them. A laptop on a network that allow
 | `s3_ca_pem` | Settings | empty | PEM of the certificate authority of a local S3 service |
 | `cache_size_gb` | Settings | 10 | 1 to 1000 |
 | `owner_alert_hours` | Alerts | 48 | 1 to 8760 |
-| `admin_alert_hours` | Alerts | 96 | 1 to 8760 |
+| `admin_alert_hours` | Alerts | 96 | 1 to 8760, greater than `owner_alert_hours` |
 | `admin_recipients` | Alerts | none | mail addresses |
 | `alert_sender` | Alerts | `noreply@<host>` | a mail address |
 | `alert_language` | Alerts | `en` | en, fr, it, de, es, pt, pt_BR, eu |
@@ -273,7 +273,7 @@ version as the server when you can (0.23.1 today).
 
 | System | Install | What the module script needs |
 | --- | --- | --- |
-| Windows | KopiaUI ([guide](https://kopia.io/docs/installation/#windows-gui-installation)) or `winget install -e --id Kopia.KopiaUI` | nothing: the script installs KopiaUI with winget when it is missing |
+| Windows | KopiaUI ([guide](https://kopia.io/docs/installation/#windows-gui-installation)) or `winget install -e --id Kopia.KopiaUI` | nothing: the script installs KopiaUI with winget when it is missing. Without winget, install KopiaUI first |
 | Linux desktop | KopiaUI from the [APT or RPM repositories](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | nothing on Debian, Ubuntu and Fedora: the script adds the Kopia repository and installs KopiaUI with sudo. Elsewhere, KopiaUI. With the `kopia` command only, use the Linux server script |
 | Linux server | `kopia` from the [APT or RPM repositories](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | a systemd user session, and lingering (`loginctl enable-linger <user>` as root if the script cannot enable it). On Debian, Ubuntu and Fedora the script installs `kopia` with sudo, elsewhere it needs `kopia` in the PATH |
 | macOS | KopiaUI ([guide](https://kopia.io/docs/installation/#macos-gui-installer)) or `brew install kopiaui` | nothing when Homebrew is installed: the script installs KopiaUI with it. Otherwise KopiaUI in `/Applications`. The Linux server script does not run on macOS |
@@ -394,7 +394,8 @@ Each folder has a menu with these entries:
 
 - **Show errors**: only when the last snapshot of the folder could not read some files. It
   lists their paths and the reason, the errors ignored by a policy included. See
-  [Alerts](#alerts) for what to do with them.
+  [Alerts](#alerts) for what to do with them. In that list, **Exclude** leaves one path out of the
+  next backups, and **Exclude all** leaves out every path listed.
 - **Edit in Kopia**: change a setting for that folder only.
 - **Disable**: the machine stops backing up the folder and it shows **Disabled**. Its
   snapshots stay restorable and expire with the retention. A disabled folder is never late.
@@ -529,9 +530,9 @@ needs nothing more: its timer reads the new config at the next snapshot.
 
 ### Remove a machine
 
-**Remove** deletes the account. By default its snapshots stay in the repository: a machine
-added later with the same `user@host` sees and restores them, which is how a dead machine is
-replaced, and so do its folders. Check **Also delete all its snapshots** to wipe the snapshots
+**Remove** deletes the account. By default its snapshots and folders stay in the
+repository. A machine added later with the same `user@host` finds them again and can restore them.
+This is how you replace a dead machine. Check **Also delete all its snapshots** to wipe the snapshots
 and the folders instead. The machine cannot do it itself, and maintenance frees the space
 within a day or two.
 
@@ -589,7 +590,7 @@ lasts until that date comes, so delete that snapshot in the Kopia web UI. Fix th
 machine first. The folder shows a **Clock ahead** tag on the machine page, with a warning that
 says the same.
 
-The first check after the update to this version records the folders that are late. A machine
+The first check after the update to version 1.6.0 or later records the folders that are late. A machine
 that already got its late mails gets no new one, also for a folder that never backed up: it
 counts from the last backup of the machine, or its creation date, as before. A machine with a
 late folder that the older version missed, because another folder was on time, gets its late
@@ -747,7 +748,8 @@ This deletes the repository volume and every backup in it.
 
 ## Troubleshooting
 
-**A machine stays Never seen.** A desktop has no folder yet: add one in **Folders**. Or
+**A machine stays Never seen.** A desktop has no folder yet: add one on the page of the
+machine. Or
 KopiaUI is not running on it: it must stay in the tray, with **Launch At Startup** checked (the script checks it). Or the machine
 cannot reach the client port: check the firewall of its network, and the port forward when
 NS8 is behind NAT. A machine that sleeps or stays off takes no snapshot either.
@@ -796,7 +798,8 @@ The check logs `the Kopia server does not answer, kopia-server.service is <state
 while it lasts. `active` means the server runs but does not answer.
 
 **The instance is stopped after a restore or a clone.** Another instance on the node holds the
-client port. A module update leaves it stopped. See [Restore](#restore).
+client port, or the repository is in an S3 bucket that the source may still use. A module update
+leaves it stopped. See [Restore](#restore).
 
 **Logs.** Open the System logs page of cluster-admin and filter on the instance. The state of
 the services:
@@ -817,7 +820,7 @@ It shows the start of the server, each session a machine opens (`starting sessio
 "anna@laptop" from <address>`) and errors of the server itself. It does not show what happens
 on a machine: a read error, a failed snapshot or a refused password stay on the machine, in
 KopiaUI or `kopia` output. A refused login leaves no line on the server at all. The read
-errors of the last snapshot of each folder are on the **Folders** page of the machine.
+errors of the last snapshot of each folder are on the page of the machine.
 
 When an action of the module fails, the error of Kopia is in the first command, on the lines
 of `agent@kopia1`, not on the lines of the server.

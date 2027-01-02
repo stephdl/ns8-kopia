@@ -110,11 +110,11 @@ seguito, e l'avviso di backup in ritardo copre l'intervallo.
 | `host` | Impostazioni | | un nome completamente qualificato |
 | `lets_encrypt` | Impostazioni | `false` | solo per l'interfaccia web di amministrazione |
 | `client_port` | Impostazioni | 51515, o la successiva libera | da 1024 a 65535, libera sul nodo, fuori dall'intervallo da 20000 a 45000 |
-| `admin_password` | Impostazioni | | da 12 a 64 caratteri, con una lettera maiuscola, una lettera minuscola, una cifra e un simbolo tra `.,_+:@%^=~-` |
+| `admin_password` | Impostazioni | | da 12 a 64 caratteri, con una lettera maiuscola, una lettera minuscola, una cifra e un simbolo. Le lettere accentate sono rifiutate. Lo spazio è ammesso ma non è un simbolo |
 | `snapshot_interval` | Criteri | 4 | ore tra gli snapshot: 0, 1, 2, 4, 6, 8, 12 o 24. 0 significa solo manuale |
 | `keep_latest`, `keep_hourly`, `keep_daily`, `keep_weekly`, `keep_monthly` | Criteri | 10, 48, 14, 8, 12 | da 0 a 1000 |
 | `keep_annual` | Criteri | 2 | da 0 a 100 |
-| `compression` | Criteri | `zstd` | nomi di compressione di Kopia |
+| `compression` | Criteri | `zstd` | `none`, `zstd`, `zstd-fastest`, `zstd-better-compression`, `s2-default`, `pgzip` |
 | `excludes` | Criteri | nessuna | una regola gitignore per riga, aggiunta ai modelli integrati: cache, cartelle temporanee, cestino, `node_modules`, file di swap di Windows, file di Windows bloccati durante una sessione. I modelli integrati si applicano sempre e gli aggiornamenti del modulo li mantengono aggiornati |
 | `verify_percent` | Criteri | 10 | da 0 a 100 |
 | `backup_repository` | Impostazioni | `true` | `false` esclude il repository dal backup del cluster. Ignorato in modalità S3 |
@@ -128,7 +128,7 @@ seguito, e l'avviso di backup in ritardo copre l'intervallo.
 | `s3_ca_pem` | Impostazioni | vuoto | PEM dell'autorità di certificazione di un servizio S3 locale |
 | `cache_size_gb` | Impostazioni | 10 | da 1 a 1000 |
 | `owner_alert_hours` | Avvisi | 48 | da 1 a 8760 |
-| `admin_alert_hours` | Avvisi | 96 | da 1 a 8760 |
+| `admin_alert_hours` | Avvisi | 96 | da 1 a 8760, maggiore di `owner_alert_hours` |
 | `admin_recipients` | Avvisi | nessuno | indirizzi email |
 | `alert_sender` | Avvisi | `noreply@<host>` | un indirizzo email |
 | `alert_language` | Avvisi | `en` | en, fr, it, de, es, pt, pt_BR, eu |
@@ -291,7 +291,7 @@ possibile, usare la stessa versione del server (oggi 0.23.1).
 
 | Sistema | Installazione | Cosa richiede lo script del modulo |
 | --- | --- | --- |
-| Windows | KopiaUI ([guida](https://kopia.io/docs/installation/#windows-gui-installation)) oppure `winget install -e --id Kopia.KopiaUI` | nulla: lo script installa KopiaUI con winget quando manca |
+| Windows | KopiaUI ([guida](https://kopia.io/docs/installation/#windows-gui-installation)) oppure `winget install -e --id Kopia.KopiaUI` | nulla: lo script installa KopiaUI con winget quando manca. Senza winget, installare prima KopiaUI |
 | Desktop Linux | KopiaUI dai [repository APT o RPM](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | nulla su Debian, Ubuntu e Fedora: lo script aggiunge il repository di Kopia e installa KopiaUI con sudo. Altrove, KopiaUI. Con il solo comando `kopia`, usare lo script per server Linux |
 | Server Linux | `kopia` dai [repository APT o RPM](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | una sessione utente di systemd, e il lingering (`loginctl enable-linger <user>` come root se lo script non riesce ad abilitarlo). Su Debian, Ubuntu e Fedora lo script installa `kopia` con sudo, altrove richiede `kopia` nel PATH |
 | macOS | KopiaUI ([guida](https://kopia.io/docs/installation/#macos-gui-installer)) oppure `brew install kopiaui` | nulla quando Homebrew è installato: lo script installa KopiaUI con esso. Altrimenti KopiaUI in `/Applications`. Lo script per server Linux non funziona su macOS |
@@ -423,7 +423,8 @@ Ogni cartella ha un menu con queste voci:
 
 - **Mostra errori**: solo quando l'ultimo snapshot della cartella non è riuscito a leggere
   alcuni file. Elenca i loro percorsi e il motivo, compresi gli errori ignorati da un criterio.
-  Vedere [Avvisi](#avvisi) per sapere come trattarli.
+  Vedere [Avvisi](#avvisi) per sapere come trattarli. In quell'elenco, **Escludi** lascia un
+  percorso fuori dai prossimi backup, e **Escludi tutto** tutti i percorsi elencati.
 - **Modifica in Kopia**: cambia un'impostazione solo per quella cartella.
 - **Disabilita**: la macchina smette di eseguire il backup della cartella, che mostra
   **Disabilitata**. I suoi snapshot restano ripristinabili e scadono secondo la conservazione.
@@ -573,9 +574,9 @@ successivo.
 
 ### Rimuovere una macchina
 
-**Rimuovi** elimina l'account. Per impostazione predefinita i suoi snapshot restano nel
-repository: una macchina aggiunta in seguito con lo stesso `user@host` li vede e li ripristina,
-ed è così che si sostituisce una macchina guasta, e lo stesso vale per le sue cartelle.
+**Rimuovi** elimina l'account. Per impostazione predefinita i suoi snapshot e le sue
+cartelle restano nel repository. Una macchina aggiunta in seguito con lo stesso `user@host` li
+ritrova e può ripristinarli. È così che si sostituisce una macchina guasta.
 Selezionare **Elimina anche tutti i suoi snapshot** per cancellare invece gli snapshot e le
 cartelle. La macchina non può farlo da sola, e la manutenzione libera lo spazio entro un giorno
 o due.
@@ -638,7 +639,7 @@ nell'interfaccia web di Kopia. Correggere prima l'orologio della macchina. La ca
 l'etichetta **Orologio in anticipo** nella pagina della macchina, con un avviso che dice la
 stessa cosa.
 
-Il primo controllo dopo l'aggiornamento a questa versione registra le cartelle in ritardo. Una
+Il primo controllo dopo l'aggiornamento alla versione 1.6.0 o successiva registra le cartelle in ritardo. Una
 macchina che ha già ricevuto le sue mail di ritardo non ne riceve di nuove, anche per una
 cartella che non ha mai avuto un backup: il conteggio parte dall'ultimo backup della macchina, o
 dalla sua data di creazione, come prima. Una macchina con una cartella in ritardo che la
@@ -814,8 +815,8 @@ Questo comando elimina il volume del repository e tutti i backup che contiene.
 
 ## Risoluzione dei problemi
 
-**Una macchina resta Mai vista.** Un desktop non ha ancora cartelle: aggiungerne una in
-**Cartelle**. Oppure KopiaUI non è in esecuzione sulla macchina: deve restare nell'area di
+**Una macchina resta Mai vista.** Un desktop non ha ancora cartelle: aggiungerne una
+nella pagina della macchina. Oppure KopiaUI non è in esecuzione sulla macchina: deve restare nell'area di
 notifica, con **Launch At Startup** (avvio automatico all'accesso) selezionato (lo script lo
 seleziona). Oppure la macchina non riesce a raggiungere la porta client: controllare il
 firewall della sua rete, e l'inoltro di porta quando NS8 è dietro NAT. Anche una macchina in
@@ -868,7 +869,7 @@ ora finché il problema persiste. `active` significa che il server è in esecuzi
 risponde.
 
 **L'istanza è ferma dopo un ripristino o una clonazione.** Un'altra istanza sul nodo occupa la
-porta client. Un aggiornamento del modulo la lascia ferma. Vedere [Ripristino](#ripristino).
+porta client, o il repository è in un bucket S3 che l'origine potrebbe usare ancora. Un aggiornamento del modulo la lascia ferma. Vedere [Ripristino](#ripristino).
 
 **Log.** Aprire la pagina Log di sistema di cluster-admin e filtrare per istanza. Lo stato dei
 servizi:
@@ -890,7 +891,7 @@ Mostra l'avvio del server, ogni sessione aperta da una macchina (`starting sessi
 macchina: un errore di lettura, uno snapshot fallito o una password rifiutata restano sulla
 macchina, nell'output di KopiaUI o di `kopia`. Un accesso rifiutato non lascia alcuna riga sul
 server. Gli errori di lettura dell'ultimo snapshot di ogni cartella sono nella pagina
-**Cartelle** della macchina.
+della macchina.
 
 Quando un'azione del modulo fallisce, l'errore di Kopia si trova con il primo comando, nelle
 righe di `agent@kopia1`, non nelle righe del server.

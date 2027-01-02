@@ -115,11 +115,11 @@ und die Warnung bei verspätetem Backup deckt die Lücke ab.
 | `host` | Einstellungen | | ein vollqualifizierter Name |
 | `lets_encrypt` | Einstellungen | `false` | nur für die Weboberfläche des Administrators |
 | `client_port` | Einstellungen | 51515, oder der nächste freie | 1024 bis 65535, frei auf dem Knoten, außerhalb von 20000 bis 45000 |
-| `admin_password` | Einstellungen | | 12 bis 64 Zeichen, mit einem Großbuchstaben, einem Kleinbuchstaben, einer Ziffer und einem Symbol aus `.,_+:@%^=~-` |
+| `admin_password` | Einstellungen | | 12 bis 64 Zeichen, mit einem Großbuchstaben, einem Kleinbuchstaben, einer Ziffer und einem Symbol. Buchstaben mit Akzent und Umlaute werden abgelehnt. Ein Leerzeichen ist erlaubt, zählt aber nicht als Symbol |
 | `snapshot_interval` | Richtlinien | 4 | Stunden zwischen Snapshots: 0, 1, 2, 4, 6, 8, 12 oder 24. 0 bedeutet nur manuell |
 | `keep_latest`, `keep_hourly`, `keep_daily`, `keep_weekly`, `keep_monthly` | Richtlinien | 10, 48, 14, 8, 12 | 0 bis 1000 |
 | `keep_annual` | Richtlinien | 2 | 0 bis 100 |
-| `compression` | Richtlinien | `zstd` | Kompressionsnamen von Kopia |
+| `compression` | Richtlinien | `zstd` | `none`, `zstd`, `zstd-fastest`, `zstd-better-compression`, `s2-default`, `pgzip` |
 | `excludes` | Richtlinien | keine | eine gitignore-Regel pro Zeile, zusätzlich zu den integrierten Mustern: Caches, temporäre Ordner, Papierkorb, `node_modules`, Windows-Auslagerungsdateien, während einer Sitzung gesperrte Windows-Dateien. Die integrierten Muster gelten immer, und Modul-Updates halten sie aktuell |
 | `verify_percent` | Richtlinien | 10 | 0 bis 100 |
 | `backup_repository` | Einstellungen | `true` | `false` hält das Repository aus dem Cluster-Backup heraus. Im S3-Modus ignoriert |
@@ -133,7 +133,7 @@ und die Warnung bei verspätetem Backup deckt die Lücke ab.
 | `s3_ca_pem` | Einstellungen | leer | PEM der Zertifizierungsstelle eines lokalen S3-Dienstes |
 | `cache_size_gb` | Einstellungen | 10 | 1 bis 1000 |
 | `owner_alert_hours` | Warnungen | 48 | 1 bis 8760 |
-| `admin_alert_hours` | Warnungen | 96 | 1 bis 8760 |
+| `admin_alert_hours` | Warnungen | 96 | 1 bis 8760, größer als `owner_alert_hours` |
 | `admin_recipients` | Warnungen | keine | E-Mail-Adressen |
 | `alert_sender` | Warnungen | `noreply@<host>` | eine E-Mail-Adresse |
 | `alert_language` | Warnungen | `en` | en, fr, it, de, es, pt, pt_BR, eu |
@@ -308,7 +308,7 @@ Verwenden Sie nach Möglichkeit dieselbe Version wie der Server (derzeit 0.23.1)
 
 | System | Installation | Was das Modulskript benötigt |
 | --- | --- | --- |
-| Windows | KopiaUI ([Anleitung](https://kopia.io/docs/installation/#windows-gui-installation)) oder `winget install -e --id Kopia.KopiaUI` | nichts: Das Skript installiert KopiaUI mit winget, wenn es fehlt |
+| Windows | KopiaUI ([Anleitung](https://kopia.io/docs/installation/#windows-gui-installation)) oder `winget install -e --id Kopia.KopiaUI` | nichts: Das Skript installiert KopiaUI mit winget, wenn es fehlt. Ohne winget installieren Sie KopiaUI vorher selbst |
 | Linux-Desktop | KopiaUI aus den [APT- oder RPM-Repositorys](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | nichts auf Debian, Ubuntu und Fedora: Das Skript fügt das Kopia-Repository hinzu und installiert KopiaUI mit sudo. Anderswo KopiaUI. Ist nur der Befehl `kopia` vorhanden, verwenden Sie das Skript für Linux-Server |
 | Linux-Server | `kopia` aus den [APT- oder RPM-Repositorys](https://kopia.io/docs/installation/#linux-installation-using-apt-debian-ubuntu) | eine systemd-Benutzersitzung und Lingering (`loginctl enable-linger <user>` als root, wenn das Skript es nicht aktivieren kann). Auf Debian, Ubuntu und Fedora installiert das Skript `kopia` mit sudo, anderswo muss `kopia` im PATH liegen |
 | macOS | KopiaUI ([Anleitung](https://kopia.io/docs/installation/#macos-gui-installer)) oder `brew install kopiaui` | nichts, wenn Homebrew installiert ist: Das Skript installiert KopiaUI damit. Andernfalls KopiaUI in `/Applications`. Das Skript für Linux-Server läuft nicht auf macOS |
@@ -446,7 +446,9 @@ Jeder Ordner hat ein Menü mit diesen Einträgen:
 
 - **Fehler anzeigen**: nur, wenn der letzte Snapshot des Ordners einige Dateien nicht lesen
   konnte. Der Eintrag listet ihre Pfade und den Grund auf, einschließlich der von einer
-  Richtlinie ignorierten Fehler. Siehe [Warnungen](#warnungen), was damit zu tun ist.
+  Richtlinie ignorierten Fehler. Siehe [Warnungen](#warnungen), was damit zu tun ist. In dieser
+  Liste nimmt **Ausschließen** einen Pfad aus den nächsten Backups aus, **Alle ausschließen**
+  alle aufgelisteten Pfade.
 - **In Kopia bearbeiten**: eine Einstellung nur für diesen Ordner ändern.
 - **Deaktivieren**: Der Rechner sichert den Ordner nicht mehr, und dieser zeigt
   **Deaktiviert**. Seine Snapshots bleiben wiederherstellbar und verfallen mit der
@@ -607,9 +609,9 @@ Snapshot.
 
 ### Einen Rechner entfernen
 
-**Entfernen** löscht das Konto. Standardmäßig bleiben seine Snapshots im Repository: Ein später
-mit demselben `user@host` hinzugefügter Rechner sieht sie und stellt sie wieder her, so wird
-ein defekter Rechner ersetzt, und das gilt auch für seine Ordner. Aktivieren Sie
+**Entfernen** löscht das Konto. Standardmäßig bleiben seine Snapshots und Ordner im
+Repository. Ein später mit demselben `user@host` hinzugefügter Rechner findet sie wieder und kann
+sie wiederherstellen. So ersetzen Sie einen defekten Rechner. Aktivieren Sie
 **Auch alle seine Snapshots löschen**, um stattdessen die Snapshots und die Ordner zu
 löschen. Der Rechner kann das nicht selbst tun, und die Wartung gibt den Platz innerhalb von
 ein oder zwei Tagen frei.
@@ -673,7 +675,7 @@ ist. Löschen Sie diesen Snapshot also in der Kopia-Weboberfläche. Stellen Sie 
 des Rechners richtig. Der Ordner zeigt auf der Rechnerseite eine Markierung
 **Uhr vorgestellt**, mit einer Warnung, die dasselbe besagt.
 
-Die erste Prüfung nach dem Update auf diese Version erfasst die verspäteten Ordner. Ein
+Die erste Prüfung nach dem Update auf Version 1.6.0 oder neuer erfasst die verspäteten Ordner. Ein
 Rechner, der seine Verspätungs-E-Mails bereits erhalten hat, bekommt keine neue, auch nicht
 für einen Ordner, der nie gesichert wurde: Dieser zählt wie bisher ab dem letzten Backup des
 Rechners oder ab seinem Erstellungsdatum. Ein Rechner mit einem verspäteten Ordner, den die
@@ -857,7 +859,7 @@ Dies löscht das Repository-Volume und jedes darin enthaltene Backup.
 ## Fehlerbehebung
 
 **Ein Rechner bleibt bei Nie gesehen.** Ein Desktop hat noch keinen Ordner: Fügen Sie einen
-unter **Ordner** hinzu. Oder KopiaUI läuft darauf nicht: Es muss im Infobereich bleiben, mit
+auf der Seite des Rechners hinzu. Oder KopiaUI läuft darauf nicht: Es muss im Infobereich bleiben, mit
 aktiviertem **Launch At Startup** (das Skript aktiviert es). Oder der Rechner erreicht den
 Client-Port nicht: Prüfen Sie die Firewall seines Netzwerks und die Portweiterleitung, wenn
 NS8 hinter NAT steht. Ein Rechner, der schläft oder ausgeschaltet bleibt, erstellt ebenfalls
@@ -913,7 +915,8 @@ Die Prüfung protokolliert
 Zustand andauert. `active` bedeutet, dass der Server läuft, aber nicht antwortet.
 
 **Die Instanz ist nach einer Wiederherstellung oder einem Klonen angehalten.** Eine andere
-Instanz auf dem Knoten belegt den Client-Port. Ein Modul-Update lässt sie angehalten. Siehe
+Instanz auf dem Knoten belegt den Client-Port, oder das Repository liegt in einem S3-Bucket, den die
+Quelle vielleicht noch nutzt. Ein Modul-Update lässt sie angehalten. Siehe
 [Wiederherstellung](#wiederherstellung).
 
 **Protokolle.** Öffnen Sie in cluster-admin die Seite Systemprotokolle und filtern Sie nach der
@@ -936,7 +939,7 @@ Er zeigt den Start des Servers, jede Sitzung, die ein Rechner öffnet (`starting
 Rechner passiert: Ein Lesefehler, ein fehlgeschlagener Snapshot oder ein abgelehntes Passwort
 bleiben auf dem Rechner, in der Ausgabe von KopiaUI oder `kopia`. Eine abgelehnte Anmeldung
 hinterlässt auf dem Server überhaupt keine Zeile. Die Lesefehler des letzten Snapshots jedes
-Ordners finden Sie auf der Seite **Ordner** des Rechners.
+Ordners finden Sie auf der Seite des Rechners.
 
 Wenn eine Aktion des Moduls fehlschlägt, steht der Fehler von Kopia in der Ausgabe des ersten
 Befehls, in den Zeilen von `agent@kopia1`, nicht in den Zeilen des Servers.
