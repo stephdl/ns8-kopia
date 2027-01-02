@@ -146,7 +146,7 @@
         "enrollment_user_title": "Run it in the user session",
         "enrollment_user_description": "Run the command as the user who owns the files. Do not run it as administrator or as SYSTEM.",
         "enrollment_secret_title": "The command contains a password",
-        "enrollment_secret_description": "Never put the command in a GPO or in Intune in clear text. Anyone who reads it can read, restore and delete the backups of this machine, from anywhere. If it leaks, reset the password.",
+        "enrollment_secret_description": "Never put the command in a GPO or in Intune in clear text. Anyone who reads it can read and restore the backups of this machine, from anywhere. If it leaks, reset the password.",
         "url": "Server URL",
         "fingerprint": "Certificate fingerprint",
         "identity": "Identity",

@@ -169,5 +169,5 @@ Quand votre ordinateur est remplacé ou réinstallé, demandez une nouvelle comm
 administrateur.
 
 Le nouveau script redémarre KopiaUI s'il fonctionne. Il prend ainsi le nouveau mot de passe.
-Sous Windows, Debian, Ubuntu et Fedora, il installe aussi KopiaUI quand il manque. Exécutez-le,
+Comme la première fois, il installe aussi KopiaUI quand il manque. Exécutez-le,
 et vos anciennes sauvegardes réapparaissent dans KopiaUI.

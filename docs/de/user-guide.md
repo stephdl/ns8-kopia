@@ -169,6 +169,6 @@ kopia snapshot restore <snapshot id> /path/to/restore
 Wenn Ihr Computer ersetzt oder neu installiert wird, bitten Sie Ihren Administrator um einen
 neuen Befehl.
 
-Das neue Skript startet KopiaUI neu, wenn es läuft, damit es das neue Passwort übernimmt. Auf
-Windows, Debian, Ubuntu und Fedora installiert es KopiaUI außerdem, wenn es fehlt. Führen Sie
+Das neue Skript startet KopiaUI neu, wenn es läuft, damit es das neue Passwort übernimmt. Wie
+beim ersten Mal installiert es KopiaUI außerdem, wenn es fehlt. Führen Sie
 es aus, und Ihre alten Backups erscheinen wieder in KopiaUI.

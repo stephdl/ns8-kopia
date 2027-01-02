@@ -146,7 +146,7 @@
         "enrollment_user_title": "Execute-o na sessão do utilizador",
         "enrollment_user_description": "Execute o comando com o utilizador dono dos ficheiros. Não o execute como administrador nem como SYSTEM.",
         "enrollment_secret_title": "O comando contém uma palavra-passe",
-        "enrollment_secret_description": "Nunca ponha o comando em claro numa GPO nem no Intune. Quem o ler pode ler, restaurar e apagar as cópias desta máquina, a partir de qualquer lugar. Se for divulgado, reponha a palavra-passe.",
+        "enrollment_secret_description": "Nunca ponha o comando em claro numa GPO nem no Intune. Quem o ler pode ler e restaurar as cópias desta máquina, a partir de qualquer lugar. Se for divulgado, reponha a palavra-passe.",
         "url": "URL do servidor",
         "fingerprint": "Impressão digital do certificado",
         "identity": "Identidade",

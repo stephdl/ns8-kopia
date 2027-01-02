@@ -146,7 +146,7 @@
         "enrollment_user_title": "In der Sitzung des Benutzers ausführen",
         "enrollment_user_description": "Führen Sie den Befehl als der Benutzer aus, dem die Dateien gehören. Führen Sie ihn nicht als Administrator oder als SYSTEM aus.",
         "enrollment_secret_title": "Der Befehl enthält ein Passwort",
-        "enrollment_secret_description": "Legen Sie den Befehl nie im Klartext in einer GPO oder in Intune ab. Wer ihn liest, kann die Sicherungen dieses Rechners von überall lesen, wiederherstellen und löschen. Setzen Sie bei einem Leck das Passwort zurück.",
+        "enrollment_secret_description": "Legen Sie den Befehl nie im Klartext in einer GPO oder in Intune ab. Wer ihn liest, kann die Sicherungen dieses Rechners von überall lesen und wiederherstellen. Setzen Sie bei einem Leck das Passwort zurück.",
         "url": "Server-URL",
         "fingerprint": "Zertifikat-Fingerabdruck",
         "identity": "Identität",

@@ -161,6 +161,6 @@ kopia snapshot restore <snapshot id> /path/to/restore
 
 Cuando se sustituya o reinstale su equipo, pida a su administrador un comando nuevo.
 
-El script nuevo reinicia KopiaUI si está en ejecución, para que tome la contraseña nueva. En
-Windows, Debian, Ubuntu y Fedora también instala KopiaUI si falta. Ejecútelo, y sus copias
+El script nuevo reinicia KopiaUI si está en ejecución, para que tome la contraseña nueva. Como
+la primera vez, también instala KopiaUI si falta. Ejecútelo, y sus copias
 anteriores vuelven a aparecer en KopiaUI.

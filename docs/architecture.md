@@ -2,112 +2,116 @@
 
 **English** · [Français](fr/architecture.md) · [Español](es/architecture.md) · [Italiano](it/architecture.md) · [Deutsch](de/architecture.md)
 
-How ns8-kopia works inside. For the daily use of the module, see the
+How ns8-kopia works inside, for developers. For the daily use of the module, see the
 [admin guide](admin-guide.md).
+
+This page gives the main ideas and the reasons behind them. The special cases are explained in
+the code, next to the lines that handle them. Each section names the files to read.
+
+## Overview
+
+- Each machine runs Kopia and sends its backups to one Kopia server, on the NS8 node.
+- The server stores them in one repository: a local volume, or an S3 bucket.
+- The module state holds the settings, the machine accounts and the secrets. The module writes
+  them into Kopia. The folders to back up are Kopia policies, kept in the repository.
+- The machines start the backups. The module cannot start one, it can only notice that one is
+  missing.
+- Two timers watch over the backups: an hourly check that sends the alert mails, and a weekly
+  integrity check.
 
 ## Network
 
 ```mermaid
 flowchart LR
     subgraph Internet["Machines, anywhere"]
-        W[Windows<br/>KopiaUI]
-        L[Linux<br/>kopia CLI + timer]
-        M[macOS<br/>KopiaUI]
+        D["Windows, macOS, Linux desktop<br/>KopiaUI"]
+        L["Linux server<br/>kopia command + timer"]
     end
     A[Admin browser]
     subgraph NS8["NS8 node"]
-        T["Traefik :443<br/>Let's Encrypt"]
-        FW["firewall<br/>service kopiaN"]
-        subgraph Pod["rootless pod of kopiaN"]
-            K["kopia server start<br/>0.0.0.0:CLIENT_PORT<br/>module certificate"]
-        end
-        V[("volume<br/>kopia-repository")]
+        T["Traefik :443"]
+        FW["firewall"]
+        K["Kopia server<br/>client port"]
+        V[("repository")]
     end
-    W & L & M -- "HTTPS gRPC :51515<br/>pinned SHA256 fingerprint" --> FW --> K
-    A -- "https://host/<br/>admin web UI" --> T -- "https://127.0.0.1:CLIENT_PORT<br/>skip_cert_verify" --> K
+    D & L -- "port 51515<br/>pinned certificate" --> FW --> K
+    A -- "https://host/<br/>admin web UI" --> T --> K
     K --- V
 ```
 
-Machines connect straight to Kopia on its own public port, 51515 by default. They never go
-through Traefik: its 60 second read timeout cuts any backup longer than one minute, because
-Kopia keeps one gRPC stream for the whole backup.
+**Machines connect straight to Kopia**, on its own public port, 51515 by default. They do not go
+through Traefik, because Kopia keeps one connection open for the whole backup and Traefik cuts it
+after 60 seconds.
 
-On that port Kopia serves TLS with a module certificate, self-signed, valid 10 years. Machines pin
-its SHA256 fingerprint and ignore its dates, so its expiry does not stop the backups, and a host name change or a Let's Encrypt renewal never
-breaks them. Traefik serves only the admin web UI on 443, with Let's Encrypt if you ask for it. The
-same web UI also answers on the client port, behind the same admin login.
+**The client port uses a module certificate**, self-signed and valid for 10 years. Each machine
+checks its SHA256 fingerprint and nothing else. So a new host name, a Let's Encrypt renewal or
+the end of the 10 years does not stop the backups.
 
-Clients only connect outbound. On the NS8 side, the module opens the client port in the
-firewall. The port must be outside the NS8 port allocator range (20000 to 45000), so the
-allocator never hands it to another module.
+**Traefik serves only the admin web UI**, on port 443. The same web UI also answers on the client
+port, behind the same admin login.
+
+The client port must be outside the range 20000 to 45000. NS8 gives the ports of that range to
+other modules.
 
 ## Components
 
 ```mermaid
 flowchart TB
-    UI["Module UI<br/>Status, Machines, Settings,<br/>Policies, Alerts"] -- actions --> ACT
-    subgraph State["module state (backed up)"]
-        S1["secrets/kopia.env<br/>repository, admin, control passwords,<br/>S3 keys"]
-        S2["secrets/client-hashes.json<br/>scrypt hash per machine"]
-        S3["certs/client.pem<br/>client-key.pem, s3-ca.pem"]
-        S4["clients.json<br/>machine list, owner email"]
-        S5["alerts.json<br/>mails already sent"]
-        S6["policies.json<br/>machine and folder policies,<br/>copied at each backup"]
-    end
-    ACT["actions<br/>configure-module, add-client,<br/>reset-client-password, ..."] --> State
-    ACT --> APPLY["bin/kopia-apply-config"]
-    APPLY -- "users, ACLs, global policy" --> K[Kopia server]
-    T1["kopia-check.timer<br/>hourly"] --> CHECK["bin/kopia-check"]
-    CHECK -- "snapshot list --all" --> K
-    CHECK -- "stale backup mails" --> SMTP["cluster smarthost"]
-    T2["kopia-verify.timer<br/>Sunday 03:00"] --> VERIFY["bin/kopia-verify<br/>content verify,<br/>share set in Policies"]
-    VERIFY --> K
-    K --- REPO[("kopia-repository<br/>in the module backup")]
+    UI["Module UI"] -- actions --> STATE["Module state<br/>settings, accounts, secrets"]
+    STATE --> APPLY["kopia-apply-config"]
+    APPLY -- "accounts, access rules, global policy" --> K["Kopia server"]
+    K --- REPO[("repository<br/>volume or S3 bucket")]
+    CHECK["kopia-check<br/>hourly"] --> K
+    CHECK -- "alert mails" --> SMTP["cluster smarthost"]
+    VERIFY["kopia-verify<br/>weekly"] --> K
 ```
 
-The module state is the source of truth. Kopia keeps its users in the repository, but the
-repository can miss some: an account created while the backup copied the repository, or a
-backup taken before the repository was in it. So `kopia-apply-config` pushes the state into Kopia:
-it creates missing accounts with their stored hash, resets the ACLs if they drifted, and sets
-the global policy. It never deletes an account. Only `remove-client` does that. It runs after
-`configure-module`, `update-module` and a restore.
+### Module state
 
-The repository is a Kopia filesystem repository in the `kopia-repository` volume, or an S3
-repository when `REPOSITORY_BACKEND=s3`. It is created at the first `configure-module`, with
-the password generated by `create-module`. The
-server runs maintenance itself, under the fixed identity `server@kopia` set when the
-repository is created, so a host change does not stop it.
+| File in `state/` | Content |
+| --- | --- |
+| `secrets/kopia.env` | repository, admin and control passwords, S3 keys |
+| `secrets/client-hashes.json` | the password hash of each machine |
+| `certs/` | the module certificate and its key, the S3 certificate authority |
+| `clients.json` | the machines, with the email of their owner |
+| `alerts.json` | the alert mails already sent |
+| `policies.json` | a copy of the machine and folder policies, made at each backup |
 
-When more than 3 GB are free at creation, the volume gets a 1 GB file,
-`RESERVED-SPACE-delete-if-disk-full`. Deleting it gives Kopia room to finish its work when the
-disk is full. A full disk can damage a filesystem repository.
+The module state is the source of truth. Kopia keeps its accounts in the repository, but a
+restored repository can miss some. `bin/kopia-apply-config` puts them back: it creates the missing
+accounts from their hashes, resets the access rules and writes the global policy. It runs after
+`configure-module`, an update and a restore. It never deletes an account, only `remove-client`
+does.
+
+### Repository
+
+The first `configure-module` creates the repository, in the `kopia-repository` volume or in the
+S3 bucket. An existing repository is only connected, never wiped.
+
+The Kopia server runs the maintenance itself, under the fixed identity `server@kopia`. So a new
+host name does not stop it.
+
+A full disk can damage a local repository. When more than 3 GB are free, the volume gets a 1 GB
+file named `RESERVED-SPACE-delete-if-disk-full`. Deleting it gives Kopia the room to finish its
+work.
+
+Read `configure-module/40repository`.
 
 ### S3 mode
 
-`05validate_storage` first tries the new S3 settings in a throwaway container, with a
-temporary config file, before `10save` stores anything. Wrong keys, a wrong bucket or a bad
-certificate are refused there and the running server keeps its connection. A place without a
-repository is accepted only for the first one: once a repository exists, a new bucket or prefix
-must already hold it. `40repository` then connects with `kopia repository connect s3`, and
-creates the repository only at the first configuration, when Kopia answers that the place
-holds none. The S3 keys live in
-`secrets/kopia.env` as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, which Kopia reads, and
-a certificate authority in `certs/s3-ca.pem`. `kopia repository connect` copies all of it into
-`repository.config` in the `kopia-config` volume. That volume is not backed up, so a restore
-connects again from the state.
+- **New settings are tried before they are saved.** `05validate_storage` connects to the bucket in
+  a temporary container. Wrong keys or a wrong bucket are refused, and the running server keeps
+  its connection.
+- **A repository is never replaced by an empty one.** An empty bucket is accepted only for the
+  first configuration.
+- **The storage type is locked** once a repository exists. Moving it is a manual job, described in
+  the [admin guide](admin-guide.md#move-the-repository-by-hand).
+- **Two servers never share a bucket.** A clone or a restore stays stopped until the admin saves
+  its settings, because the source may still use the bucket.
 
-`state/.s3-connected` holds a hash of the flags, the keys and the authority used for the last
-connection. When it no longer matches, `40repository` stops the server and connects again. If
-that fails it starts the server with the previous connection. The cache size is saved with
-`kopia cache set`, and `kopia-restart-server` restarts the server when `CACHE_SIZE_GB` changed.
-
-`05validate_storage` refuses a change of `REPOSITORY_BACKEND` once a repository exists, unless
-the running server already uses the requested backend. That is how the manual move of the admin
-guide ends. A repository exists when the local volume holds `data/kopia.repository.f`, when
-`state/.s3-connected` is there, or when `restore-module` or `clone-module` wrote
-`state/.restored`. The clone of an S3 instance drops the copied `.s3-connected`, and
-`update-module` leaves an S3 instance without that file stopped, so it never starts on the
-bucket of its source before the admin saves its settings.
+`state/.s3-connected` marks an instance connected to its bucket. It holds a hash of the connection
+settings, so a change makes `40repository` connect again. Without this file, an update does not
+start the instance.
 
 ### Systemd units
 
@@ -116,283 +120,207 @@ All units are user units of the module.
 | Unit | Role |
 | --- | --- |
 | `kopia.service` | the rootless pod |
-| `kopia-server.service` | the `kopia server start` container |
-| `kopia-check.timer` | hourly, runs `bin/kopia-check`: server check, disk check, folder states, late and error mails, maintenance resume, S3 bucket check. Starts without the server |
-| `kopia-verify.timer` | Sunday 03:00, runs `bin/kopia-verify`: weekly integrity check |
-| `kopia-verify-snapshots.service` | started after a restore, runs `bin/kopia-verify --snapshots` |
+| `kopia-server.service` | the Kopia server, in that pod |
+| `kopia-check.timer` | hourly check, see [Alerts](#alerts). It runs without the server too, to report that it is down |
+| `kopia-verify.timer` | weekly check, see [Integrity check](#integrity-check) |
+| `kopia-verify-snapshots.service` | check of every snapshot, started after a restore |
 
-`configure-module` and `update-module` call `bin/kopia-restart-server`, since a restart cuts the
-running backups. It restarts the server when `kopia-server.service` is not active, or when the
-fingerprint in `state/.server-config` changed. The fingerprint is a SHA256 of `TRAEFIK_HOST`,
-`CLIENT_PORT`, `KOPIA_IMAGE` and `CACHE_SIZE_GB`, of `secrets/kopia.env` and `certs/client.pem`,
-and of `systemctl --user cat kopia.service kopia-server.service`, drop-ins included. Blank lines
-and comment lines of the units are dropped, so only a directive change counts. A file read by
-the server at start must join the fingerprint. It runs `systemctl --user daemon-reload` first,
-so systemd restarts with the unit files it hashed, even after an edit by hand. If the reload or a read fails, the script logs it and exits 1:
-it restarts nothing and keeps the old fingerprint, so the next run tries again. It writes the
-new fingerprint only after a successful restart. It restarts `kopia.service`, then starts
-`kopia-server.service`: one request for both units kills the pod while it starts. Version 1.5.3
-hashed no unit, so the first update from it restarts the server once.
+**A restart cuts the running backups**, so the module avoids it. `bin/kopia-restart-server` restarts
+the server only when it is stopped, or when something it reads at start has changed. It compares
+a hash of these files and settings with the one of the last start, in `state/.server-config`. If
+you add a file that the server reads at start, add it to that hash.
 
-`update-module.d/20restart` does nothing when `kopia.service` is not enabled. Only
-`configure-module` enables it, after the host is saved. So an update leaves stopped an instance
-never configured, a waiting clone or restore, and a server disabled by hand. It leaves an S3
-instance without `.s3-connected` stopped too. Otherwise it enables the timers, calls
-`kopia-restart-server` and runs `kopia-apply-config`.
+**An update never starts an instance that must stay stopped**: one not configured yet, a clone or
+a restore that waits for the admin, or a server disabled by hand. Only `configure-module` enables
+`kopia.service`. Read `update-module.d/20restart`.
 
 ## Machines
 
 ```mermaid
 sequenceDiagram
     actor Admin
-    participant UI as Module UI
     participant Mod as Module
     participant K as Kopia server
     actor User as Machine user
-    Admin->>UI: Add a machine (user, host, owner email)
-    UI->>Mod: add-client
-    Mod->>K: server user add user@host (password hash)
-    Mod-->>UI: enrollment commands with the password
-    Note over UI: shown once, copy it now
-    Admin->>User: give the script
-    User->>K: repository connect server<br/>--server-cert-fingerprint, --override-username/hostname
-    Note over User: password goes to the OS keyring
-    Note over User: desktop: the admin adds folders as policies<br/>server: the script backs up the home
-    loop every N hours (KopiaUI or systemd timer)
-        User->>K: snapshot create
+    Admin->>Mod: add a machine
+    Mod->>K: create the account user@host
+    Mod-->>Admin: enrollment command, shown once
+    Admin->>User: send the command
+    User->>K: run it: connect the machine
+    Note over Admin,User: desktop: the admin adds the folders<br/>server: the script backs up the home directory
+    loop on the schedule
+        User->>K: back up
     end
-    Mod->>K: hourly snapshot list --all
+    Mod->>K: check the backups every hour
     Mod-->>Admin: mail when a machine is late
 ```
 
-Each machine has its own account `user@host` and its own random password. The module keeps
-only the scrypt hash of that password. The password appears once, inside the enrollment
-script returned when the machine is added or its password reset.
+### Passwords
 
-The core keeps task output in Redis for about 8 hours. The UI sends the public key of an RSA
-key pair that lives only in the page, in the `public_key` field of `add-client` and
-`reset-client-password`. The action encrypts its output for that key, so only ciphertext lands
-in Redis and the password cannot be read back from there. Called from `api-cli` without
-`public_key`, the two actions return plain text. The UI does the same when the browser has no
-WebCrypto, which happens only when the page is not served over HTTPS.
+Each machine has its own account `user@host` and its own random password. The module keeps only a
+hash of it. The password appears once, in the enrollment command.
 
-A reset gives the same identity a new password. The machine finds its old snapshots after it
-runs the new script. Until then, the old password in its keyring stops working.
+NS8 keeps the output of each task in Redis for about 8 hours. To keep the password out of it, the
+UI sends a public key with `add-client` and `reset-client-password`, and the action encrypts its
+output for that key. Only the open page can read it. Without that key, the output is plain text.
+This is the case with `api-cli`, or when the page is not served over HTTPS.
+
+A reset gives a new password to the same account. The machine finds its old backups again once it
+runs the new command.
 
 ### Access control
 
-Default ACLs: a machine sees and creates only its own snapshots, and cannot delete any. It
-reads its policies, the host policy and the global policy. It can append content to the
-repository, which every backup needs. It cannot change any policy or its own account.
+| A machine can | A machine cannot |
+| --- | --- |
+| add backups to the repository | delete a backup directly |
+| see and restore its own backups | see the backups of another machine |
+| read its own policies and the global one | change a policy or its own account |
 
-This is why a desktop cannot pick its own folders. In KopiaUI, **New Snapshot** writes a
-policy, and the machine only reads its policies. The admin creates a policy for each folder
-instead, and KopiaUI snapshots every folder that has a policy.
+**The admin chooses the folders.** In KopiaUI, **New Snapshot** writes a policy, which a machine
+cannot do. So the admin creates one policy per folder, and KopiaUI backs up every folder that has
+one.
 
-Old snapshots still expire: after each snapshot the machine asks the server to apply the
-retention of the policy, and the server deletes them. A machine that stops backing up keeps
-its last snapshots.
+**Old backups still expire.** After each backup, the machine asks the server to apply the retention.
+A machine that stops backing up keeps its last backups.
 
-Anyone holding the script can read and restore the backups of that machine, from anywhere,
-but not delete them directly. This is no full guard: a machine sets the time of its own
-snapshots, so a stolen script can create fake ones that push the real ones out of the
-retention. The cluster backup, with its own retention, is the fallback.
+These rules have two limits:
 
-The ACLs protect the policies in the repository, not the machine itself. Its user can still
-leave out any folder with a `.kopiaignore` file, which never goes through the server. The
-same user can also stop KopiaUI or disconnect from the repository. The module cannot force a
-machine to back up, it can only notice it.
+- Anyone who has the enrollment command can read the backups of that machine. They can also send
+  fake backups with chosen dates, which push the real ones out of the retention. The cluster
+  backup is the protection against this.
+- The rules protect the repository, not the machine. Its user can stop KopiaUI, or leave out files
+  with a `.kopiaignore` file.
+
+The rules are in `bin/kopia-apply-config`.
 
 ## Alerts
 
-`kopia-check` runs every hour and computes the state of each folder of each machine with
-`folder_states()` in `kopia_module.py`. A folder is any path with a policy or a snapshot,
-incomplete snapshots included. Paths match exactly, as in Kopia: `C:\Users\X` and
-`c:\users\x` are two folders. A folder whose own policy has a manual schedule is disabled
-and never late. A manual schedule on the whole machine does not count.
+`bin/kopia-check` runs every hour. It finds the problems and sends one mail when a problem starts,
+and one when it is over. The [admin guide](admin-guide.md#alerts) lists every mail, who gets it and
+when.
 
-The age of an enabled folder is now minus the later of two dates: its newest usable snapshot,
-and `since`, the time `kopia-check` first saw the folder enabled. A usable snapshot is
-complete and ends at most 1 hour in the future. A later one comes from a wrong clock on the
-machine: it does not count for the age, the size or the errors, and the folder gets
-`clock_ahead` while that snapshot exists. The worst enabled folder gives the state of the
-machine. A machine without any usable snapshot is `never_seen` and counts from the day its
-account was created, so a desktop left without folders gets the late mails too. A machine
-whose folders are all disabled is never late and has the state `disabled`.
+### State of a machine
 
-`since` lives in `alerts.json`, under `folders`, and `kopia-check` is its only writer. The
-actions read it with the same defaults, so a folder that `kopia-check` has not seen yet counts
-from now everywhere. A disabled folder loses its `since`: enabled again, it gets a full delay.
-`kopia-check` cannot see a folder disabled then enabled, or removed then added again, between
-two runs. The old `since` then stays, and the folder can be late at once.
+Each folder has its own state. The worst enabled folder gives the state of the machine.
 
-Each machine has two records under `machines`, `owner` and `admin`. Each has `at`, the time
-of the last late mail to that role, and `folders`, the folders that role was told about. A
-folder leaves the list as soon as it is not late for that role anymore, with no mail. A role
-gets a late mail when one of its late folders is not in its list: at once without a record,
-otherwise no sooner than 24 hours after `at`. An `at` in the future is not trusted and does
-not hold back the mail. The mail names every folder late for that role, the new ones first,
-and all of them become told. It gives no age: the list shows the last backup of each folder.
-A role told about the whole machine, the empty path, counts as told about every folder still
-late at the run where the first backup shows up. These folders replace the empty path, with no
-mail. A machine that comes back from the admin
-level to the owner level gets no mail. If a folder crosses the admin level again later, the
-admins get a new mail. The back to normal mail goes out when no folder is late for the owner,
-to each role that has a record, and removes it.
+| State | Meaning |
+| --- | --- |
+| `ok` | every enabled folder has a recent backup |
+| `late` | a folder reached the owner threshold, 48 hours by default |
+| `late_admin` | a folder reached the admin threshold, 96 hours by default |
+| `never_seen` | no backup yet. The machine still gets late mails, counted from its creation |
+| `disabled` | all the folders are disabled. Never late |
+| `unknown` | Kopia did not give the list of backups or policies |
 
-A record exists only when that role got its late mail, so a refused owner never holds back
-the admins. The rules live in `kopia_alerts.py`, which imports no agent, SMTP or Kopia code.
-`kopia-check` saves the file after each mail that left. If it dies between the smarthost and
-that save, the last mail goes out again at the next run. A role without any address has no
-record: it gets its mail once an address is set. An owner who is also an admin gets the
-admins back mail only, and it clears both records. A mail to the admins counts as delivered
-when one of them accepted it. `send_mail()` logs the refused addresses.
+The age of a folder counts from its last backup, or from the first check that saw it enabled if
+that is later. So a new folder gets the whole delay before it is late. That first date is the
+`since` value of `alerts.json`.
 
-`alerts.json` sits on the same disk as the `kopia-repository` volume by default, so it can be
-full. A save never stops the run. When `alerts.json` cannot be written, `State` logs a warning,
-removes the partial `alerts.json.tmp`, and writes the same content to `kopia-alerts.json` in the
-runtime directory of the instance user: `XDG_RUNTIME_DIR`, or `/run/user/<uid>`. That directory
-is in memory, so the disk full mail is not sent again every hour. `State.load()` prefers that
-file, which exists only while it is newer, and ignores it when it is broken. The actions read it
-the same way and write nothing. The first save that works on `alerts.json` removes it. A reboot
-loses it: the state of `alerts.json` comes back, and one mail can be sent again. When neither
-file can be written, the run goes on and logs it, and the mails of that run can repeat at the
-next run.
+A backup dated more than 1 hour in the future does not count: the clock of the machine is wrong.
+The folder is marked `clock_ahead`.
 
-A file without a top level `folders` key comes from an older version. On that first run,
-before any mail, each `since` is the last usable snapshot of the folder. A folder without one
-counts from now, except on a machine that has a record. There it counts from the newest usable
-snapshot of the machine, disabled folders included, or from the creation date without any:
-the date the old version counted from. The actions read the file with the same rule. Each
-existing record gets the folders late for its role now, and keeps its `at`. A machine
-already warned gets no new mail. A machine wrongly shown as on time gets its late mails. Old
-values convert on read: `"ok"` gives no record, `"owner"` the owner record, `"admin"` both,
-with `at` set to the time of the conversion. When `policy list` fails, nothing is evaluated,
-no mail goes out, `since` and the records stay as they are, and the next run is still the
-first one. An older module version cannot read the new format.
+Files that could not be read do not make a machine late. They are followed apart, with their own
+mails.
 
-Read errors are tracked apart, under `errors` in `alerts.json`. A machine is in errors when
-the newest usable snapshot of one of its enabled folders has a non zero `stats.errorCount`.
-Kopia stores the path and reason of each error in `rootEntry.summ.errors` of the manifest,
-so `snapshot list` gives everything without opening the snapshot. That list also holds the
-errors a policy ignores, with nothing to tell them apart, so the count comes from
-`stats.errorCount` only. The owner and the admins get
-one mail when the machine goes into errors and one when it is clean again.
+Read `folder_states()` and `client_reports()` in `kopia_module.py`.
 
-`kopia-check` runs in this order:
+### Steps of the check
 
-1. If `kopia.service` is not enabled, it stops there and writes nothing. This covers an
-   instance never configured, a waiting clone and a waiting restore. The test comes before
-   any port test: on a waiting clone the port answers 401, but for the source instance. A
-   warning asks to save the settings when `kopia-server.service` runs anyway.
-   `update-module.d/20restart` stops at the same test, so a module update starts no such instance.
-2. If the server root does not answer 401, it waits with `wait_server()`: 60 tries 2 seconds
-   apart, about 2 minutes when the port refuses, longer when the connection hangs. A normal
-   restart fits in it.
-3. It reads `alerts.json` and the settings, after the wait.
-4. It sends the server down or back mail.
-5. It checks the disk, with the server up or down.
-6. With the server down it stops there, exit 0, and saves nothing but `server_up` and `disk_full`. An old file is not
-   converted, and no `folders` key is created, so the next run with the server is still the
-   first one. The stale maintenance pause also waits for the server.
-7. With the server up: maintenance resume, S3 bucket check, machines, then a full save.
+1. Stop if `kopia.service` is not enabled: the instance is stopped on purpose.
+2. Wait about 2 minutes if the server does not answer, so a normal restart sends no mail.
+3. Check the server, then the disk.
+4. Stop if the server is down. Nothing is known about the machines, so their state does not
+   change.
+5. Resume a maintenance left paused by a failed cluster backup.
+6. Check the S3 bucket, then the machines.
 
-`kopia-check.service` has `After=kopia-server.service` and no `Requisite=`, so it runs without
-the server. Both verify units keep `Requisite=`: they need the server, and a failed command
-there would send a false "verification failed" mail.
+### No mail lost, no mail repeated
 
-`server_up` and `storage_reachable` follow one rule, `admin_mail_due()` in `kopia_alerts.py`.
-`false` means the admins were told. A missing key is `true`. Without admin recipients the key
-goes back to `true`, "not told", and no mail goes out, so the mail leaves once an admin is set.
-Otherwise a mail goes out when the state differs from the stored one, and the new state is
-saved only once a mail was accepted. A refused mail is tried again at the next run. A back
-mail never waits for admins: nobody was told about the problem. A `storage_reachable: false`
-written by an older version, which saved it with or without a mail, counts as told when admins
-are set.
+`alerts.json` records who was told about what. Three rules apply to it:
 
-`disk_full` follows the same rule, with `false` as the normal value. The disk is the
-`kopia-repository` volume, or `kopia-cache` in S3 mode, read with `podman volume inspect` and
-`statvfs`, so no container is needed. A bound volume is read at its device. Both levels compare
-`percent` of `disk_usage()`, rounded to one decimal as the Status page shows it. The disk is full
-from 85 %, normal under 80 %, and keeps its stored value in between: `disk_full()` in
-`kopia_alerts.py`. A missing key is `false`, and a normal disk does not add it. When the volume
-cannot be read, or its total is 0, `disk_usage()` gives `None`: no mail, and the key stays as
-it is, even without admins. No reminder goes out while the disk stays full: the check logs an
-error each run instead. The threshold comes from `km.DISK_WARNING_PERCENT`, which `get-health`
-also gives to the Status page.
+- **A mail is recorded only once the smarthost accepted it.** A refused mail is tried again at the
+  next check.
+- **The owner and the admins have separate records.** A wrong owner address never holds back the
+  mail to the admins.
+- **Only `kopia-check` writes the file.** The actions read it.
 
-In S3 mode the check also reads one small blob of the bucket through the server. When that
-read fails, it asks the server status again: if the server stopped meanwhile, the bucket state
-stays as it is and no mail goes out.
+The file sits on a disk that can be full, which is when the disk mail matters most. If it cannot be
+written, its content goes to a file in memory, so the same mail does not leave every hour.
 
-Mails go through the cluster smarthost, from `noreply@<host>` unless a sender is set. Kopia
-native notification profiles are not used: they verify the SMTP server certificate and fail
-against a smarthost with a self-signed one.
+The disk alert starts at 85 % and ends under 80 %. The gap avoids a mail every hour when the disk
+stays around one value.
+
+The mails go through the cluster smarthost. The notifications of Kopia itself are not used: they
+fail with a smarthost that has a self-signed certificate.
+
+The rules are in `kopia_alerts.py`, which has no other dependency, and are tested in
+`tests/unit/test_alerts.py`.
 
 ## Integrity check
 
-`kopia-verify` runs every Sunday at 03:00. It always checks the index and that every pack
-exists, then downloads and checks the share of data set in `verify_percent`. It stops after
-6 days and 23 hours, just before the next weekly run, and records the run as not finished.
+`bin/kopia-verify` runs every Sunday at 03:00. It checks that no data file is missing, then
+downloads and checks a share of the data, set in `verify_percent`. It stops just before the next
+weekly run if it is not finished, and records it.
 
-With `--snapshots` it walks every snapshot tree instead (`kopia snapshot verify`). This runs
-once after a restore: a snapshot that ended while the backup copied the repository can miss
-data in the restored copy, and only a walk of the snapshots finds it.
+After a restore, it runs once with `--snapshots` and reads the tree of every snapshot instead. A
+backup that ended while the cluster backup was running can miss data in the restored copy, and only
+this check finds it.
 
 ## Backup and restore
 
-The module backup holds `state/secrets`, `state/certs`, `state/clients.json`,
-`state/alerts.json`, `state/policies.json` and the `kopia-repository` volume
-([state-include.conf](../imageroot/etc/state-include.conf)). It leaves out the reserved space
-file and the `*.tmp.*` blobs Kopia is still writing
-([state-exclude.conf](../imageroot/etc/state-exclude.conf)).
+The cluster backup holds the files of the module state and the `kopia-repository` volume. The list
+is in [state-include.conf](../imageroot/etc/state-include.conf). The admin can leave the repository
+out. In S3 mode it is always out, since it is in the bucket.
 
-The core gives no switch to leave a volume out at run time, but it calls `module-dump-state`
-before it reads `state-exclude.conf`. So `module-dump-state` rewrites that file in the install
-directory at each backup: with `BACKUP_REPOSITORY=False` it adds
-`volumes/kopia-repository/data`, otherwise it drops that line. `update-module` brings back
-the shipped file, and the next backup writes it again. `transfer-state` uses its own rsync
-rules, so clone and move always copy the volume.
+Before the backup, `bin/module-dump-state` does three things:
 
-`module-dump-state` also saves every policy but the global one to `state/policies.json`, with
-`kopia policy export`. Folder policies live in the repository, and without them a desktop has
-nothing to back up.
+1. It writes `state-exclude.conf` again, to keep the repository in or out. NS8 has no option for
+   this.
+2. It saves the machine and folder policies to `policies.json`. They live in the repository, and
+   without them a desktop has nothing to back up.
+3. It pauses the Kopia maintenance when the repository is in the backup. The maintenance deletes
+   files, which would break the copy. The machines can go on with their backups: they only add
+   files.
 
-Kopia maintenance rewrites indexes and deletes packs, which would break restic while it reads
-the volume. So when the volume is in the backup, `module-dump-state` pauses the maintenance and
-`module-cleanup-state` resumes it after. If the backup fails before the cleanup, `kopia-check`
-resumes a pause older than 24 hours. The machines keep backing up during the backup: Kopia
-packs never change once written.
+After the backup, `bin/module-cleanup-state` resumes the maintenance. If the backup failed,
+`kopia-check` resumes it after 24 hours.
 
-In S3 mode `module-dump-state` always leaves the volume out and never pauses the maintenance:
-the repository is in the bucket and restic does not read it.
+A restore brings back the state and the repository, then `kopia-apply-config` creates the machine
+accounts again. If the repository was not in the backup, it also imports the saved policies. The
+machines reconnect without any change.
 
-`restore-module` restores the state and the volume, then `kopia-apply-config` creates the
-machine accounts again from their hashes and imports the saved policies the repository lacks:
-all of them after a backup without the repository. `kopia-verify-snapshots.service` then
-checks every snapshot. The client port is kept: when another instance on the node holds it,
-the restored instance stays stopped. `clone-module` follows the same rule. In S3 mode both
-stay stopped on any node, since the source may still write to the same bucket.
+A restore or a clone keeps the client port of its source. If another instance of the node uses that
+port, the new one stays stopped. In S3 mode it always stays stopped, as explained in
+[S3 mode](#s3-mode).
 
 ## Actions
 
+Each action checks its input with the `validate-input.json` next to it, when it takes one. The
+settings are in
+[configure-module/validate-input.json](../imageroot/actions/configure-module/validate-input.json).
+
 | Action | Purpose |
 | --- | --- |
-| `create-module` | generate the repository and control passwords and the module certificate |
-| `configure-module` | settings, then repository creation and `kopia-apply-config` |
-| `get-configuration` | settings, never a password |
-| `add-client` | create `user@host`, return the scripts with the password |
-| `reset-client-password` | new password, return the new scripts |
-| `get-client-enrollment` | URL, fingerprint and identity, without the password |
-| `list-clients` | machines with last backup, `folder_count`, `total_size` of the last usable snapshot of each enabled folder, `error_count`, and the state of the worst enabled folder: `ok`, `late`, `late_admin`, `never_seen` without any usable snapshot, or `unknown` when `snapshot list` or `policy list` fails. A machine with at least one folder, all disabled, is `disabled`, with or without a backup |
-| `list-client-folders` | folders of a machine, with `state` (`ok`, `late`, `late_admin` or `disabled`), `clock_ahead`, and the date, the size and the read errors of their last usable snapshot (1000 listed at most, errors ignored by a policy included). It reads `alerts.json` and never writes it |
-| `remove-client` | remove the account, and its snapshots with `delete_snapshots` |
-| `count-snapshots` | count the snapshots left for a `user@host`, before it is added again |
-| `get-health` | server, disk use (the cache disk in S3 mode) with the alert threshold `warning_percent`, or `null` when unreadable, last integrity check, and the S3 bucket with whether it answers |
-| `send-test-mail` | send a test mail to `recipient` through the smarthost |
-| `restore-module` | restore the state, recreate the accounts, check the snapshots. In S3 mode it waits stopped for a save |
-| `clone-module` | start a cloned instance unless its port is taken. In S3 mode it always waits stopped for a save |
+| **Module** | |
+| `create-module` | create the passwords and the module certificate |
+| `configure-module` | save the settings, create or connect the repository, start the server |
+| `get-configuration` | give the settings, never a password |
+| `get-health` | give the state of the server, the disk, the S3 bucket and the last integrity check |
+| `send-test-mail` | send a test mail |
+| `restore-module`, `clone-module` | start the restored or cloned instance, or leave it stopped |
 | `destroy-module` | close the client port in the firewall |
-
-Each action validates its input with a `validate-input.json` next to it. All configuration
-fields are in [configure-module/validate-input.json](../imageroot/actions/configure-module/validate-input.json).
+| **Machines** | |
+| `list-clients` | list the machines with their state, last backup, size and errors |
+| `add-client` | create a machine and give its enrollment command |
+| `reset-client-password` | give a new password and a new enrollment command |
+| `get-client-enrollment` | give the URL, the fingerprint and the identity, without the password |
+| `set-client-owner` | change the email of the owner |
+| `count-snapshots` | count the snapshots left under a name, before it is used again |
+| `remove-client` | remove the account, and its snapshots if asked |
+| **Folders** | |
+| `list-client-folders` | list the folders of a machine with their state, last backup and errors |
+| `add-client-folder` | add a folder to back up |
+| `disable-client-folder` | stop the backups of a folder and keep its snapshots |
+| `enable-client-folder` | start them again |
+| `set-client-excludes` | set what a folder leaves out of its backups |
+| `remove-client-folder` | remove a folder and all its snapshots |
