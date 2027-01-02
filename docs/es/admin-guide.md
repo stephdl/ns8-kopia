@@ -457,103 +457,57 @@ El administrador ve las instantáneas de todos los equipos en la interfaz web de
 
 ## Excluir archivos y carpetas
 
-Una exclusión es una regla que indica a Kopia que omita ciertos archivos o carpetas. Durante una
-instantánea, Kopia recorre la carpeta, y cuando un nombre coincide con una regla lo omite, con
-todo lo que contiene si es una carpeta. Las reglas usan la sintaxis de gitignore, una regla por
-línea:
+Una exclusión es una regla que indica a Kopia que omita algunos archivos o carpetas, con todo su
+contenido. Las reglas usan la sintaxis de gitignore, una regla por línea:
 
 - `*.iso` omite todos los archivos `.iso`, en cualquier lugar;
 - `Downloads/` omite todas las carpetas llamadas `Downloads`, en cualquier nivel;
 - `/Downloads/` omite solo la carpeta `Downloads` del nivel superior de la carpeta copiada;
 - `**/.local/share/containers` omite esta ruta a cualquier profundidad.
 
-Hay tres formas de excluir algo.
+Una regla nueva solo se aplica a las próximas instantáneas. Los archivos ya guardados permanecen en las
+instantáneas anteriores hasta que la retención las elimina.
 
-1. **Todos los equipos**: la página **Políticas** del módulo. **Mostrar los patrones
-   integrados**, bajo el campo **Patrones excluidos**, enumera las reglas que el módulo aplica
-   siempre, entre ellas `repository.config.kopia-password`, el archivo donde un cliente Linux
-   guarda su contraseña. Es de solo lectura, y las actualizaciones del módulo la mantienen al
-   día. Una regla integrada no se puede desactivar. Añada sus propias reglas en el campo
-   **Patrones excluidos**, que empieza vacío. Por ejemplo, `**/*.iso` omite las imágenes de
-   disco.
-2. **Una carpeta**: en la página del equipo, haga clic en las exclusiones de una carpeta, o en
-   **Exclusiones** en su menú. Elija **Una ruta de esta carpeta** y escriba el resto de la ruta,
-   como `Videos` para `/home/anna/Videos`, para dejar fuera ese archivo o carpeta. O elija **Un
-   nombre o patrón, en cualquier lugar de esta carpeta**, como `*.iso` o `node_modules`, para
-   omitirlo a cualquier profundidad en esta carpeta. Las reglas de la primera forma se siguen
-   aplicando además. Las demás carpetas del equipo no se ven afectadas.
-3. **En el equipo**: un archivo `.kopiaignore` en la carpeta copiada, o en cualquier carpeta que
-   haya dentro. Se aplica a su carpeta y a todo lo que contiene, además de las reglas de la
-   página Políticas. Para un equipo que copia `C:\Users\anna\Documents`, el archivo va en esa
-   carpeta, no en la carpeta personal que está por encima. Es la única forma que tiene el usuario
-   de un equipo de excluir algo, ya que el equipo no puede cambiar sus políticas. La
+### Dónde añadir una regla
+
+1. **Para todos los equipos**: en la página **Políticas**, en el campo **Patrones excluidos**. Por
+   ejemplo, `**/*.iso` omite las imágenes de disco.
+2. **Para una carpeta**: en la página del equipo, haga clic en las exclusiones de la carpeta, o en
+   **Exclusiones** en su menú. Elija **Una ruta de esta carpeta** para dejar fuera un solo archivo o
+   carpeta, como `Videos` para `/home/anna/Videos`. Elija **Un nombre o patrón** para omitir un nombre
+   como `node_modules` a cualquier profundidad de esta carpeta.
+3. **En el equipo**: en un archivo `.kopiaignore`, en la carpeta copiada o en cualquiera de sus
+   subcarpetas. Es la única forma para el usuario de un equipo. La
    [guía del usuario](user-guide.md#dejar-archivos-fuera) se lo explica.
 
-Kopia no suma las reglas de las políticas global, de equipo y de carpeta: la política más
-específica que tenga una lista la usa sola. Por eso el módulo escribe la lista completa en cada
-carpeta que tiene reglas propias: las reglas integradas, las de todos los equipos y después las
-suyas. Las vuelve a escribir cada vez que guarda la página Políticas.
+Las reglas se suman: una carpeta omite lo que dicen las reglas integradas, las reglas de todos los
+equipos y las suyas propias.
 
-No edite la lista **Ignore Files** (ignorar archivos) del editor de políticas de Kopia, que se
-abre con **Editar en Kopia**: el módulo la reescribe la próxima vez que se guarda. Una regla
-añadida ahí por una versión anterior se incorpora a la carpeta en la primera actualización, y una
-regla definida para todo el equipo pasa a cada una de sus carpetas. Esa regla aparece con una
-etiqueta **Regla** y se conserva exactamente como estaba: solo se puede quitar. El módulo no
-puede distinguir una regla antigua de todos los equipos que quedó en la política de una carpeta
-de una definida para esa carpeta, así que la conserva como regla de la carpeta. Quítela ahí si ya
-no la quiere.
+No modifique la lista **Ignore Files** en la interfaz web de Kopia: el módulo la reescribe. Una regla
+puesta ahí con una versión anterior se muestra con la etiqueta **Regla**. Solo puede quitarla.
 
-En Windows, las reglas predeterminadas omiten además los archivos que Windows y las aplicaciones
-en ejecución mantienen bloqueados durante una sesión. Kopia no puede leerlos sin una instantánea
-de volumen, que necesita derechos de administrador, así que cada instantánea terminaría con
-errores de lectura en ellos:
+### Reglas integradas
 
-```
-[nN][tT][uU][sS][eE][rR].[dD][aA][tT]*
-[uU][sS][rR][cC][lL][aA][sS][sS].[dD][aA][tT]*
-**/AppData/Local/Microsoft/Windows/WebCache/
-**/AppData/Local/Microsoft/Windows/WebCacheLock.dat
-**/AppData/Local/Packages/*/Settings/
-**/AppData/Local/Packages/*/SystemAppData/
-**/AppData/Local/Packages/**/EBWebView/
-**/AppData/Local/Comms/UnistoreDB/
-**/AppData/Roaming/kopia-ui/
-```
+El módulo aplica siempre su propia lista de reglas, y sus actualizaciones la mantienen al día. No se
+pueden desactivar. Para leerlas, haga clic en **Mostrar los patrones integrados** en la página
+**Políticas**. Omiten:
 
-Las dos primeras son las ramas del registro del usuario, `NTUSER.DAT` y `UsrClass.dat`, con sus
-registros de transacciones. Una restauración recupera los archivos del perfil, no sus ajustes del
-registro. Kopia distingue mayúsculas y minúsculas en las reglas, así que los corchetes cubren
-ambos casos. Las demás son la caché del motor web de Windows, los ajustes y el registro privado
-de cada aplicación de la Store, los datos WebView2 de aplicaciones de la Store como Teams y los
-widgets, la base de datos local de la sincronización de Correo, Calendario y Contactos de
-Windows, que Windows reconstruye desde el servidor, y el perfil de KopiaUI. Sirven para la copia
-de un perfil y de `C:\Users`.
+- las cachés, las carpetas temporales, la papelera, `node_modules` y los archivos de intercambio de
+  Windows;
+- en Windows, los archivos bloqueados durante una sesión: el registro del usuario, las cachés web y los
+  datos de algunas aplicaciones de la Store y de Correo de Windows;
+- en Linux, las capas de imágenes de los contenedores rootless de Podman y Docker, y la caché de las
+  aplicaciones Flatpak;
+- el archivo donde un cliente Linux guarda su contraseña.
 
-En Linux, las reglas predeterminadas omiten las capas de imagen de los contenedores rootless, que
-el usuario no puede leer, y la caché de las aplicaciones Flatpak:
+Kopia omite también cualquier carpeta que contenga un archivo `CACHEDIR.TAG`.
 
-```
-**/.local/share/containers/storage/overlay*/
-**/.local/share/containers/storage/vfs*/
-**/.local/share/docker/overlay2/
-**/.local/share/docker/vfs/
-**/.var/app/*/cache/
-```
+Dos cosas que conviene saber:
 
-Los archivos de las capas de imagen pertenecen a los ID de usuario de los contenedores, así que
-cada instantánea terminaría con errores de permisos. Los volúmenes de Podman y Docker siguen en
-la copia, ya que contienen datos del usuario. Un volumen cuyos archivos pertenecen a un usuario
-de contenedor sigue dando errores de permisos: exclúyalo en la página Políticas si no necesita
-copia. Estas son las ubicaciones predeterminadas en todas las distribuciones. Un almacenamiento
-movido con `XDG_DATA_HOME`, el `storage.conf` de Podman o el `data-root` de Docker necesita su
-propia regla en la página Políticas.
-
-**Ignore Well-Known Cache Directories** (ignorar los directorios de caché conocidos) está
-activado de forma predeterminada: Kopia omite cualquier carpeta que contenga un archivo
-`CACHEDIR.TAG`.
-
-Una exclusión solo se aplica a las instantáneas siguientes. Los archivos ya guardados permanecen
-en las instantáneas anteriores hasta que la retención las elimina.
+- Una restauración recupera los archivos de un perfil de Windows, no sus ajustes del registro.
+- Los volúmenes de Podman y Docker permanecen en la copia, porque contienen datos del usuario. Si un
+  volumen da errores de permisos, exclúyalo. Si ha movido el almacenamiento de los contenedores a otra
+  carpeta, añada una regla para sus capas de imágenes.
 
 ## Gestionar equipos
 
@@ -584,19 +538,12 @@ administrador ve todos los equipos en la interfaz web de Kopia en `https://<host
 
 ## Alertas
 
-`kopia-check` se ejecuta cada hora. Sin destinatarios administradores, solo los propietarios
-reciben los correos de retraso, y nadie recibe los fallos de verificación ni los correos de
-servidor, disco o almacenamiento S3. Los correos de servidor, disco y almacenamiento S3 esperan
-entonces: salen en la primera comprobación posterior a definir un destinatario administrador, si
-el problema persiste.
+El módulo comprueba los equipos, el servidor y el disco cada hora. Envía un correo cuando empieza un
+problema y otro cuando termina, no un correo por hora.
 
-Cada carpeta se comprueba por separado. Una carpeta cuenta desde su última copia, o desde la
-primera comprobación que la vio activada si es posterior. Así, una carpeta nueva, o reactivada,
-dispone de todo el plazo antes de tener retraso. Una carpeta desactivada no cuenta nunca. La
-carpeta con más retraso determina el estado del equipo. Un equipo que nunca ha hecho una copia
-cuenta desde el día en que se creó su cuenta. Un equipo de escritorio sin carpetas no copia nada,
-así que también recibe los correos de retraso. Un equipo con todas las carpetas desactivadas no
-tiene retraso nunca.
+Indique al menos un destinatario administrador en la página Alertas. Sin él, solo los propietarios
+reciben correos sobre sus equipos, y nadie se entera de un problema del servidor, del disco, del
+almacenamiento S3 o de la comprobación de integridad.
 
 | Correo | Asunto (en inglés) | Se envía a | Cuándo |
 | --- | --- | --- | --- |
@@ -616,73 +563,51 @@ tiene retraso nunca.
 | Disco de caché normal | `Cache disk back to normal on <host>` | destinatarios administradores | ese disco vuelve a estar por debajo del 80 % |
 | Prueba | `Kopia test mail from <host>` | la dirección escrita en la página Alertas | el administrador hace clic en "Enviar correo de prueba" |
 
-Un correo de retraso enumera las carpetas con retraso con su última copia, primero las nuevas y
-después las demás. El correo de los administradores da además la dirección del propietario.
-Muestra 10 carpetas como máximo y después el número de las restantes. Sale un correo cuando una
-carpeta empieza a tener retraso, nunca uno por ejecución. Si otra carpeta empieza a tener retraso
-mientras el equipo aún lo tiene, el propietario y los administradores reciben cada uno un correo
-nuevo, no antes de 24 horas después del último. Un equipo que pasa del nivel de administradores
-al nivel de propietario no recibe ningún correo. Si una carpeta vuelve a alcanzar más tarde el
-nivel de administradores, estos reciben un correo nuevo. Después de un correo sobre el equipo
-completo, que nunca había hecho copias, las carpetas que sigan con retraso en su primera copia no
-reciben ningún correo nuevo.
+Los correos pasan por el smarthost del clúster, en el idioma elegido en la página Alertas. Sin smarthost
+no sale ningún correo, pero las páginas Equipos y Estado siguen mostrando los estados.
 
-Una copia con fecha de más de 1 hora en el futuro se debe a un reloj erróneo en el equipo. No
-cuenta: cuenta la copia anterior, y el correo de retraso lo indica junto a la carpeta. Esto dura
-hasta que llegue esa fecha, así que borre esa instantánea en la interfaz web de Kopia. Corrija
-antes el reloj del equipo. La carpeta muestra una etiqueta **Reloj adelantado** en la página del
-equipo, con un aviso que dice lo mismo.
+### Cuándo tiene retraso un equipo
 
-La primera comprobación después de actualizar a la versión 1.6.0 o posterior registra las carpetas con retraso.
-Un equipo que ya recibió sus correos de retraso no recibe ninguno nuevo, tampoco por una carpeta
-que nunca se copió: cuenta desde la última copia del equipo, o desde su fecha de creación, como
-antes. Un equipo con una carpeta con retraso que la versión anterior no detectó, porque otra
-carpeta estaba al día, recibe sus correos de retraso en esa comprobación.
+Cada carpeta se comprueba por separado, y la que tiene más retraso da el estado del equipo.
 
-El propietario y los administradores son independientes. Si el smarthost rechaza la dirección del
-propietario, los administradores reciben igualmente su correo, y a la inversa. Un correo
-rechazado se vuelve a intentar en cada comprobación horaria, solo para el propietario o los
-administradores que no lo recibieron. Un propietario que además es destinatario administrador
-recibe un solo correo de vuelta a la normalidad. Para un equipo sin dirección de propietario, el
-correo de retraso del propietario sale cuando se define una.
+- Una carpeta cuenta desde su última copia. Una carpeta nueva, o activada de nuevo, cuenta desde la
+  primera comprobación que la ve, así que dispone de todo el plazo.
+- Una carpeta desactivada nunca tiene retraso.
+- Un equipo que nunca hizo una copia cuenta desde el día en que se creó su cuenta. Por eso un equipo de
+  escritorio sin carpetas también recibe los correos de retraso.
+- Una copia fechada más de 1 hora en el futuro no cuenta, y la carpeta muestra **Reloj adelantado**. Corrija
+  primero el reloj del equipo y después borre esa instantánea en la interfaz web de Kopia.
 
-Un correo rechazado solo para algunos destinatarios llega igualmente a los demás. Las direcciones
-rechazadas quedan en el registro de `kopia-check`, y los administradores no vuelven a recibir ese
-correo. Un propietario que además es destinatario administrador es la excepción: si se rechazó la
-dirección del propietario, se vuelve a intentar con el propietario en la siguiente comprobación.
-Muchos smarthosts aceptan primero un correo y lo devuelven más tarde. El módulo no puede ver esa
-devolución: revise el smarthost.
+Un correo de retraso enumera hasta 10 carpetas con retraso. Si después otra carpeta se retrasa, sale un
+correo nuevo, como pronto 24 horas después del anterior.
 
-Una copia que omite archivos sigue contando como copia. Un archivo abierto en otro programa, una
-carpeta sin permiso de lectura o un Mac sin acceso total al disco provocan esos errores. El equipo
-muestra entonces una etiqueta roja de errores en la página Equipos, en lugar del OK verde. Un
-estado Con retraso o Con mucho retraso permanece a su lado. Un clic en la etiqueta abre las
-carpetas del equipo, o directamente los errores cuando solo una carpeta los tiene. "Mostrar
-errores" en el menú de una carpeta enumera cada archivo y el motivo, con un cuadro de búsqueda.
-Solo cuenta la copia más reciente de cada carpeta, y una carpeta desactivada no cuenta. Un archivo
-que falla en todas las copias mantiene el equipo con errores hasta que se excluya o se corrija.
-Consulte [Excluir archivos y carpetas](#excluir-archivos-y-carpetas).
+### Copias con errores
 
-Cuando el servidor Kopia no responde, la comprobación primero lo espera, unos 2 minutos, para que
-un reinicio normal no genere ningún correo. Si sigue sin responder, los administradores reciben un
-correo. La comprobación entonces no mira nada más: los equipos, las carpetas y el bucket S3
-conservan su estado hasta que el servidor vuelve a responder. Un servidor que está en ejecución
-pero no responde también cuenta como caído. Los correos de servidor y de almacenamiento S3 se
-reintentan en cada comprobación hasta que uno sale. Si se quitan todos los destinatarios
-administradores después de ese correo, el módulo olvida que se envió, y no sale ningún correo de
-recuperación.
+Una copia que omite archivos sigue contando como copia. Las causas habituales son un archivo abierto en
+otro programa, una carpeta que el usuario no puede leer o un Mac sin acceso total al disco.
 
-La comprobación de disco lee el volumen `kopia-repository`, o el volumen `kopia-cache` en modo S3.
-En un disco adicional lee ese disco. Se ejecuta incluso con el servidor caído. Usa el porcentaje
-que muestra la página Estado, redondeado a un decimal. El correo de recuperación espera hasta que
-el disco esté por debajo del 80 %, así que un disco que oscila en torno al 85 % no envía un correo
-cada hora. Un disco que la comprobación no puede leer no envía nada y conserva su estado. Los
-correos de disco se reintentan en cada comprobación hasta que uno sale, igual que los del
-servidor. No sale ningún recordatorio mientras el disco siga lleno: la comprobación lo anota en el
-registro cada hora.
+El equipo muestra una etiqueta roja con el número de errores en la página Equipos. Haga clic en ella para
+ver cada archivo y el motivo. Solo cuenta la copia más reciente de cada carpeta activada. Un archivo que
+falla en todas las copias mantiene el equipo con errores hasta que lo corrija o lo excluya, consulte
+[Excluir archivos y carpetas](#excluir-archivos-y-carpetas).
 
-Los correos pasan por el smarthost del clúster, en el idioma elegido en la página Alertas. Sin un
-smarthost no sale ningún correo, y los estados siguen visibles en las páginas Equipos y Estado.
+### Servidor y disco
+
+- **Servidor**: la comprobación espera unos 2 minutos antes de avisar de que el servidor está caído, así
+  que un reinicio normal no envía ningún correo. Mientras está caído, los equipos conservan su último
+  estado y no sale ningún correo de retraso.
+- **Disco**: el correo sale al 85 %, y el problema termina por debajo del 80 %. No hay recordatorio entre
+  ambos. En modo S3, se trata del disco de la caché local.
+
+### Si un correo no llega
+
+- Un correo rechazado por el smarthost se intenta de nuevo en cada comprobación horaria.
+- El propietario y los administradores son independientes. Una dirección de propietario errónea no
+  bloquea el correo a los administradores.
+- Si el smarthost rechaza solo algunas direcciones de administradores, el correo cuenta como enviado. Las
+  direcciones rechazadas están en el registro de `kopia-check`.
+- Muchos smarthosts aceptan un correo y lo devuelven más tarde. El módulo no puede verlo: revise el
+  smarthost.
 
 ### Detener un servidor a propósito
 

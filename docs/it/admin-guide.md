@@ -463,102 +463,56 @@ su `https://<host>/`.
 
 ## Escludere file e cartelle
 
-Un'esclusione è una regola che indica a Kopia di saltare alcuni file o cartelle. Durante uno
-snapshot Kopia percorre la cartella, e quando un nome corrisponde a una regola lo salta, con
-tutto il contenuto se è una cartella. Le regole usano la sintassi di gitignore, una regola per
-riga:
+Un'esclusione è una regola che dice a Kopia di saltare alcuni file o cartelle, con tutto il loro
+contenuto. Le regole usano la sintassi gitignore, una regola per riga:
 
 - `*.iso` salta tutti i file `.iso`, ovunque;
 - `Downloads/` salta tutte le cartelle chiamate `Downloads`, a qualsiasi livello;
 - `/Downloads/` salta solo la cartella `Downloads` al primo livello della cartella salvata;
 - `**/.local/share/containers` salta questo percorso a qualsiasi profondità.
 
-Ci sono tre modi per escludere qualcosa.
+Una nuova regola si applica solo ai prossimi snapshot. I file già salvati restano negli snapshot più
+vecchi finché la conservazione non li elimina.
 
-1. **Tutte le macchine**: la pagina **Criteri** del modulo. **Mostra i modelli integrati**,
-   sotto il campo **Modelli esclusi**, elenca le regole che il modulo applica sempre, tra cui
-   `repository.config.kopia-password`, il file in cui un client Linux memorizza la password.
-   L'elenco è di sola lettura, e gli aggiornamenti del modulo lo mantengono aggiornato. Una
-   regola integrata non può essere disattivata. Aggiungere le proprie regole nel campo
-   **Modelli esclusi**, che all'inizio è vuoto. Per esempio `**/*.iso` salta le immagini disco.
-2. **Una cartella**: nella pagina della macchina, fare clic sulle esclusioni di una cartella, o
-   su **Esclusioni** nel suo menu. Scegliere **Un percorso in questa cartella** e digitare il
-   resto del percorso, per esempio `Videos` per `/home/anna/Videos`, per escludere quel singolo
-   file o cartella. Oppure scegliere **Un nome o pattern, in qualsiasi punto di questa
-   cartella**, per esempio `*.iso` o `node_modules`, per saltarlo a qualsiasi profondità in
-   questa cartella. Le regole del primo modo si applicano comunque in aggiunta. Le altre
-   cartelle della macchina non sono interessate.
-3. **Sulla macchina**: un file `.kopiaignore` nella cartella salvata, o in una qualsiasi delle
-   sue sottocartelle. Si applica alla sua cartella e a tutto il suo contenuto, in aggiunta alle
-   regole della pagina Criteri. Per una macchina che fa il backup di `C:\Users\anna\Documents`,
-   il file va in quella cartella, non nella cartella home superiore. È l'unico modo in cui
-   l'utente di una macchina può escludere qualcosa, poiché la macchina non può modificare i
-   propri criteri. La [guida utente](user-guide.md#escludere-file) lo spiega agli utenti.
+### Dove aggiungere una regola
 
-Kopia non somma le regole dei criteri globale, della macchina e della cartella: il criterio più
-specifico che ha un elenco usa solo quello. Per questo il modulo scrive l'elenco completo in
-ogni cartella che ha regole proprie: regole integrate, regole di tutte le macchine, poi le sue.
-Le riscrive ogni volta che si salva la pagina Criteri.
+1. **Per tutte le macchine**: nella pagina **Criteri**, nel campo **Modelli esclusi**. Per esempio,
+   `**/*.iso` salta le immagini disco.
+2. **Per una cartella**: nella pagina della macchina, fare clic sulle esclusioni della cartella, o su
+   **Esclusioni** nel suo menu. Scegliere **Un percorso in questa cartella** per lasciare fuori un solo
+   file o cartella, come `Videos` per `/home/anna/Videos`. Scegliere **Un nome o pattern** per saltare un
+   nome come `node_modules` a qualsiasi profondità in questa cartella.
+3. **Sulla macchina**: in un file `.kopiaignore`, nella cartella salvata o in una qualsiasi delle sue
+   sottocartelle. È l'unico modo per l'utente di una macchina. La
+   [guida per l'utente](user-guide.md#escludere-file) glielo spiega.
 
-Non modificare l'elenco **Ignore Files** (file ignorati) dell'editor dei criteri di Kopia,
-aperto con **Modifica in Kopia**: il modulo lo riscrive al salvataggio successivo. Una regola
-aggiunta lì da una release precedente viene ripresa nella cartella al primo aggiornamento, e una
-regola impostata sull'intera macchina va in ognuna delle sue cartelle. Una regola di questo tipo
-compare con l'etichetta **Regola** e viene conservata esattamente com'era: si può solo
-rimuovere. Il modulo non può distinguere una vecchia regola di tutte le macchine rimasta nel
-criterio di una cartella da una impostata su quella cartella, quindi la conserva come regola
-della cartella. Rimuoverla lì se non serve più.
+Le regole si sommano: una cartella salta ciò che dicono le regole integrate, le regole di tutte le
+macchine e le proprie.
 
-Su Windows, le regole predefinite saltano anche i file che Windows e le applicazioni in
-esecuzione tengono bloccati durante una sessione. Kopia non può leggerli senza una copia shadow,
-che richiede i diritti di amministratore, quindi ogni snapshot terminerebbe con errori di
-lettura su di essi:
+Non modificare l'elenco **Ignore Files** nell'interfaccia web di Kopia: il modulo lo riscrive. Una regola
+impostata lì con una versione precedente appare con l'etichetta **Regola**. Si può solo rimuovere.
 
-```
-[nN][tT][uU][sS][eE][rR].[dD][aA][tT]*
-[uU][sS][rR][cC][lL][aA][sS][sS].[dD][aA][tT]*
-**/AppData/Local/Microsoft/Windows/WebCache/
-**/AppData/Local/Microsoft/Windows/WebCacheLock.dat
-**/AppData/Local/Packages/*/Settings/
-**/AppData/Local/Packages/*/SystemAppData/
-**/AppData/Local/Packages/**/EBWebView/
-**/AppData/Local/Comms/UnistoreDB/
-**/AppData/Roaming/kopia-ui/
-```
+### Regole integrate
 
-Le prime due sono gli hive del registro dell'utente, `NTUSER.DAT` e `UsrClass.dat`, con i loro
-log. Un ripristino riporta i file del profilo, non le sue impostazioni di registro. Kopia
-confronta le regole distinguendo maiuscole e minuscole, quindi le parentesi quadre coprono
-entrambi i casi. Le altre sono la cache del motore web di Windows, le impostazioni e il
-registro privato di ogni app dello Store, i dati WebView2 di app dello Store come Teams e i
-widget, il database locale della sincronizzazione di Posta, Calendario e Contatti di Windows,
-che Windows ricostruisce dal server, e il profilo di KopiaUI. Funzionano per il backup di un
-singolo profilo e di `C:\Users`.
+Il modulo applica sempre il proprio elenco di regole, e i suoi aggiornamenti lo tengono aggiornato. Non si
+possono disattivare. Per leggerle, fare clic su **Mostra i modelli integrati** nella pagina **Criteri**.
+Saltano:
 
-Su Linux, le regole predefinite saltano i layer delle immagini dei container rootless, che
-l'utente non può leggere, e la cache delle app Flatpak:
+- le cache, le cartelle temporanee, il cestino, `node_modules` e i file di swap di Windows;
+- su Windows, i file bloccati durante una sessione: il registro dell'utente, le cache web e i dati di
+  alcune app dello Store e di Posta di Windows;
+- su Linux, i livelli delle immagini dei container rootless di Podman e Docker, e la cache delle app
+  Flatpak;
+- il file in cui un client Linux conserva la sua password.
 
-```
-**/.local/share/containers/storage/overlay*/
-**/.local/share/containers/storage/vfs*/
-**/.local/share/docker/overlay2/
-**/.local/share/docker/vfs/
-**/.var/app/*/cache/
-```
+Kopia salta anche ogni cartella che contiene un file `CACHEDIR.TAG`.
 
-I file dei layer delle immagini appartengono agli ID utente dei container, quindi ogni snapshot
-terminerebbe con errori di permessi. I volumi di Podman e Docker restano nel backup, poiché
-contengono dati degli utenti. Un volume i cui file appartengono a un utente del container
-produce comunque errori di permessi: escluderlo nella pagina Criteri se non ha bisogno di
-backup. Queste sono le posizioni predefinite su tutte le distribuzioni. Un'archiviazione
-spostata con `XDG_DATA_HOME`, il file `storage.conf` di Podman o il `data-root` di Docker
-richiede una propria regola nella pagina Criteri.
+Due cose da sapere:
 
-**Ignore Well-Known Cache Directories** (ignora le cartelle di cache note) è attiva per
-impostazione predefinita: Kopia salta qualsiasi cartella che contiene un file `CACHEDIR.TAG`.
-
-Un'esclusione si applica solo agli snapshot successivi. I file già salvati restano negli
-snapshot precedenti finché la conservazione non li scarta.
+- Un ripristino riporta i file di un profilo Windows, non le sue impostazioni di registro.
+- I volumi di Podman e Docker restano nel backup, perché contengono dati dell'utente. Se un volume dà
+  errori di permesso, escluderlo. Se l'archiviazione dei container è stata spostata in un'altra cartella,
+  aggiungere una regola per i suoi livelli delle immagini.
 
 ## Gestire le macchine
 
@@ -590,19 +544,12 @@ utente `admin`, e può ripristinare da lì.
 
 ## Avvisi
 
-`kopia-check` viene eseguito ogni ora. Senza destinatari amministratori, solo i proprietari
-ricevono le mail di ritardo, e nessuno riceve le mail sui fallimenti della verifica, sul server,
-sul disco o sull'archiviazione S3. Le mail sul server, sul disco e sull'archiviazione S3
-restano allora in attesa: partono al primo controllo dopo che è stato impostato un destinatario
-amministratore, se il problema è ancora presente.
+Il modulo controlla le macchine, il server e il disco ogni ora. Invia una mail quando un problema inizia e
+una quando è finito, non una mail ogni ora.
 
-Ogni cartella viene controllata singolarmente. Il conteggio di una cartella parte dal suo ultimo
-backup, o dal primo controllo che l'ha vista abilitata se è successivo. Quindi una nuova
-cartella, o una riabilitata, ottiene l'intero intervallo prima di essere in ritardo. Una
-cartella disabilitata non conta mai. La cartella più in ritardo determina lo stato della
-macchina. Il conteggio di una macchina che non ha mai eseguito un backup parte dal giorno di
-creazione del suo account. Un desktop senza cartelle non salva nulla, quindi riceve anch'esso
-le mail di ritardo. Una macchina con tutte le cartelle disabilitate non è mai in ritardo.
+Impostare almeno un destinatario amministratore nella pagina Avvisi. Senza, solo i proprietari ricevono
+mail sulle loro macchine, e nessuno viene a sapere di un problema del server, del disco,
+dell'archiviazione S3 o del controllo di integrità.
 
 | Mail | Oggetto (in inglese) | Inviata a | Quando |
 | --- | --- | --- | --- |
@@ -622,75 +569,51 @@ le mail di ritardo. Una macchina con tutte le cartelle disabilitate non è mai i
 | Disco della cache tornato normale | `Cache disk back to normal on <host>` | destinatari amministratori | quel disco è di nuovo sotto l'80 % |
 | Prova | `Kopia test mail from <host>` | l'indirizzo digitato nella pagina Avvisi | l'amministratore fa clic su "Invia mail di prova" |
 
-Una mail di ritardo elenca le cartelle in ritardo con il loro ultimo backup, prima quelle nuove,
-poi le altre. La mail agli admin indica anche l'indirizzo del proprietario. Mostra al massimo
-10 cartelle, poi il numero delle altre. Una mail parte quando una cartella diventa in ritardo,
-mai una a ogni esecuzione. Se un'altra cartella diventa in ritardo mentre la macchina è ancora
-in ritardo, il proprietario e gli admin ricevono ciascuno una nuova mail, non prima di 24 ore
-dopo la loro ultima. Una macchina che torna dal livello admin al livello proprietario non riceve
-mail. Se in seguito una cartella raggiunge di nuovo il livello admin, gli admin ricevono una
-nuova mail. Dopo una mail sull'intera macchina, che non aveva mai eseguito un backup, le
-cartelle ancora in ritardo al suo primo backup non ricevono nuove mail.
+Le mail passano dallo smarthost del cluster, nella lingua scelta nella pagina Avvisi. Senza smarthost non
+parte nessuna mail, ma le pagine Macchine e Stato mostrano comunque gli stati.
 
-Un backup con data di oltre 1 ora nel futuro deriva da un orologio errato sulla
-macchina. Non viene contato: conta il backup precedente, e la mail di ritardo lo segnala accanto
-alla cartella. Questo dura finché quella data non arriva, quindi eliminare quello snapshot
-nell'interfaccia web di Kopia. Correggere prima l'orologio della macchina. La cartella mostra
-l'etichetta **Orologio in anticipo** nella pagina della macchina, con un avviso che dice la
-stessa cosa.
+### Quando una macchina è in ritardo
 
-Il primo controllo dopo l'aggiornamento alla versione 1.6.0 o successiva registra le cartelle in ritardo. Una
-macchina che ha già ricevuto le sue mail di ritardo non ne riceve di nuove, anche per una
-cartella che non ha mai avuto un backup: il conteggio parte dall'ultimo backup della macchina, o
-dalla sua data di creazione, come prima. Una macchina con una cartella in ritardo che la
-versione precedente non aveva rilevato, perché un'altra cartella era in orario, riceve le sue
-mail di ritardo a quel controllo.
+Ogni cartella è controllata separatamente, e quella più in ritardo dà lo stato della macchina.
 
-Il proprietario e gli admin sono indipendenti. Se lo smarthost rifiuta l'indirizzo del
-proprietario, gli admin ricevono comunque la loro mail, e viceversa. Una mail rifiutata viene
-ritentata a ogni controllo orario, solo per il proprietario o gli admin che non l'hanno
-ricevuta. Un proprietario che è anche destinatario amministratore riceve una sola mail di
-ritorno alla normalità. Una macchina senza indirizzo del proprietario riceve la mail di ritardo
-del proprietario una volta impostato un indirizzo.
+- Una cartella conta dal suo ultimo backup. Una cartella nuova, o riabilitata, conta dal primo controllo
+  che la vede, quindi ha tutto l'intervallo.
+- Una cartella disabilitata non è mai in ritardo.
+- Una macchina che non ha mai eseguito un backup conta dal giorno in cui è stato creato il suo account.
+  Quindi anche un desktop senza cartelle riceve le mail di ritardo.
+- Un backup datato più di 1 ora nel futuro non conta, e la cartella mostra **Orologio in anticipo**. Correggere prima
+  l'orologio della macchina, poi eliminare quello snapshot nell'interfaccia web di Kopia.
 
-Una mail rifiutata solo per alcuni destinatari raggiunge comunque gli altri. Gli indirizzi
-rifiutati sono nel log di `kopia-check`, e gli admin non ricevono di nuovo quella mail. Un
-proprietario che è anche destinatario amministratore è l'eccezione: se l'indirizzo del
-proprietario è stato rifiutato, il proprietario viene ritentato al controllo successivo. Molti
-smarthost accettano una mail e la respingono solo in seguito. Il modulo non può vedere questo
-rifiuto: controllare lo smarthost.
+Una mail di ritardo elenca fino a 10 cartelle in ritardo. Se in seguito un'altra cartella va in ritardo,
+parte una nuova mail, non prima di 24 ore dalla precedente.
 
-Un backup che salta dei file conta comunque come backup. Un file aperto in un altro programma,
-una cartella senza accesso in lettura o un Mac senza Full Disk Access (accesso completo al
-disco) producono errori di questo tipo. La macchina mostra allora un'etichetta rossa di errori
-nella pagina Macchine, al posto dell'OK verde. Uno stato In ritardo o Molto in ritardo resta
-accanto. Un clic sull'etichetta apre le cartelle della macchina, o direttamente gli errori
-quando solo una cartella ne ha. "Mostra errori" nel menu di una cartella elenca ogni file e il
-motivo, con una casella di ricerca. Conta solo l'ultimo backup di ogni cartella, e una cartella
-disabilitata non conta. Un file che fallisce a ogni backup mantiene la macchina in errore finché
-non viene escluso o corretto. Vedere
+### Backup con errori
+
+Un backup che salta dei file conta comunque come backup. Le cause abituali sono un file aperto in un altro
+programma, una cartella che l'utente non può leggere, o un Mac senza accesso completo al disco.
+
+La macchina mostra un'etichetta rossa con il numero di errori nella pagina Macchine. Fare clic su di essa
+per vedere ogni file e il motivo. Conta solo l'ultimo backup di ogni cartella abilitata. Un file che
+fallisce a ogni backup mantiene la macchina in errore finché non viene corretto o escluso, vedere
 [Escludere file e cartelle](#escludere-file-e-cartelle).
 
-Quando il server Kopia non risponde, il controllo prima lo attende, circa 2 minuti, così un
-normale riavvio non genera mail. Se ancora non risponde, gli admin ricevono una mail. Il
-controllo non esamina allora nient'altro: le macchine, le cartelle e il bucket S3 mantengono il
-loro stato finché il server non risponde di nuovo. Anche un server in esecuzione che non
-risponde è considerato non disponibile. Le mail sul server e sull'archiviazione S3 vengono
-ritentate a ogni controllo finché una non parte. Se tutti i destinatari amministratori vengono
-rimossi dopo una mail di questo tipo, il modulo dimentica che era stata inviata, e non parte
-alcuna mail di ritorno alla normalità.
+### Server e disco
 
-Il controllo del disco legge il volume `kopia-repository`, o il volume `kopia-cache` in modalità
-S3. Su un disco aggiuntivo legge quel disco. Viene eseguito anche quando il server non è
-disponibile. Usa la percentuale mostrata dalla pagina Stato, arrotondata a un decimale. La mail
-di ritorno alla normalità attende che il disco sia sotto l'80 %, così un disco che oscilla
-intorno all'85 % non invia una mail ogni ora. Un disco che il controllo non riesce a leggere non
-invia nulla e mantiene il suo stato. Le mail sul disco vengono ritentate a ogni controllo finché
-una non parte, come le mail sul server. Finché il disco resta pieno non parte alcun promemoria:
-il controllo lo registra invece nel log ogni ora.
+- **Server**: il controllo attende circa 2 minuti prima di segnalare il server come non disponibile, quindi
+  un normale riavvio non invia mail. Finché non è disponibile, le macchine mantengono il loro ultimo stato e
+  non parte nessuna mail di ritardo.
+- **Disco**: la mail parte all'85 %, e il problema finisce sotto l'80 %. Nel frattempo non c'è alcun
+  promemoria. In modalità S3, si tratta del disco della cache locale.
 
-Le mail passano dallo smarthost del cluster, nella lingua scelta nella pagina Avvisi. Senza uno
-smarthost non parte alcuna mail, e gli stati restano visibili nelle pagine Macchine e Stato.
+### Se una mail non arriva
+
+- Una mail rifiutata dallo smarthost viene ritentata a ogni controllo orario.
+- Il proprietario e gli admin sono indipendenti. Un indirizzo del proprietario sbagliato non blocca la mail
+  per gli admin.
+- Se lo smarthost rifiuta solo alcuni indirizzi degli admin, la mail conta come inviata. Gli indirizzi
+  rifiutati sono nel log di `kopia-check`.
+- Molti smarthost accettano una mail e la respingono solo in seguito. Il modulo non può vederlo: controllare
+  lo smarthost.
 
 ### Fermare un server di proposito
 

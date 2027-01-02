@@ -428,94 +428,56 @@ The admin sees the snapshots of every machine in the Kopia web UI at `https://<h
 
 ## Exclude files and folders
 
-An exclude is a rule that tells Kopia to skip some files or folders. During a snapshot Kopia
-walks the folder, and when a name matches a rule it skips it, with everything inside when it is
-a folder. Rules use the gitignore syntax, one rule per line:
+An exclude is a rule that tells Kopia to skip some files or folders, with everything inside. Rules
+use the gitignore syntax, one rule per line:
 
 - `*.iso` skips every `.iso` file, anywhere;
 - `Downloads/` skips every folder named `Downloads`, at any level;
 - `/Downloads/` skips only the `Downloads` folder at the top of the backed up folder;
 - `**/.local/share/containers` skips this path at any depth.
 
-There are three ways to exclude something.
-
-1. **Every machine**: the **Policies** page of the module. **Show the built-in patterns**, under
-   the **Excluded patterns** field, lists the rules the module always applies, among them `repository.config.kopia-password`, the
-   file where a Linux client stores its password. It is read-only, and module updates keep it
-   current. A built-in rule cannot be turned off. Add your own rules in the **Excluded
-   patterns** field, which starts empty. For example `**/*.iso` skips disk images.
-2. **One folder**: on the page of the machine, click the exclusions of a folder, or
-   **Exclusions** in its menu. Pick **A path in this folder** and type the rest of the path,
-   such as `Videos` for `/home/anna/Videos`, to leave out that one file or folder. Or pick
-   **A name or pattern**, such as `*.iso` or `node_modules`, to skip it at any depth in this
-   folder. The rules of the first way still apply on top. The other folders of the machine
-   are not concerned.
-3. **On the machine**: a `.kopiaignore` file in the backed up folder, or in any folder below
-   it. It applies to its folder and everything inside, on top of the rules of the Policies
-   page. For a machine that backs up `C:\Users\anna\Documents`, the file goes in that folder,
-   not in the home folder above it. This is the only way the user of a machine can exclude
-   something, since the machine cannot change its policies. The [user guide](user-guide.md#leave-out-files)
-   explains it to them.
-
-Kopia does not add up the rules of the global, machine and folder policies: the most specific
-policy that has a list uses it alone. So the module writes the whole list into each folder
-that has rules of its own: built-in rules, rules of every machine, then its own. It
-writes them again each time you save the Policies page.
-
-Do not edit the **Ignore Files** list of the Kopia policy editor, opened with **Edit in Kopia**:
-the module rewrites it at the next save. A rule added there by an older release is taken into
-the folder at the first update, and a rule set on the whole machine goes to each of its folders.
-Such a rule shows with a **Rule** tag and is kept exactly as it was: it can only be removed. The
-module cannot tell an old rule of every machine left in a folder policy from one set on that
-folder, so it keeps it as a rule of the folder. Remove it there if you no longer want it.
-
-On Windows, the default rules also skip files that Windows and running apps keep locked
-during a session. Kopia cannot read them without a shadow copy, which needs admin rights, so
-each snapshot would end with read errors on them:
-
-```
-[nN][tT][uU][sS][eE][rR].[dD][aA][tT]*
-[uU][sS][rR][cC][lL][aA][sS][sS].[dD][aA][tT]*
-**/AppData/Local/Microsoft/Windows/WebCache/
-**/AppData/Local/Microsoft/Windows/WebCacheLock.dat
-**/AppData/Local/Packages/*/Settings/
-**/AppData/Local/Packages/*/SystemAppData/
-**/AppData/Local/Packages/**/EBWebView/
-**/AppData/Local/Comms/UnistoreDB/
-**/AppData/Roaming/kopia-ui/
-```
-
-The first two are the registry hives of the user, `NTUSER.DAT` and `UsrClass.dat`, with their
-logs. A restore brings back the files of the profile, not its registry settings. Kopia matches
-rules with case, so the brackets cover both cases. The others are the cache of the Windows web
-engine, the settings and private registry of every Store app, the WebView2 data of Store apps
-such as Teams and the widgets, the local database of the Windows Mail, Calendar and People
-sync, which Windows rebuilds from the server, and the KopiaUI profile. They work for a backup of one profile
-and of `C:\Users`.
-
-On Linux, the default rules skip the image layers of rootless containers, which the user
-cannot read, and the cache of Flatpak apps:
-
-```
-**/.local/share/containers/storage/overlay*/
-**/.local/share/containers/storage/vfs*/
-**/.local/share/docker/overlay2/
-**/.local/share/docker/vfs/
-**/.var/app/*/cache/
-```
-
-The files of the image layers belong to the user IDs of the containers, so each snapshot would
-end with permission errors. The volumes of Podman and Docker stay in the backup, since they
-hold user data. A volume whose files belong to a container user still gives permission errors:
-exclude it on the Policies page if it does not need a backup. These are the default locations
-on every distribution. A storage moved with `XDG_DATA_HOME`, the Podman `storage.conf` or the
-Docker `data-root` needs its own rule on the Policies page.
-
-**Ignore Well-Known Cache Directories** is on by default: Kopia skips any folder holding a
-`CACHEDIR.TAG` file.
-
-An exclude only applies to the next snapshots. Files already saved stay in the older snapshots
+A new rule only applies to the next snapshots. Files already saved stay in the older snapshots
 until the retention drops them.
+
+### Where to add a rule
+
+1. **For every machine**: on the **Policies** page, in the **Excluded patterns** field. For example
+   `**/*.iso` skips disk images.
+2. **For one folder**: on the page of the machine, click the exclusions of the folder, or
+   **Exclusions** in its menu. Pick **A path in this folder** to leave out one file or folder, such as
+   `Videos` for `/home/anna/Videos`. Pick **A name or pattern** to skip a name such as
+   `node_modules` at any depth in this folder.
+3. **On the machine**: in a `.kopiaignore` file, in the backed up folder or in any folder below it.
+   This is the only way for the user of a machine. The
+   [user guide](user-guide.md#leave-out-files) explains it to them.
+
+The rules add up: a folder skips what the built-in rules, the rules of every machine and its own
+rules say.
+
+Do not edit the **Ignore Files** list in the Kopia web UI: the module rewrites it. A rule set there
+with an older release shows with a **Rule** tag. You can only remove it.
+
+### Built-in rules
+
+The module always applies its own list of rules, and its updates keep the list current. You cannot
+turn them off. To read them, click **Show the built-in patterns** on the **Policies** page. They
+skip:
+
+- caches, temporary folders, trash, `node_modules` and the Windows swap files;
+- on Windows, the files kept locked during a session: the registry of the user, web caches, and
+  the data of some Store apps and of Windows Mail;
+- on Linux, the image layers of rootless Podman and Docker containers, and the cache of Flatpak
+  apps;
+- the file where a Linux client stores its password.
+
+Kopia also skips any folder that holds a `CACHEDIR.TAG` file.
+
+Two things to know:
+
+- A restore brings back the files of a Windows profile, not its registry settings.
+- The volumes of Podman and Docker stay in the backup, since they hold user data. If a volume gives
+  permission errors, exclude it. If you moved the container storage to another folder, add a rule
+  for its image layers.
 
 ## Manage machines
 
@@ -545,17 +507,11 @@ from there.
 
 ## Alerts
 
-`kopia-check` runs every hour. Without admin recipients, only the owners get the late
-mails, and nobody gets the verification failures, the server, disk or S3 storage mails.
-The server, disk and S3 storage mails then wait: they go out at the first check after an admin
-recipient is set, if the problem is still there.
+The module checks the machines, the server and the disk every hour. It sends one mail when a
+problem starts and one when it is over, not one mail per hour.
 
-Each folder is checked on its own. A folder counts from its last backup, or from the first
-check that saw it enabled if that is later. So a new folder, or one enabled again, gets the
-whole delay before it is late. A disabled folder never counts. The most late folder gives the
-state of the machine. A machine that never backed up counts from the day its account was
-created. A desktop without folders backs up nothing, so it gets the late mails too. A machine
-whose folders are all disabled is never late.
+Set at least one admin recipient on the Alerts page. Without one, only the owners get mails about
+their machines, and nobody hears about a server, disk, S3 storage or integrity check problem.
 
 | Mail | Subject (English) | Sent to | When |
 | --- | --- | --- | --- |
@@ -575,65 +531,51 @@ whose folders are all disabled is never late.
 | Cache disk back | `Cache disk back to normal on <host>` | admin recipients | that disk is under 80 % again |
 | Test | `Kopia test mail from <host>` | the address typed on the Alerts page | the admin clicks "Send test mail" |
 
-A late mail lists the late folders with their last backup, the new ones first, then the
-others. The admin mail also gives the owner address. It shows 10 folders at most, then the number of the others. One mail goes out when a
-folder becomes late, never one per run. If another folder becomes late while the machine is
-still late, the owner and the admins each get a new mail, no sooner than 24 hours after their
-last one. A machine that comes back from the admin level to the owner level gets no mail. If a
-folder reaches the admin level again later, the admins get a new mail. After a mail about the
-whole machine, which never backed up, the folders still late at its first backup get no new
-mail.
-
-A backup dated more than 1 hour in the future comes from a wrong clock on the machine. It does
-not count: the backup before it does, and the late mail says so next to the folder. This
-lasts until that date comes, so delete that snapshot in the Kopia web UI. Fix the clock of the
-machine first. The folder shows a **Clock ahead** tag on the machine page, with a warning that
-says the same.
-
-The first check after the update to version 1.6.0 or later records the folders that are late. A machine
-that already got its late mails gets no new one, also for a folder that never backed up: it
-counts from the last backup of the machine, or its creation date, as before. A machine with a
-late folder that the older version missed, because another folder was on time, gets its late
-mails at that check.
-
-The owner and the admins are independent. If the smarthost refuses the owner address, the
-admins still get their mail, and the other way round. A refused mail is tried again at each
-hourly check, only for the owner or the admins it missed. An owner who is also an admin
-recipient gets one back to normal mail. A machine without an owner address gets the owner
-late mail once an address is set.
-
-A mail refused for some recipients only still reaches the others. The refused addresses are
-in the log of `kopia-check`, and the admins do not get that mail again. An owner who is also
-an admin recipient is the exception: if the owner address was refused, the owner is tried
-again at the next check. Many smarthosts accept a mail first and bounce it later. The module
-cannot see that bounce: check the smarthost.
-
-A backup that skips files still counts as a backup. A file open in another program, a folder
-without read access, or a Mac without Full Disk Access gives such errors. The machine then shows
-a red errors tag on the Machines page, in place of the green OK. A Late or Very late state
-stays next to it. A click on the tag opens the folders
-of the machine, or the errors directly when only one folder has some. "Show errors" in the menu
-of a folder lists each file and the reason, with a search box. Only the newest backup of each folder counts, and a
-disabled folder does not count. A file that fails at every backup keeps the machine in errors
-until it is excluded or fixed. See [Exclude files and folders](#exclude-files-and-folders).
-
-When the Kopia server does not answer, the check first waits for it, about 2 minutes, so a
-normal restart gives no mail. If it still does not answer, the admins get one mail. The check then
-looks at nothing else: the machines, the folders and the S3 bucket keep their state until the
-server answers again. A server that runs but does not answer counts as down too. The server
-and S3 storage mails are tried again at each check until one leaves. If all admin recipients
-are removed after such a mail, the module forgets it was sent, and no back mail goes out.
-
-The disk check reads the `kopia-repository` volume, or the `kopia-cache` volume in S3 mode.
-On an additional disk it reads that disk. It runs even while the server is down. It uses the
-percentage the Status page shows, rounded to one decimal. The back mail waits until the disk
-is under 80 %, so a disk that moves around 85 % does not send a mail each hour. A disk the
-check cannot read sends nothing and keeps its state. The disk mails are tried again at each
-check until one leaves, as the server mails are. No reminder goes out while the disk stays
-full: the check logs it each hour instead.
-
 Mails go through the cluster smarthost, in the language chosen on the Alerts page. Without a
-smarthost no mail leaves, and the states stay visible on the Machines and Status pages.
+smarthost no mail leaves, but the Machines and Status pages still show the states.
+
+### When a machine is late
+
+Each folder is checked on its own, and the most late one gives the state of the machine.
+
+- A folder counts from its last backup. A new folder, or one enabled again, counts from the first
+  check that sees it, so it gets the whole delay.
+- A disabled folder is never late.
+- A machine that never backed up counts from the day its account was created. So a desktop without
+  folders gets the late mails too.
+- A backup dated more than 1 hour in the future does not count, and the folder shows **Clock
+  ahead**. Fix the clock of the machine first, then delete that snapshot in the Kopia web UI.
+
+A late mail lists up to 10 late folders. If another folder becomes late afterwards, a new mail
+leaves, no sooner than 24 hours after the last one.
+
+### Backups with errors
+
+A backup that skips files still counts as a backup. The usual causes are a file open in another
+program, a folder the user cannot read, or a Mac without Full Disk Access.
+
+The machine shows a red tag with the number of errors on the Machines page. Click it to see each
+file and the reason. Only the newest backup of each enabled folder counts. A file that fails at
+every backup keeps the machine in errors until you fix it or exclude it, see
+[Exclude files and folders](#exclude-files-and-folders).
+
+### Server and disk
+
+- **Server**: the check waits about 2 minutes before it reports the server down, so a normal
+  restart sends no mail. While the server is down, the machines keep their last state and no late
+  mail leaves.
+- **Disk**: the mail leaves at 85 %, and the problem is over under 80 %. There is no reminder in
+  between. In S3 mode, this is the disk of the local cache.
+
+### If a mail does not arrive
+
+- A mail refused by the smarthost is tried again at each hourly check.
+- The owner and the admins are independent. A wrong owner address does not block the mail to the
+  admins.
+- If the smarthost refuses only some of the admin addresses, the mail counts as sent. The refused
+  addresses are in the log of `kopia-check`.
+- Many smarthosts accept a mail, then bounce it later. The module cannot see that: check the
+  smarthost.
 
 ### Stop a server on purpose
 

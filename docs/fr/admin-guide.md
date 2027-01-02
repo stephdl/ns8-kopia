@@ -480,106 +480,58 @@ Kopia à l'adresse `https://<host>/`.
 
 ## Exclure des fichiers et des dossiers
 
-Une exclusion est une règle qui demande à Kopia d'ignorer certains fichiers ou dossiers. Pendant
-un instantané, Kopia parcourt le dossier, et quand un nom correspond à une règle il l'ignore,
-avec tout son contenu s'il s'agit d'un dossier. Les règles utilisent la syntaxe gitignore, une
-règle par ligne :
+Une exclusion est une règle qui dit à Kopia d'ignorer certains fichiers ou dossiers, avec tout leur
+contenu. Les règles utilisent la syntaxe gitignore, une règle par ligne :
 
 - `*.iso` ignore tous les fichiers `.iso`, partout ;
 - `Downloads/` ignore tous les dossiers nommés `Downloads`, à tous les niveaux ;
 - `/Downloads/` ignore seulement le dossier `Downloads` à la racine du dossier sauvegardé ;
 - `**/.local/share/containers` ignore ce chemin à n'importe quelle profondeur.
 
-Il y a trois façons d'exclure quelque chose.
-
-1. **Toutes les machines** : la page **Politiques** du module.
-   **Afficher les motifs intégrés**, sous le champ **Motifs exclus**, liste les règles que le
-   module applique toujours, parmi lesquelles `repository.config.kopia-password`, le fichier où
-   un client Linux enregistre son mot de passe. La liste est en lecture seule, et les mises à
-   jour du module la tiennent à jour. Une règle intégrée ne peut pas être désactivée. Ajoutez
-   vos propres règles dans le champ **Motifs exclus**, qui est vide au départ. Par exemple,
-   `**/*.iso` ignore les images de disque.
-2. **Un dossier** : sur la page de la machine, cliquez sur les exclusions d'un dossier, ou sur
-   **Exclusions** dans son menu. Choisissez **Un chemin dans ce dossier** et saisissez la suite
-   du chemin, comme `Videos` pour `/home/anna/Videos`, afin de laisser de côté ce seul fichier
-   ou dossier. Ou choisissez **Un nom ou un motif, n'importe où dans ce dossier**, comme
-   `*.iso` ou `node_modules`, pour l'ignorer à toute profondeur dans ce dossier. Les règles de
-   la première façon s'appliquent toujours en plus. Les autres dossiers de la machine ne sont
-   pas concernés.
-3. **Sur la machine** : un fichier `.kopiaignore` dans le dossier sauvegardé, ou dans n'importe
-   quel dossier en dessous. Il s'applique à son dossier et à tout son contenu, en plus des
-   règles de la page Politiques. Pour une machine qui sauvegarde `C:\Users\anna\Documents`, le
-   fichier va dans ce dossier, et non dans le dossier personnel au-dessus. C'est la seule façon
-   pour l'utilisateur d'une machine d'exclure quelque chose, puisque la machine ne peut pas
-   modifier ses politiques. Le [guide de l'utilisateur](user-guide.md#exclure-des-fichiers) le lui
-   explique.
-
-Kopia n'additionne pas les règles des politiques globale, de machine et de dossier : la
-politique la plus spécifique qui a une liste l'utilise seule. Le module écrit donc la liste
-entière dans chaque dossier qui a ses propres règles : les règles intégrées, les règles de
-toutes les machines, puis les siennes. Il les réécrit à chaque enregistrement de la page
-Politiques.
-
-Ne modifiez pas la liste **Ignore Files** (fichiers ignorés) de l'éditeur de politiques de
-Kopia, ouvert avec **Modifier dans Kopia** : le module la réécrit au prochain enregistrement.
-Une règle ajoutée là par une ancienne version est reprise dans le dossier à la première mise à
-jour, et une règle définie sur la machine entière va dans chacun de ses dossiers. Une telle
-règle s'affiche avec une étiquette **Règle** et est conservée exactement telle qu'elle était :
-elle peut seulement être retirée. Le module ne peut pas distinguer une ancienne règle de toutes
-les machines restée dans une politique de dossier d'une règle définie sur ce dossier. Il la
-garde donc comme règle du dossier. Retirez-la là si vous n'en voulez plus.
-
-Sous Windows, les règles par défaut ignorent aussi les fichiers que Windows et les applications
-en cours d'exécution gardent verrouillés pendant une session. Kopia ne peut pas les lire sans
-une copie fantôme, qui exige les droits administrateur. Chaque instantané se terminerait donc
-avec des erreurs de lecture sur eux :
-
-```
-[nN][tT][uU][sS][eE][rR].[dD][aA][tT]*
-[uU][sS][rR][cC][lL][aA][sS][sS].[dD][aA][tT]*
-**/AppData/Local/Microsoft/Windows/WebCache/
-**/AppData/Local/Microsoft/Windows/WebCacheLock.dat
-**/AppData/Local/Packages/*/Settings/
-**/AppData/Local/Packages/*/SystemAppData/
-**/AppData/Local/Packages/**/EBWebView/
-**/AppData/Local/Comms/UnistoreDB/
-**/AppData/Roaming/kopia-ui/
-```
-
-Les deux premières sont les ruches de registre de l'utilisateur, `NTUSER.DAT` et
-`UsrClass.dat`, avec leurs journaux. Une restauration ramène les fichiers du profil, pas ses
-réglages de registre. Kopia compare les règles en tenant compte de la casse. Les crochets
-couvrent donc les deux casses. Les autres sont le cache du moteur web de Windows, les réglages
-et le registre privé de chaque application du Store, les données WebView2 des applications du
-Store comme Teams et les widgets, la base locale de la synchronisation Courrier, Calendrier et
-Contacts de Windows, que Windows reconstruit depuis le serveur, et le profil de KopiaUI. Elles
-fonctionnent pour une sauvegarde d'un profil et de `C:\Users`.
-
-Sous Linux, les règles par défaut ignorent les couches d'images des conteneurs rootless, que
-l'utilisateur ne peut pas lire, et le cache des applications Flatpak :
-
-```
-**/.local/share/containers/storage/overlay*/
-**/.local/share/containers/storage/vfs*/
-**/.local/share/docker/overlay2/
-**/.local/share/docker/vfs/
-**/.var/app/*/cache/
-```
-
-Les fichiers des couches d'images appartiennent aux ID utilisateur des conteneurs. Chaque
-instantané se terminerait donc avec des erreurs de permission. Les volumes de Podman et Docker
-restent dans la sauvegarde, puisqu'ils contiennent des données utilisateur. Un volume dont les
-fichiers appartiennent à un utilisateur de conteneur provoque tout de même des erreurs de
-permission : excluez-le sur la page Politiques s'il n'a pas besoin de sauvegarde. Ce sont les
-emplacements par défaut sur toutes les distributions. Un stockage déplacé avec
-`XDG_DATA_HOME`, le fichier `storage.conf` de Podman ou le `data-root` de Docker a besoin de sa
-propre règle sur la page Politiques.
-
-**Ignore Well-Known Cache Directories** (ignorer les répertoires de cache connus) est activé par
-défaut : Kopia ignore tout dossier qui contient un fichier `CACHEDIR.TAG`.
-
-Une exclusion ne s'applique qu'aux instantanés suivants. Les fichiers déjà enregistrés restent
+Une nouvelle règle ne s'applique qu'aux prochains instantanés. Les fichiers déjà sauvegardés restent
 dans les anciens instantanés jusqu'à ce que la rétention les supprime.
+
+### Où ajouter une règle
+
+1. **Pour toutes les machines** : sur la page **Politiques**, dans le champ **Motifs exclus**. Par
+   exemple, `**/*.iso` ignore les images disque.
+2. **Pour un dossier** : sur la page de la machine, cliquez sur les exclusions du dossier, ou sur
+   **Exclusions** dans son menu. Choisissez **Un chemin dans ce dossier** pour écarter un seul fichier
+   ou dossier, comme `Videos` pour `/home/anna/Videos`. Choisissez **Un nom ou un motif** pour ignorer
+   un nom comme `node_modules` à n'importe quelle profondeur dans ce dossier.
+3. **Sur la machine** : dans un fichier `.kopiaignore`, dans le dossier sauvegardé ou dans n'importe
+   lequel de ses sous-dossiers. C'est le seul moyen pour l'utilisateur d'une machine. Le
+   [guide de l'utilisateur](user-guide.md#exclure-des-fichiers) le lui explique.
+
+Les règles s'additionnent : un dossier ignore ce que disent les règles intégrées, les règles de toutes
+les machines et ses propres règles.
+
+Ne modifiez pas la liste **Ignore Files** dans l'interface web de Kopia : le module la réécrit. Une
+règle ajoutée là avec une ancienne version s'affiche avec l'étiquette **Règle**. Vous pouvez seulement
+la supprimer.
+
+### Règles intégrées
+
+Le module applique toujours sa propre liste de règles, et ses mises à jour la tiennent à jour. Vous ne
+pouvez pas les désactiver. Pour les lire, cliquez sur **Afficher les motifs intégrés** sur la page
+**Politiques**. Elles ignorent :
+
+- les caches, les dossiers temporaires, la corbeille, `node_modules` et les fichiers d'échange de
+  Windows ;
+- sous Windows, les fichiers verrouillés pendant une session : le registre de l'utilisateur, les
+  caches web, et les données de certaines applications du Store et de Courrier Windows ;
+- sous Linux, les couches d'images des conteneurs Podman et Docker rootless, et le cache des
+  applications Flatpak ;
+- le fichier où un client Linux range son mot de passe.
+
+Kopia ignore aussi tout dossier qui contient un fichier `CACHEDIR.TAG`.
+
+Deux choses à savoir :
+
+- Une restauration ramène les fichiers d'un profil Windows, pas ses réglages du registre.
+- Les volumes de Podman et de Docker restent dans la sauvegarde, car ils contiennent des données de
+  l'utilisateur. Si un volume donne des erreurs de permission, excluez-le. Si vous avez déplacé le
+  stockage des conteneurs, ajoutez une règle pour ses couches d'images.
 
 ## Gérer les machines
 
@@ -611,19 +563,12 @@ instantanés. L'admin voit toutes les machines dans l'interface web Kopia à l'a
 
 ## Alertes
 
-`kopia-check` s'exécute toutes les heures. Sans destinataire admin, seuls les propriétaires
-reçoivent les mails de retard, et personne ne reçoit les échecs de vérification ni les mails du
-serveur, du disque ou du stockage S3. Les mails du serveur, du disque et du stockage S3
-attendent alors : ils partent au premier contrôle après la définition d'un destinataire admin,
-si le problème est toujours là.
+Le module contrôle les machines, le serveur et le disque toutes les heures. Il envoie un mail quand un
+problème commence et un autre quand il est terminé, pas un mail par heure.
 
-Chaque dossier est contrôlé séparément. Un dossier compte à partir de sa dernière sauvegarde,
-ou à partir du premier contrôle qui l'a vu activé si celui-ci est plus récent. Un nouveau
-dossier, ou un dossier réactivé, dispose ainsi de tout le délai avant d'être en retard. Un
-dossier désactivé ne compte jamais. Le dossier le plus en retard donne l'état de la machine.
-Une machine qui n'a jamais sauvegardé compte à partir du jour de la création de son compte. Un
-poste sans dossier ne sauvegarde rien. Il reçoit donc aussi les mails de retard. Une machine
-dont tous les dossiers sont désactivés n'est jamais en retard.
+Indiquez au moins un destinataire admin sur la page Alertes. Sans cela, seuls les propriétaires
+reçoivent des mails sur leurs machines, et personne n'est prévenu d'un problème de serveur, de disque,
+de stockage S3 ou de contrôle d'intégrité.
 
 | Mail | Objet (en anglais) | Envoyé à | Quand |
 | --- | --- | --- | --- |
@@ -643,76 +588,54 @@ dont tous les dossiers sont désactivés n'est jamais en retard.
 | Disque de cache de retour | `Cache disk back to normal on <host>` | destinataires admins | ce disque est à nouveau sous 80 % |
 | Test | `Kopia test mail from <host>` | l'adresse saisie sur la page Alertes | l'admin clique sur « Envoyer un mail de test » |
 
-Un mail de retard liste les dossiers en retard avec leur dernière sauvegarde, les nouveaux
-d'abord, puis les autres. Le mail aux admins donne aussi l'adresse du propriétaire. Il affiche
-au maximum 10 dossiers, puis le nombre des autres. Un mail part quand un dossier passe en
-retard, jamais un par exécution. Si un autre dossier passe en retard alors que la machine est
-toujours en retard, le propriétaire et les admins reçoivent chacun un nouveau mail, au plus tôt
-24 heures après leur dernier. Une machine qui redescend du niveau admin au niveau propriétaire
-ne reçoit aucun mail. Si un dossier atteint à nouveau le niveau admin plus tard, les admins
-reçoivent un nouveau mail. Après un mail concernant la machine entière, qui n'avait jamais
-sauvegardé, les dossiers encore en retard lors de sa première sauvegarde ne provoquent pas de
-nouveau mail.
+Les mails passent par le smarthost du cluster, dans la langue choisie sur la page Alertes. Sans
+smarthost, aucun mail ne part, mais les pages Machines et Statut montrent toujours les états.
 
-Une sauvegarde datée de plus de 1 heure dans le futur vient d'une horloge mal réglée sur la
-machine. Elle ne compte pas : c'est la sauvegarde précédente qui compte, et le mail de retard
-le signale à côté du dossier. Cela dure jusqu'à ce que cette date arrive. Supprimez donc cet
-instantané dans l'interface web Kopia. Réglez d'abord l'horloge de la machine. Le dossier
-affiche une étiquette **Horloge en avance** sur la page de la machine, avec un avertissement
-qui dit la même chose.
+### Quand une machine est en retard
 
-Le premier contrôle après la mise à jour vers la version 1.6.0 ou ultérieure enregistre les dossiers en retard.
-Une machine qui a déjà reçu ses mails de retard n'en reçoit pas de nouveau, y compris pour un
-dossier qui n'a jamais été sauvegardé : il compte à partir de la dernière sauvegarde de la
-machine, ou de sa date de création, comme avant. Une machine avec un dossier en retard que
-l'ancienne version ne voyait pas, parce qu'un autre dossier était à l'heure, reçoit ses mails
-de retard à ce contrôle.
+Chaque dossier est contrôlé séparément, et le plus en retard donne l'état de la machine.
 
-Le propriétaire et les admins sont indépendants. Si le smarthost refuse l'adresse du
-propriétaire, les admins reçoivent quand même leur mail, et inversement. Un mail refusé est
-retenté à chaque contrôle horaire, seulement pour le propriétaire ou les admins qui ne l'ont
-pas reçu. Un propriétaire qui est aussi destinataire admin reçoit un seul mail de retour à la
-normale. Pour une machine sans adresse de propriétaire, le mail de retard du propriétaire part dès
-qu'une adresse est définie.
+- Un dossier compte depuis sa dernière sauvegarde. Un nouveau dossier, ou un dossier réactivé, compte
+  depuis le premier contrôle qui le voit. Il a donc tout le délai.
+- Un dossier désactivé n'est jamais en retard.
+- Une machine qui n'a jamais sauvegardé compte depuis la création de son compte. Un poste sans dossier
+  reçoit donc aussi les mails de retard.
+- Une sauvegarde datée de plus d'une heure dans le futur ne compte pas, et le dossier affiche
+  **Horloge en avance**. Corrigez d'abord l'horloge de la machine, puis supprimez cet instantané dans
+  l'interface web de Kopia.
 
-Un mail refusé pour certains destinataires seulement parvient quand même aux autres. Les
-adresses refusées figurent dans le journal de `kopia-check`, et les admins ne reçoivent pas ce
-mail une seconde fois. Un propriétaire qui est aussi destinataire admin fait exception : si
-l'adresse du propriétaire a été refusée, l'envoi au propriétaire est retenté au contrôle
-suivant. Beaucoup de smarthosts acceptent d'abord un mail et le rejettent plus tard. Le module
-ne peut pas voir ce rejet : vérifiez le smarthost.
+Un mail de retard liste jusqu'à 10 dossiers en retard. Si un autre dossier prend du retard ensuite, un
+nouveau mail part, au plus tôt 24 heures après le précédent.
 
-Une sauvegarde qui ignore des fichiers compte quand même comme une sauvegarde. Un fichier
-ouvert dans un autre programme, un dossier sans accès en lecture, ou un Mac sans accès complet
-au disque provoquent ce type d'erreurs. La machine affiche alors une étiquette rouge d'erreurs
-sur la page Machines, à la place du OK vert. Un état En retard ou Très en retard reste affiché
-à côté. Un clic sur l'étiquette ouvre les dossiers de la machine, ou directement les erreurs
-quand un seul dossier en a. « Afficher les erreurs » dans le menu d'un dossier liste chaque
-fichier et la raison, avec un champ de recherche. Seule la sauvegarde la plus récente de chaque
-dossier compte, et un dossier désactivé ne compte pas. Un fichier qui échoue à chaque
-sauvegarde maintient la machine en erreur jusqu'à ce qu'il soit exclu ou réparé. Voir
+### Sauvegardes avec erreurs
+
+Une sauvegarde qui ignore des fichiers compte quand même comme une sauvegarde. Les causes habituelles
+sont un fichier ouvert dans un autre programme, un dossier que l'utilisateur ne peut pas lire, ou un
+Mac sans accès complet au disque.
+
+La machine affiche une étiquette rouge avec le nombre d'erreurs sur la page Machines. Cliquez dessus
+pour voir chaque fichier et la raison. Seule la sauvegarde la plus récente de chaque dossier activé
+compte. Un fichier qui échoue à chaque sauvegarde garde la machine en erreur jusqu'à ce que vous le
+corrigiez ou l'excluiez, voir
 [Exclure des fichiers et des dossiers](#exclure-des-fichiers-et-des-dossiers).
 
-Quand le serveur Kopia ne répond pas, le contrôle l'attend d'abord, environ 2 minutes. Un
-redémarrage normal ne provoque donc aucun mail. S'il ne répond toujours pas, les admins
-reçoivent un mail. Le contrôle ne regarde alors rien d'autre : les machines, les dossiers et le
-bucket S3 gardent leur état jusqu'à ce que le serveur réponde à nouveau. Un serveur qui
-fonctionne mais ne répond pas compte aussi comme en panne. Les mails du serveur et du stockage
-S3 sont retentés à chaque contrôle jusqu'à ce que l'un d'eux parte. Si tous les destinataires
-admins sont retirés après un tel mail, le module oublie qu'il a été envoyé, et aucun mail de
-retour ne part.
+### Serveur et disque
 
-Le contrôle de disque lit le volume `kopia-repository`, ou le volume `kopia-cache` en mode S3.
-Sur un disque supplémentaire, il lit ce disque. Il s'exécute même quand le serveur est en panne.
-Il utilise le pourcentage affiché par la page Statut, arrondi à une décimale. Le mail de retour
-attend que le disque soit sous 80 %. Un disque qui oscille autour de 85 % n'envoie donc pas un
-mail toutes les heures. Un disque que le contrôle ne peut pas lire n'envoie rien et garde son
-état. Les mails de disque sont retentés à chaque contrôle jusqu'à ce que l'un d'eux parte,
-comme les mails du serveur. Aucun rappel ne part tant que le disque reste plein : le contrôle
-le consigne à la place toutes les heures dans le journal.
+- **Serveur** : le contrôle attend environ 2 minutes avant de signaler le serveur en panne, donc un
+  redémarrage normal n'envoie aucun mail. Pendant la panne, les machines gardent leur dernier état et
+  aucun mail de retard ne part.
+- **Disque** : le mail part à 85 %, et le problème est terminé sous 80 %. Il n'y a pas de rappel entre
+  les deux. En mode S3, il s'agit du disque du cache local.
 
-Les mails passent par le smarthost du cluster, dans la langue choisie sur la page Alertes. Sans
-smarthost, aucun mail ne part, et les états restent visibles sur les pages Machines et Statut.
+### Si un mail n'arrive pas
+
+- Un mail refusé par le smarthost est retenté à chaque contrôle horaire.
+- Le propriétaire et les admins sont indépendants. Une mauvaise adresse de propriétaire ne bloque pas
+  le mail destiné aux admins.
+- Si le smarthost ne refuse que certaines adresses d'admins, le mail compte comme envoyé. Les adresses
+  refusées sont dans le journal de `kopia-check`.
+- Beaucoup de smarthosts acceptent un mail, puis le rejettent plus tard. Le module ne peut pas le voir :
+  vérifiez le smarthost.
 
 ### Arrêter un serveur volontairement
 

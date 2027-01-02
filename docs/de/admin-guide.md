@@ -490,10 +490,8 @@ Der Administrator sieht die Snapshots aller Rechner in der Kopia-Weboberfläche 
 
 ## Dateien und Ordner ausschließen
 
-Ein Ausschluss ist eine Regel, die Kopia anweist, bestimmte Dateien oder Ordner zu
-überspringen. Während eines Snapshots durchläuft Kopia den Ordner. Passt ein Name auf eine
-Regel, wird er übersprungen, bei einem Ordner mit allem darin. Die Regeln verwenden die
-gitignore-Syntax, eine Regel pro Zeile:
+Ein Ausschluss ist eine Regel, die Kopia bestimmte Dateien oder Ordner samt Inhalt überspringen lässt. Die
+Regeln verwenden die gitignore-Syntax, eine Regel pro Zeile:
 
 - `*.iso` überspringt jede `.iso`-Datei, überall;
 - `Downloads/` überspringt jeden Ordner namens `Downloads`, auf jeder Ebene;
@@ -501,99 +499,49 @@ gitignore-Syntax, eine Regel pro Zeile:
   Ordners;
 - `**/.local/share/containers` überspringt diesen Pfad in jeder Tiefe.
 
-Es gibt drei Möglichkeiten, etwas auszuschließen.
+Eine neue Regel gilt nur für die nächsten Snapshots. Bereits gesicherte Dateien bleiben in den älteren
+Snapshots, bis die Aufbewahrung diese entfernt.
 
-1. **Alle Rechner**: die Seite **Richtlinien** des Moduls. **Die integrierten Muster anzeigen**
-   unter dem Feld **Ausgeschlossene Muster** listet die Regeln auf, die das Modul immer
-   anwendet, darunter `repository.config.kopia-password`, die Datei, in der ein Linux-Client
-   sein Passwort speichert. Die Liste ist schreibgeschützt, und Modul-Updates halten sie
-   aktuell. Eine integrierte Regel kann nicht abgeschaltet werden. Fügen Sie eigene Regeln in
-   das Feld **Ausgeschlossene Muster** ein, das anfangs leer ist. Zum Beispiel überspringt
-   `**/*.iso` Datenträgerabbilder.
-2. **Ein Ordner**: Klicken Sie auf der Seite des Rechners auf die Ausschlüsse eines Ordners
-   oder in seinem Menü auf **Ausschlüsse**. Wählen Sie **Ein Pfad in diesem Ordner** und
-   geben Sie den Rest des Pfads ein, etwa `Videos` für `/home/anna/Videos`, um diese eine
-   Datei oder diesen Ordner auszulassen. Oder wählen Sie
-   **Ein Name oder Muster, an beliebiger Stelle in diesem Ordner**, etwa `*.iso` oder
-   `node_modules`, um es in jeder Tiefe dieses Ordners zu überspringen. Die Regeln der ersten
-   Möglichkeit gelten weiterhin zusätzlich. Die anderen Ordner des Rechners sind nicht
-   betroffen.
-3. **Auf dem Rechner**: eine `.kopiaignore`-Datei im gesicherten Ordner oder in einem
-   beliebigen Ordner darunter. Sie gilt für ihren Ordner und alles darin, zusätzlich zu den
-   Regeln der Seite Richtlinien. Bei einem Rechner, der `C:\Users\anna\Documents` sichert,
-   gehört die Datei in diesen Ordner, nicht in das Home-Verzeichnis darüber. Dies ist für den
-   Benutzer eines Rechners die einzige Möglichkeit, etwas auszuschließen, da der Rechner seine
-   Richtlinien nicht ändern kann. Das [Benutzerhandbuch](user-guide.md#dateien-auslassen)
-   erklärt es ihm.
+### Wo Sie eine Regel hinzufügen
 
-Kopia addiert die Regeln der globalen Richtlinie, der Rechner- und der Ordnerrichtlinien
-nicht: Die speziellste Richtlinie, die eine Liste hat, verwendet diese allein. Deshalb
-schreibt das Modul die gesamte Liste in jeden Ordner mit eigenen Regeln: integrierte Regeln,
-Regeln aller Rechner, dann seine eigenen. Es schreibt sie bei jedem Speichern der Seite
-Richtlinien erneut.
+1. **Für alle Rechner**: auf der Seite **Richtlinien**, im Feld **Ausgeschlossene Muster**. Zum Beispiel
+   überspringt `**/*.iso` Festplattenabbilder.
+2. **Für einen Ordner**: Klicken Sie auf der Seite des Rechners auf die Ausschlüsse des Ordners oder auf
+   **Ausschlüsse** in seinem Menü. Wählen Sie **Ein Pfad in diesem Ordner**, um eine einzelne Datei oder
+   einen einzelnen Ordner auszulassen, etwa `Videos` für `/home/anna/Videos`. Wählen Sie **Ein Name oder
+   Muster**, um einen Namen wie `node_modules` in beliebiger Tiefe dieses Ordners zu überspringen.
+3. **Auf dem Rechner**: in einer Datei `.kopiaignore`, im gesicherten Ordner oder in einem beliebigen
+   Unterordner. Das ist der einzige Weg für den Benutzer eines Rechners. Das
+   [Benutzerhandbuch](user-guide.md#dateien-auslassen) erklärt es ihm.
 
-Bearbeiten Sie nicht die Liste **Ignore Files** (Ignorierte Dateien) im Richtlinien-Editor von
-Kopia, der mit **In Kopia bearbeiten** geöffnet wird: Das Modul überschreibt sie beim
-nächsten Speichern. Eine dort von einer älteren Version hinzugefügte Regel wird beim ersten
-Update in den Ordner übernommen, und eine für den ganzen Rechner festgelegte Regel geht an
-jeden seiner Ordner. Eine solche Regel erscheint mit einer Markierung **Regel** und bleibt
-genau so, wie sie war: Sie kann nur entfernt werden. Das Modul kann eine alte Regel aller
-Rechner, die in einer Ordnerrichtlinie verblieben ist, nicht von einer für diesen Ordner
-festgelegten unterscheiden, daher behält es sie als Regel des Ordners. Entfernen Sie sie
-dort, wenn Sie sie nicht mehr wollen.
+Die Regeln addieren sich: Ein Ordner überspringt, was die integrierten Regeln, die Regeln für alle Rechner
+und seine eigenen Regeln vorgeben.
 
-Auf Windows überspringen die Standardregeln auch Dateien, die Windows und laufende Apps
-während einer Sitzung gesperrt halten. Kopia kann sie ohne Schattenkopie nicht lesen, und
-diese benötigt Administratorrechte. Jeder Snapshot würde also mit Lesefehlern für diese
-Dateien enden:
+Bearbeiten Sie die Liste **Ignore Files** in der Kopia-Weboberfläche nicht: Das Modul überschreibt sie. Eine
+dort mit einer älteren Version gesetzte Regel erscheint mit der Markierung **Regel**. Sie können sie nur
+entfernen.
 
-```
-[nN][tT][uU][sS][eE][rR].[dD][aA][tT]*
-[uU][sS][rR][cC][lL][aA][sS][sS].[dD][aA][tT]*
-**/AppData/Local/Microsoft/Windows/WebCache/
-**/AppData/Local/Microsoft/Windows/WebCacheLock.dat
-**/AppData/Local/Packages/*/Settings/
-**/AppData/Local/Packages/*/SystemAppData/
-**/AppData/Local/Packages/**/EBWebView/
-**/AppData/Local/Comms/UnistoreDB/
-**/AppData/Roaming/kopia-ui/
-```
+### Integrierte Regeln
 
-Die ersten beiden sind die Registrierungsstrukturen des Benutzers, `NTUSER.DAT` und
-`UsrClass.dat`, mit ihren Protokollen. Eine Wiederherstellung bringt die Dateien des Profils
-zurück, nicht seine Registrierungseinstellungen. Kopia unterscheidet beim Abgleich der Regeln
-Groß- und Kleinschreibung, daher decken die eckigen Klammern beide Schreibweisen ab. Die
-übrigen sind der Cache der Windows-Web-Engine, die Einstellungen und die private
-Registrierung jeder Store-App, die WebView2-Daten von Store-Apps wie Teams und den Widgets,
-die lokale Datenbank der Synchronisierung von Windows Mail, Kalender und Kontakte, die
-Windows vom Server neu aufbaut, und das KopiaUI-Profil. Sie wirken bei einem Backup eines
-Profils und von `C:\Users`.
+Das Modul wendet immer seine eigene Regelliste an, und seine Updates halten sie aktuell. Sie lässt sich nicht
+abschalten. Um sie zu lesen, klicken Sie auf der Seite **Richtlinien** auf **Die integrierten Muster
+anzeigen**. Die Regeln überspringen:
 
-Auf Linux überspringen die Standardregeln die Image-Layer von rootless Containern, die der
-Benutzer nicht lesen kann, und den Cache von Flatpak-Apps:
+- Caches, temporäre Ordner, den Papierkorb, `node_modules` und die Auslagerungsdateien von Windows;
+- auf Windows die während einer Sitzung gesperrten Dateien: die Registry des Benutzers, Web-Caches sowie die
+  Daten einiger Store-Apps und von Windows Mail;
+- auf Linux die Image-Schichten von Rootless-Containern von Podman und Docker sowie den Cache von
+  Flatpak-Apps;
+- die Datei, in der ein Linux-Client sein Passwort speichert.
 
-```
-**/.local/share/containers/storage/overlay*/
-**/.local/share/containers/storage/vfs*/
-**/.local/share/docker/overlay2/
-**/.local/share/docker/vfs/
-**/.var/app/*/cache/
-```
+Kopia überspringt außerdem jeden Ordner, der eine Datei `CACHEDIR.TAG` enthält.
 
-Die Dateien der Image-Layer gehören den Benutzer-IDs der Container, sodass jeder Snapshot mit
-Berechtigungsfehlern enden würde. Die Volumes von Podman und Docker bleiben im Backup, da sie
-Benutzerdaten enthalten. Ein Volume, dessen Dateien einem Container-Benutzer gehören, erzeugt
-weiterhin Berechtigungsfehler: Schließen Sie es auf der Seite Richtlinien aus, wenn es kein
-Backup braucht. Dies sind die Standardorte in jeder Distribution. Ein mit `XDG_DATA_HOME`,
-der `storage.conf` von Podman oder dem `data-root` von Docker verlegter Speicher benötigt
-eine eigene Regel auf der Seite Richtlinien.
+Zwei Dinge sollten Sie wissen:
 
-**Ignore Well-Known Cache Directories** (Bekannte Cache-Verzeichnisse ignorieren) ist
-standardmäßig aktiviert: Kopia überspringt jeden Ordner, der eine Datei `CACHEDIR.TAG`
-enthält.
-
-Ein Ausschluss wirkt nur auf die nächsten Snapshots. Bereits gespeicherte Dateien bleiben in
-den älteren Snapshots, bis die Aufbewahrung diese verwirft.
+- Eine Wiederherstellung bringt die Dateien eines Windows-Profils zurück, nicht seine Registry-Einstellungen.
+- Die Volumes von Podman und Docker bleiben im Backup, da sie Benutzerdaten enthalten. Meldet ein Volume
+  Berechtigungsfehler, schließen Sie es aus. Haben Sie den Container-Speicher in einen anderen Ordner
+  verschoben, fügen Sie eine Regel für seine Image-Schichten hinzu.
 
 ## Rechner verwalten
 
@@ -625,19 +573,12 @@ Snapshots. Der Administrator sieht jeden Rechner in der Kopia-Weboberfläche unt
 
 ## Warnungen
 
-`kopia-check` läuft jede Stunde. Ohne Admin-Empfänger erhalten nur die Besitzer die
-Verspätungs-E-Mails, und niemand erhält die E-Mails zu fehlgeschlagener Prüfung, Server,
-Festplatte oder S3-Speicher.
-Die E-Mails zu Server, Festplatte und S3-Speicher warten dann: Sie gehen bei der ersten
-Prüfung hinaus, nachdem ein Admin-Empfänger gesetzt wurde, wenn das Problem noch besteht.
+Das Modul prüft stündlich die Rechner, den Server und die Festplatte. Es sendet eine E-Mail, wenn ein Problem
+beginnt, und eine, wenn es vorbei ist, nicht eine E-Mail pro Stunde.
 
-Jeder Ordner wird einzeln geprüft. Ein Ordner zählt ab seinem letzten Backup oder ab der
-ersten Prüfung, die ihn aktiviert gesehen hat, falls diese später liegt. Ein neuer oder
-wieder aktivierter Ordner erhält also die volle Frist, bevor er verspätet ist. Ein
-deaktivierter Ordner zählt nie. Der am stärksten verspätete Ordner bestimmt den Zustand des
-Rechners. Ein Rechner, der nie gesichert hat, zählt ab dem Tag, an dem sein Konto angelegt
-wurde. Ein Desktop ohne Ordner sichert nichts, daher erhält auch er die Verspätungs-E-Mails.
-Ein Rechner, dessen Ordner alle deaktiviert sind, ist nie verspätet.
+Tragen Sie auf der Seite Warnungen mindestens einen Admin-Empfänger ein. Ohne ihn erhalten nur die Besitzer
+E-Mails zu ihren Rechnern, und niemand erfährt von einem Problem mit dem Server, der Festplatte, dem
+S3-Speicher oder der Integritätsprüfung.
 
 | E-Mail | Betreff (Englisch) | Gesendet an | Wann |
 | --- | --- | --- | --- |
@@ -657,78 +598,53 @@ Ein Rechner, dessen Ordner alle deaktiviert sind, ist nie verspätet.
 | Cache-Festplatte wieder normal | `Cache disk back to normal on <host>` | Admin-Empfänger | diese Festplatte liegt wieder unter 80 % |
 | Test | `Kopia test mail from <host>` | die auf der Seite Warnungen eingegebene Adresse | der Administrator klickt auf "Testmail senden" |
 
-Eine Verspätungs-E-Mail listet die verspäteten Ordner mit ihrem letzten Backup, zuerst die
-neuen, dann die übrigen. Die E-Mail an die Admins nennt auch die Adresse des Besitzers. Sie
-zeigt höchstens 10 Ordner, dann die Anzahl der übrigen. Eine E-Mail geht hinaus, wenn ein
-Ordner verspätet wird, nie eine pro Durchlauf. Wird ein weiterer Ordner verspätet, während
-der Rechner noch verspätet ist, erhalten Besitzer und Admins jeweils eine neue E-Mail,
-frühestens 24 Stunden nach ihrer letzten. Ein Rechner, der von der Stufe des Administrators
-zur Stufe des Besitzers zurückkehrt, erhält keine E-Mail. Erreicht ein Ordner später erneut
-die Stufe des Administrators, erhalten die Admins eine neue E-Mail. Nach einer E-Mail über
-den ganzen Rechner, der nie gesichert hat, erhalten die bei seinem ersten Backup noch
-verspäteten Ordner keine neue E-Mail.
+Die E-Mails gehen über den Smarthost des Clusters, in der auf der Seite Warnungen gewählten Sprache. Ohne
+Smarthost geht keine E-Mail hinaus, aber die Seiten Rechner und Status zeigen die Zustände weiterhin.
 
-Ein Backup, das mehr als 1 Stunde in die Zukunft datiert ist, stammt von einer falsch
-gehenden Uhr auf dem Rechner. Es zählt nicht: Das Backup davor zählt, und die
-Verspätungs-E-Mail nennt dies neben dem Ordner. Das dauert an, bis dieses Datum erreicht
-ist. Löschen Sie diesen Snapshot also in der Kopia-Weboberfläche. Stellen Sie zuerst die Uhr
-des Rechners richtig. Der Ordner zeigt auf der Rechnerseite eine Markierung
-**Uhr vorgestellt**, mit einer Warnung, die dasselbe besagt.
+### Wann ein Rechner verspätet ist
 
-Die erste Prüfung nach dem Update auf Version 1.6.0 oder neuer erfasst die verspäteten Ordner. Ein
-Rechner, der seine Verspätungs-E-Mails bereits erhalten hat, bekommt keine neue, auch nicht
-für einen Ordner, der nie gesichert wurde: Dieser zählt wie bisher ab dem letzten Backup des
-Rechners oder ab seinem Erstellungsdatum. Ein Rechner mit einem verspäteten Ordner, den die
-ältere Version übersehen hat, weil ein anderer Ordner rechtzeitig war, erhält seine
-Verspätungs-E-Mails bei dieser Prüfung.
+Jeder Ordner wird einzeln geprüft, und der am stärksten verspätete bestimmt den Zustand des Rechners.
 
-Besitzer und Admins sind voneinander unabhängig. Lehnt der Smarthost die Adresse des
-Besitzers ab, erhalten die Admins dennoch ihre E-Mail, und umgekehrt. Eine abgelehnte E-Mail
-wird bei jeder stündlichen Prüfung erneut versucht, nur für den Besitzer oder die Admins, die
-sie nicht erreicht hat. Ein Besitzer, der auch Admin-Empfänger ist, erhält eine einzige
-E-Mail "wieder normal". Ein Rechner ohne Adresse des Besitzers erhält die
-Verspätungs-E-Mail an den Besitzer, sobald eine Adresse gesetzt ist.
+- Ein Ordner zählt ab seinem letzten Backup. Ein neuer oder wieder aktivierter Ordner zählt ab der ersten
+  Prüfung, die ihn sieht, und hat damit die ganze Frist.
+- Ein deaktivierter Ordner ist nie verspätet.
+- Ein Rechner, der noch nie gesichert hat, zählt ab dem Tag, an dem sein Konto angelegt wurde. Ein Desktop ohne
+  Ordner erhält also auch die Verspätungs-E-Mails.
+- Ein Backup, dessen Datum mehr als 1 Stunde in der Zukunft liegt, zählt nicht, und der Ordner zeigt
+  **Uhr vorgestellt**. Stellen Sie zuerst die Uhr des Rechners richtig, dann löschen Sie diesen Snapshot in der
+  Kopia-Weboberfläche.
 
-Eine nur für einige Empfänger abgelehnte E-Mail erreicht die anderen trotzdem. Die
-abgelehnten Adressen stehen im Protokoll von `kopia-check`, und die Admins erhalten diese
-E-Mail nicht erneut. Ein Besitzer, der auch Admin-Empfänger ist, ist die Ausnahme: Wurde die
-Adresse des Besitzers abgelehnt, wird der Besitzer bei der nächsten Prüfung erneut versucht.
-Viele Smarthosts nehmen eine E-Mail zuerst an und weisen sie später zurück. Das Modul kann
-diese Rückläufer nicht sehen: Prüfen Sie den Smarthost.
+Eine Verspätungs-E-Mail listet bis zu 10 verspätete Ordner auf. Wird danach ein weiterer Ordner verspätet, geht
+eine neue E-Mail hinaus, frühestens 24 Stunden nach der letzten.
 
-Ein Backup, das Dateien überspringt, zählt trotzdem als Backup. Eine in einem anderen Programm
-geöffnete Datei, ein Ordner ohne Leserecht oder ein Mac ohne Festplattenvollzugriff erzeugen
-solche Fehler. Der Rechner zeigt dann auf der Seite Rechner eine rote Fehlermarkierung anstelle
-des grünen OK. Ein Zustand Verspätet oder Stark verspätet bleibt daneben. Ein Klick auf die
-Markierung öffnet die Ordner des Rechners, oder direkt die Fehler, wenn nur ein Ordner welche
-hat. "Fehler anzeigen" im Menü eines Ordners listet jede Datei und den Grund auf, mit einem
-Suchfeld. Nur das neueste Backup jedes Ordners zählt, und ein deaktivierter Ordner zählt
-nicht. Eine Datei, die bei jedem Backup fehlschlägt, hält den Rechner im Fehlerzustand, bis
-sie ausgeschlossen oder repariert wird. Siehe
-[Dateien und Ordner ausschließen](#dateien-und-ordner-ausschließen).
+### Backups mit Fehlern
 
-Antwortet der Kopia-Server nicht, wartet die Prüfung zuerst auf ihn, etwa 2 Minuten, sodass
-ein normaler Neustart keine E-Mail auslöst. Antwortet er weiterhin nicht, erhalten die Admins
-eine E-Mail. Die Prüfung betrachtet dann nichts anderes: Die Rechner, die Ordner und der
-S3-Bucket behalten ihren Zustand, bis der Server wieder antwortet. Ein Server, der läuft,
-aber nicht antwortet, gilt ebenfalls als ausgefallen. Die E-Mails zu Server und S3-Speicher
-werden bei jeder Prüfung erneut versucht, bis eine hinausgeht. Werden nach einer solchen
-E-Mail alle Admin-Empfänger entfernt, vergisst das Modul, dass sie gesendet wurde, und es geht
-keine Entwarnungs-E-Mail hinaus.
+Ein Backup, das Dateien überspringt, zählt trotzdem als Backup. Übliche Ursachen sind eine in einem anderen
+Programm geöffnete Datei, ein Ordner, den der Benutzer nicht lesen darf, oder ein Mac ohne
+Festplattenvollzugriff.
 
-Die Festplattenprüfung liest das Volume `kopia-repository`, oder im S3-Modus das Volume
-`kopia-cache`. Auf einer zusätzlichen Festplatte liest sie diese. Sie läuft auch, wenn der
-Server ausgefallen ist. Sie verwendet den Prozentwert, den die Seite Status anzeigt, auf eine
-Dezimalstelle gerundet. Die Entwarnungs-E-Mail wartet, bis die Festplatte unter 80 % liegt,
-damit eine um 85 % schwankende Festplatte nicht jede Stunde eine E-Mail auslöst. Eine
-Festplatte, die die Prüfung nicht lesen kann, sendet nichts und behält ihren Zustand. Die
-Festplatten-E-Mails werden wie die Server-E-Mails bei jeder Prüfung erneut versucht, bis eine
-hinausgeht. Es geht keine Erinnerung hinaus, solange die Festplatte voll bleibt: Die Prüfung
-protokolliert es stattdessen jede Stunde.
+Der Rechner zeigt auf der Seite Rechner eine rote Markierung mit der Anzahl der Fehler. Klicken Sie darauf, um
+jede Datei und den Grund zu sehen. Nur das neueste Backup jedes aktivierten Ordners zählt. Eine Datei, die bei
+jedem Backup fehlschlägt, hält den Rechner im Fehlerzustand, bis Sie das Problem beheben oder sie ausschließen,
+siehe [Dateien und Ordner ausschließen](#dateien-und-ordner-ausschließen).
 
-E-Mails gehen über den Smarthost des Clusters, in der auf der Seite Warnungen gewählten
-Sprache. Ohne Smarthost geht keine E-Mail hinaus, und die Zustände bleiben auf den Seiten
-Rechner und Status sichtbar.
+### Server und Festplatte
+
+- **Server**: Die Prüfung wartet etwa 2 Minuten, bevor sie den Server als ausgefallen meldet. Ein normaler
+  Neustart sendet also keine E-Mail. Solange der Server ausgefallen ist, behalten die Rechner ihren letzten
+  Zustand, und keine Verspätungs-E-Mail geht hinaus.
+- **Festplatte**: Die E-Mail geht bei 85 % hinaus, und unter 80 % ist das Problem vorbei. Dazwischen gibt es
+  keine Erinnerung. Im S3-Modus geht es um die Festplatte des lokalen Caches.
+
+### Wenn eine E-Mail nicht ankommt
+
+- Eine vom Smarthost abgelehnte E-Mail wird bei jeder stündlichen Prüfung erneut versucht.
+- Der Besitzer und die Admins sind unabhängig voneinander. Eine falsche Adresse des Besitzers blockiert die
+  E-Mail an die Admins nicht.
+- Lehnt der Smarthost nur einige Admin-Adressen ab, gilt die E-Mail als gesendet. Die abgelehnten Adressen
+  stehen im Protokoll von `kopia-check`.
+- Viele Smarthosts nehmen eine E-Mail an und weisen sie später zurück. Das Modul kann das nicht sehen: Prüfen
+  Sie den Smarthost.
 
 ### Einen Server absichtlich anhalten
 
