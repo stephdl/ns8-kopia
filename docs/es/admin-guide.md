@@ -333,6 +333,9 @@ KopiaUI en la sesión del usuario no vería nada.
 - Linux y macOS de escritorio, servidor Linux: abra un terminal con el usuario, pegue el comando
   y pulse Intro. En fish, escriba primero `sh` y después pegue. Cuando el script instala Kopia en
   Linux, sudo pide la contraseña del usuario. En macOS usa Homebrew, sin sudo.
+  Si el usuario no tiene permisos de sudo, instale antes el paquete usted mismo: `kopia-ui` en un
+  escritorio, `kopia` en un servidor. El script ya no necesita sudo. Ejecútelo igualmente con el
+  usuario.
 - Servidor Linux: inicie sesión con el usuario por SSH o en la consola. `su - <user>` y
   `sudo -u <user>` no abren ninguna sesión de usuario de systemd, así que el script se detiene con
   "No systemd user session" antes de añadir el temporizador.

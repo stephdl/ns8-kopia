@@ -318,6 +318,8 @@ see nothing.
 - Linux and macOS desktop, Linux server: open a terminal as the user, paste the command and
   press Enter. Under fish, type `sh` first, then paste. When the script installs Kopia on
   Linux, sudo asks for the password of the user. On macOS it uses Homebrew, without sudo.
+  If the user has no sudo rights, install the package yourself first: `kopia-ui` on a desktop,
+  `kopia` on a server. The script then needs no sudo. Still run it as the user.
 - Linux server: log in as the user over SSH or on the console. `su - <user>` and
   `sudo -u <user>` open no systemd user session, so the script stops with "No systemd user
   session" before it adds the timer.

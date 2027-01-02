@@ -359,6 +359,9 @@ Profil landen, und KopiaUI in der Benutzersitzung würde nichts sehen.
   den Befehl ein und drücken Sie die Eingabetaste. Unter fish geben Sie zuerst `sh` ein und
   fügen Sie dann ein. Wenn das Skript Kopia auf Linux installiert, fragt sudo nach dem
   Passwort des Benutzers. Auf macOS verwendet es Homebrew, ohne sudo.
+  Hat der Benutzer keine sudo-Rechte, installieren Sie das Paket vorher selbst: `kopia-ui` auf
+  einem Desktop, `kopia` auf einem Server. Das Skript braucht dann kein sudo. Führen Sie es
+  trotzdem als der Benutzer aus.
 - Linux-Server: Melden Sie sich als der Benutzer über SSH oder an der Konsole an.
   `su - <user>` und `sudo -u <user>` öffnen keine systemd-Benutzersitzung, daher bricht das
   Skript mit "No systemd user session" ab, bevor es den Timer hinzufügt.

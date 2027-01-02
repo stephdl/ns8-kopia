@@ -22,6 +22,8 @@ nada.
   sudo le pide su contraseña. En macOS instala KopiaUI con Homebrew cuando Homebrew está
   presente. Si no, instale primero KopiaUI desde
   <https://kopia.io/docs/installation/#macos-gui-installer>.
+  En Linux, si no puede usar sudo, el comando se detiene y se lo indica. Pida al administrador de
+  su equipo que instale el paquete `kopia-ui` y ejecute de nuevo el comando con su propio usuario.
 
 El comando contiene una contraseña. No lo envíe nunca a nadie. Quien lo tenga puede leer sus
 copias. La contraseña queda en el historial de su terminal. Si alguien más puede haberla leído,

@@ -22,6 +22,9 @@ compte et vous ne verriez rien.
   KopiaUI quand il manque : sudo demande votre mot de passe. Sur macOS, elle installe KopiaUI
   avec Homebrew quand Homebrew est présent. Sinon, installez d'abord KopiaUI, depuis
   <https://kopia.io/docs/installation/#macos-gui-installer>.
+  Sur Linux, si vous ne pouvez pas utiliser sudo, la commande s'arrête et vous le dit. Demandez
+  à l'administrateur de votre poste d'installer le paquet `kopia-ui`, puis relancez la commande
+  avec votre propre compte.
 
 La commande contient un mot de passe. Ne l'envoyez jamais à personne. Toute personne qui la
 possède peut lire vos sauvegardes. Le mot de passe reste dans l'historique de votre terminal.
