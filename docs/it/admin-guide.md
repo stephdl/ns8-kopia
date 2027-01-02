@@ -338,6 +338,8 @@ e KopiaUI nella sessione dell'utente non vedrebbe nulla.
 - Desktop Linux e macOS, server Linux: aprire un terminale come utente, incollare il comando e
   premere Invio. Con fish, digitare prima `sh`, poi incollare. Quando lo script installa Kopia
   su Linux, sudo chiede la password dell'utente. Su macOS usa Homebrew, senza sudo.
+  Se l'utente non ha i permessi sudo, installare prima il pacchetto: `kopia-ui` su un desktop,
+  `kopia` su un server. Lo script non richiede più sudo. Eseguirlo comunque come utente.
 - Server Linux: accedere come utente tramite SSH o dalla console. `su - <user>` e
   `sudo -u <user>` non aprono alcuna sessione utente di systemd, quindi lo script si ferma con
   "No systemd user session" prima di aggiungere il timer.

@@ -355,6 +355,9 @@ rien.
   collez la commande et appuyez sur Entrée. Sous fish, tapez d'abord `sh`, puis collez. Quand le
   script installe Kopia sur Linux, sudo demande le mot de passe de l'utilisateur. Sur macOS, il
   utilise Homebrew, sans sudo.
+  Si l'utilisateur n'a pas les droits sudo, installez d'abord le paquet vous-même : `kopia-ui` sur
+  un poste, `kopia` sur un serveur. Le script n'a alors plus besoin de sudo. Lancez-le quand même
+  avec le compte de l'utilisateur.
 - Serveur Linux : connectez-vous avec le compte de l'utilisateur par SSH ou sur la console.
   `su - <user>` et `sudo -u <user>` n'ouvrent aucune session utilisateur systemd. Le script
   s'arrête donc avec « No systemd user session » avant d'ajouter la minuterie.

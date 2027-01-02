@@ -76,6 +76,12 @@ install_kopia() {
     package="$1"
     sudo=sudo
     [ "$(id -u)" -ne 0 ] || sudo=
+    if [ -n "$sudo" ] && { command -v apt-get || command -v dnf; } >/dev/null; then
+        # Ask for the rights first, or the user only sees the bare error of sudo
+        sudo true </dev/null || die "you cannot install $package: sudo is missing or refused." \
+            "Ask the administrator of this machine to install the $package package," \
+            "see https://kopia.io/docs/installation/, then run this command again as yourself, without sudo."
+    fi
     if command -v apt-get >/dev/null; then
         $sudo apt-get update </dev/null
         $sudo apt-get install -y ca-certificates curl </dev/null

@@ -22,6 +22,8 @@ see nothing.
   when it is missing: sudo asks for your password. On macOS it installs KopiaUI with
   Homebrew when Homebrew is there. Otherwise install KopiaUI first, from
   <https://kopia.io/docs/installation/#macos-gui-installer>.
+  On Linux, if you cannot use sudo, the command stops and says so. Ask the administrator of
+  your computer to install the `kopia-ui` package, then run the command again as yourself.
 
 The command holds a password. Never send it to anyone. Anyone who has it can read your
 backups. The password stays in the history of your terminal. If someone

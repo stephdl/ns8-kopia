@@ -23,6 +23,9 @@ eingerichtet, und Sie würden nichts sehen.
   Passwort. Auf macOS installiert er KopiaUI mit Homebrew, wenn Homebrew vorhanden ist.
   Andernfalls installieren Sie zuerst KopiaUI, von
   <https://kopia.io/docs/installation/#macos-gui-installer>.
+  Wenn Sie auf Linux sudo nicht verwenden dürfen, bricht der Befehl mit einer Meldung ab. Bitten
+  Sie den Administrator Ihres Computers, das Paket `kopia-ui` zu installieren, und führen Sie
+  den Befehl dann erneut mit Ihrem eigenen Konto aus.
 
 Der Befehl enthält ein Passwort. Senden Sie ihn niemals an jemanden. Alle, die ihn haben,
 können Ihre Backups lesen. Das Passwort bleibt im Verlauf Ihres Terminals. Falls jemand
